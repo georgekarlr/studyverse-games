@@ -26,15 +26,15 @@ Static HTML -> main wiring -> yard model + motion + camera + controls
 ```
 
 ## Specific cause and solution
-Car Parking's HTML SDK originally supported Multiple Choice only. Companion Offline branch feature/cargo-crane-compatibility adds complete validated Matching proposals and preserves Multiple Choice. Online installed portable/SDK release support is separate, not changed. No owner metadata is fabricated.
+Car Parking's HTML SDK originally supported Multiple Choice only. The merged Offline main branch adds complete validated Matching proposals and preserves Multiple Choice. Online installed portable/SDK release support is separate, not changed. No owner metadata is fabricated.
 
 ## Implementation and user manual
-1. Apply companion Offline compatibility changes first.
-2. Games & IDE -> Import from GitHub -> georgekarlr/studyverse-games, branch feature/cargo-crane, folder cargo-crane/source.
+1. Use the updated StudyVerse Offline production build containing the Matching SDK compatibility changes.
+2. Games & IDE -> Import from GitHub -> georgekarlr/studyverse-games, branch stage-1 (default), folder cargo-crane/source.
 3. Set Cargo Crane, Vanilla JS, Matching; HTML entry is automatically detected. Save, Run, then install and assign matching items.
 4. Manifest lists all labels. Track any bay. Hold arrows/WASD to move, align above cargo and Grab, transport it to a bay, Brake and Release. Re-grab any delivered cargo to revise. Reset only restarts the yard.
 5. Submit the complete shipment to StudyVerse for grading. Exit returns to Study Standard.
-6. Run node --test cargo-crane/tests/yard.test.mjs. Verify browser preview with the paired Offline branch: keyboard/touch, portrait/landscape, full containment, extra bays, long labels, collision, modal pause, one submission and exit. Regression test Car Parking Multiple Choice.
-7. Rollback by removing the local game or reverting the scoped branches. Existing games are not modified.
+6. Run node --test cargo-crane/tests/yard.test.mjs. Verify browser preview with the updated Offline build: keyboard/touch, portrait/landscape, full containment, extra bays, long labels, collision, modal pause, one submission and exit. Regression test Car Parking Multiple Choice.
+7. Rollback by removing the local game or reverting the scoped commits. Existing games are not modified.
 
 Continuous arcade movement is implemented; cargo rotation/swing are not. Full browser verification is required before merging.
