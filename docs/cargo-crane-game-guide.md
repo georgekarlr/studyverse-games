@@ -32,13 +32,9 @@ Car Parking's HTML SDK originally supported Multiple Choice only. The merged Off
 1. Use the updated StudyVerse Offline production build containing the Matching SDK compatibility changes.
 2. Games & IDE -> Import from GitHub -> georgekarlr/studyverse-games, branch stage-1 (default), folder cargo-crane/source.
 3. Set Cargo Crane, Vanilla JS, Matching; HTML entry is automatically detected. Save, Run, then install and assign matching items.
-4. Manifest lists all labels. Track any bay. Hold arrows/WASD to move, align above cargo and Grab, transport it to a bay, Brake and Release. Re-grab any delivered cargo to revise. Reset only restarts the yard.
+4. The yard shows only cargo codes (C1, C2, ...) and bay codes (Bay1, Bay2, ...). Manifest lists all full academic labels. Track any bay. Hold arrows/WASD to move, align above cargo and Grab, transport it to a bay, Brake and Release. Re-grab any delivered cargo to revise. Reset only restarts the yard.
 5. Submit the complete shipment to StudyVerse for grading. Exit returns to Study Standard.
 6. Run node --test cargo-crane/tests/yard.test.mjs. Verify browser preview with the updated Offline build: keyboard/touch, portrait/landscape, full containment, extra bays, long labels, collision, modal pause, one submission and exit. Regression test Car Parking Multiple Choice.
 7. Rollback by removing the local game or reverting the scoped commits. Existing games are not modified.
 
 Continuous arcade movement is implemented; cargo rotation/swing are not. Full browser verification is required before merging.
-
-## 2D yard readability and UX update
-
-The yard now displays only short identifiers (C1, C2, Bay1, Bay2, etc.). Full academic terms remain in the Manifest, where each identifier is listed with its full text and current delivery state. Tap a destination in Manifest to track it; a gold direction indicator points toward the selected bay without validating correctness. The new high-contrast 2D yard uses distinct container colors, striped crossing lanes, crane alignment feedback, delivered progress, and a graphical overview map. Controls and status sit outside the moving yard so they cannot cover cargo or bays; the camera follows the crane with bounded tile sizes and centers a smaller world in a large stage. Existing keyboard and hold controls, arcade movement, collision, exact matching IDs, explicit shipment, and one-mode gameplay are unchanged. Teal/green means occupied or physically aligned, never academically correct. No source names appear in gameplay. Reimport or refresh the local game project to obtain these changes; the Offline application does not automatically replace previously imported source.
