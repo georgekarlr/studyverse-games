@@ -1,19 +1,14 @@
-import './styles.css';
-import { makeYard, newRun, sameCell, currentPairs, stepCrane, tickForklift, cargoAction, shipment } from './yard.js';
+// Supported Study Item Type: matching
+import { createSession } from './studyverse-session.js';
+import { makeYard, newRun, sameCell, currentPairs, advanceCrane, brakeCrane, withinBay, tickTraffic, cargoAction, shipment } from './yard.js';
 
-export function renderGame(ctx) {
-  const {container,item,submit}=ctx;
-  container.replaceChildren();
-  const root=document.createElement('main');
-  root.className='cc-game'; root.setAttribute('aria-label','Cargo Crane');
-  container.appendChild(root);
-  if(item?.item_type!=='matching'){
-    root.textContent='Cargo Crane supports Matching study items.';return;
-  }
-  let yard;
-  try{yard=makeYard(item.content);}catch(error){root.textContent=error.message;return;}
-  let run=newRun(yard),target=null,tile=64,hold=null,activePointer=null,lastFocus=null;
-  root.innerHTML='<section class="cc-field" aria-label="Cargo yard"><div class="cc-world"></div></section><header class="cc-hud"><div><h1>CARGO CRANE</h1><p class="cc-progress"></p></div><div class="cc-menu"><button type="button" data-ui="manifest">Manifest</button><button type="button" data-ui="map">Map</button></div></header><p class="cc-status" role="status" aria-live="polite"></p><section class="cc-controls" aria-label="Game controls"><div class="cc-dpad"><button type="button" data-move="0,-1" aria-label="Move up">↑</button><div><button type="button" data-move="-1,0" aria-label="Move left">←</button><button type="button" data-move="0,1" aria-label="Move down">↓</button><button type="button" data-move="1,0" aria-label="Move right">→</button></div></div><div class="cc-actions"><button type="button" data-ui="grab" class="cc-primary">Grab cargo</button><div><button type="button" data-ui="reset">Reset</button><button type="button" data-ui="submit" class="cc-primary" disabled>Submit</button></div></div></section><dialog class="cc-dialog" aria-label="Cargo yard information"><header><h2></h2><button type="button" data-ui="close">Close</button></header><div class="cc-dialog-body"></div><button type="button" class="cc-resume" data-ui="resume">Resume operation</button></dialog>';
+async function start(){
+  const root=document.querySelector('.cc-game'),session=createSession(window.GameSDK?.module);
+  let item,yard;
+  try{item=await session.load();yard=makeYard(item.content);}catch(error){root.querySelector('.cc-status').textContent=error.message;root.querySelectorAll('button').forEach(n=>n.disabled=true);const exit=root.querySelector('[data-ui="exit"]');exit.disabled=false;exit.addEventListener('click',()=>session.exit());return;}
+  let run=newRun(yard),target=null,tile=64,lastFocus=null,lastTime=null;
+  const heldKeys=new Set(),pointers=new Map();
+  if(!session.hosted)root.querySelector('[data-ui="exit"]').hidden=true;
   const $=selector=>root.querySelector(selector);
   const field=$('.cc-field'),world=$('.cc-world'),dialog=$('.cc-dialog'),body=$('.cc-dialog-body');
   const progress=$('.cc-progress'),status=$('.cc-status'),grab=$('[data-ui="grab"]'),send=$('[data-ui="submit"]');
@@ -44,18 +39,19 @@ export function renderGame(ctx) {
     world.style.transform='translate('+axis(field.clientWidth,yard.width*tile,run.crane.x)+'px,'+axis(field.clientHeight,yard.height*tile,run.crane.y)+'px)';
     const pairs=currentPairs(run);
     for(const b of yard.bays)bayNodes.get(b.id).classList.toggle('cc-occupied',pairs.some(p=>p.right===b.id));
-    progress.textContent='Delivered '+pairs.length+'/'+yard.cargo.length+' · Moves '+run.moves;
+    progress.textContent='Delivered '+pairs.length+'/'+yard.cargo.length+' · Distance '+Math.floor(run.moves);
     grab.textContent=run.holding===null?'Grab cargo':'Release cargo';
-    grab.disabled=run.submitted;send.disabled=run.submitted||run.holding!==null||pairs.length!==yard.cargo.length;
+    const aligned=run.holding===null?yard.cargo.some(c=>withinBay(run.positions.get(c.id),run.crane)):yard.bays.some(b=>withinBay(b,run.crane)&&!pairs.some(p=>p.right===b.id))||withinBay(yard.cargo.find(c=>c.id===run.holding),run.crane);
+    grab.disabled=run.submitted;grab.classList.toggle('cc-ready',aligned);send.disabled=run.submitted||run.holding!==null||pairs.length!==yard.cargo.length;
     root.querySelectorAll('[data-move],[data-ui="reset"]').forEach(n=>n.disabled=run.submitted);
   }
   function fit(){tile=Math.max(52,Math.min(84,Math.floor(Math.min(field.clientWidth||320,field.clientHeight||480)/5)));paint();}
   function playable(){return !run.submitted&&!dialog.open&&!document.hidden;}
-  function move(dx,dy){if(!playable())return;const msg=stepCrane(run,dx,dy);if(msg)announce(msg);paint();}
-  function act(){if(!playable())return;announce(cargoAction(run));paint();}
+  function nudge(dx,dy){if(!playable())return;for(let i=0;i<4;i++){const msg=advanceCrane(run,dx,dy,.04);if(msg){announce(msg);break;}}brakeCrane(run);paint();}
+  function act(){if(!playable())return;brakeCrane(run);announce(cargoAction(run));paint();}
   function reset(){if(!playable())return;stopHold();run=newRun(yard);target=null;announce('Yard reset. Deliver every cargo.');paint();}
-  function finish(){if(!playable())return;const answer=shipment(run);if(!answer)return;stopHold();announce('Shipment submitted for StudyVerse checking.');paint();submit(answer);}
-  function stopHold(){if(hold!==null)clearInterval(hold);hold=null;activePointer=null;}
+  async function finish(){if(!playable())return;const answer=shipment(run);if(!answer)return;stopHold();paint();try{await session.submit(item,answer.pairs);announce(session.hosted?'Shipment submitted for StudyVerse checking.':'Sample shipment complete. No study grade recorded.');}catch(error){announce(error.message+' Use the StudyVerse session menu to retry.');}}
+  function stopHold(){heldKeys.clear();pointers.clear();brakeCrane(run);}
   function manifest(){
     body.replaceChildren();
     body.append(make('p','cc-help','Match each cargo term to a delivery bay. Track any bay to highlight it; tracking does not check correctness.'));
@@ -71,30 +67,43 @@ export function renderGame(ctx) {
     body.replaceChildren(make('p','cc-help','P = crane · F = forklift · B = bay · C = cargo · # = obstacle. The crossing lane is between cargo and bays.'));
     const lines=[];
     for(let y=0;y<yard.height;y++){let row=[];for(let x=0;x<yard.width;x++){
-      const p={x,y};row.push(sameCell(p,run.crane)?'P':y===yard.lane&&x===run.forkX?'F':yard.blocks.some(b=>sameCell(b,p))?'#':yard.cargo.some(c=>sameCell(run.positions.get(c.id),p))?'C':yard.bays.some(b=>sameCell(b,p))?'B':y===yard.lane?'=':'.');
+      const p={x,y};row.push(sameCell(p,{x:Math.round(run.crane.x),y:Math.round(run.crane.y)})?'P':y===yard.lane&&x===Math.round(run.forkX)?'F':yard.blocks.some(b=>sameCell(b,p))?'#':yard.cargo.some(c=>sameCell(run.positions.get(c.id),p))?'C':yard.bays.some(b=>sameCell(b,p))?'B':y===yard.lane?'=':'.');
     }lines.push(row.join(' '));}
     body.append(make('pre','cc-map',lines.join('\n')));
-    body.append(make('p','cc-help','Move with arrows/WASD. Space grabs or releases. I opens Manifest, M opens Map, R resets, Enter submits when all cargo is delivered. Use the StudyVerse session menu to exit.'));
+    body.append(make('p','cc-help','Hold arrows/WASD for smooth movement. Space grabs or releases, B brakes, I opens Manifest, M opens Map, R resets, Enter submits when all cargo is delivered. Exit returns to Study Standard.'));
   }
   function open(mode){if(run.submitted||dialog.open)return;stopHold();lastFocus=document.activeElement;dialog.querySelector('h2').textContent=mode==='map'?'Yard map':'Cargo manifest';if(mode==='map')map();else manifest();dialog.showModal();}
   function close(){if(dialog.open)dialog.close();}
   dialog.addEventListener('close',()=>{if(lastFocus?.isConnected)lastFocus.focus();paint();});
-  for(const [name,fn] of [['manifest',()=>open('manifest')],['map',()=>open('map')],['close',close],['resume',close],['grab',act],['reset',reset],['submit',finish]])$('[data-ui="'+name+'"]').addEventListener('click',fn);
+  for(const [name,fn] of [['manifest',()=>open('manifest')],['map',()=>open('map')],['close',close],['resume',close],['grab',act],['reset',reset],['brake',stopHold],['exit',()=>{stopHold();session.exit().catch(error=>announce(error.message));}],['submit',finish]])$('[data-ui="'+name+'"]').addEventListener('click',fn);
   root.querySelectorAll('[data-move]').forEach(button=>{
-    const [dx,dy]=button.dataset.move.split(',').map(Number);
-    button.addEventListener('pointerdown',e=>{if(!playable()||e.button!==0)return;e.preventDefault();stopHold();activePointer=e.pointerId;button.setPointerCapture(e.pointerId);move(dx,dy);hold=setInterval(()=>move(dx,dy),120);});
-    for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,e=>{if(activePointer===e.pointerId)stopHold();});
-    button.addEventListener('click',e=>{if(e.detail===0)move(dx,dy);});
+    const vector=button.dataset.move.split(',').map(Number);
+    button.addEventListener('pointerdown',e=>{if(!playable()||e.button!==0)return;e.preventDefault();pointers.set(e.pointerId,vector);button.setPointerCapture(e.pointerId);});
+    for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,e=>pointers.delete(e.pointerId));
+    button.addEventListener('click',e=>{if(e.detail===0)nudge(...vector);});
   });
   const keys={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]};
-  function keydown(e){if(!playable()||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.length===1?e.key.toLowerCase():e.key;if(keys[k]){e.preventDefault();move(...keys[k]);return;}if(e.repeat)return;if(k==='i'){e.preventDefault();open('manifest');}else if(k==='m'){e.preventDefault();open('map');}else if(k==='r'){e.preventDefault();reset();}else if((k===' '||k==='Enter')&&document.activeElement?.tagName!=='BUTTON'){e.preventDefault();k===' '?act():finish();}}
-  window.addEventListener('keydown',keydown);
+  const key=e=>e.key.length===1?e.key.toLowerCase():e.key;
+  function keydown(e){if(!playable()||e.ctrlKey||e.metaKey||e.altKey)return;const k=key(e);if(keys[k]){e.preventDefault();heldKeys.add(k);return;}if(e.repeat)return;if(k==='i'){e.preventDefault();open('manifest');}else if(k==='m'){e.preventDefault();open('map');}else if(k==='r'){e.preventDefault();reset();}else if(k==='b'){e.preventDefault();stopHold();}else if((k===' '||k==='Enter')&&document.activeElement?.tagName!=='BUTTON'){e.preventDefault();k===' '?act():finish();}}
+  function keyup(e){heldKeys.delete(key(e));}
+  window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);
   window.addEventListener('blur',stopHold);document.addEventListener('visibilitychange',stopHold);
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(fit):null;
   if(observer)observer.observe(field);else window.addEventListener('resize',fit);
-  const traffic=setInterval(()=>{
-    if(!root.isConnected){clearInterval(traffic);stopHold();observer?.disconnect();window.removeEventListener('resize',fit);window.removeEventListener('keydown',keydown);window.removeEventListener('blur',stopHold);document.removeEventListener('visibilitychange',stopHold);return;}
-    if(!playable())return;if(tickForklift(run))announce('Forklift crossing! Cargo returned to its pickup point.');paint();
-  },720);
+  function animate(now){
+    if(!root.isConnected){stopHold();observer?.disconnect();window.removeEventListener('resize',fit);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',stopHold);document.removeEventListener('visibilitychange',stopHold);return;}
+    const dt=lastTime===null?0:Math.min(.05,(now-lastTime)/1000);lastTime=now;
+    if(playable()){
+      const vectors=[...Array.from(heldKeys,k=>keys[k]),...pointers.values()];
+      const dx=Math.sign(vectors.reduce((n,v)=>n+v[0],0)),dy=Math.sign(vectors.reduce((n,v)=>n+v[1],0));
+      const msg=advanceCrane(run,dx,dy,dt);
+      if(msg){stopHold();announce(msg);}if(tickTraffic(run,dt)){stopHold();announce('Forklift crossing! Cargo returned to its pickup point.');}
+      paint();
+    }
+    if(!run.submitted)requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
   announce('Open Manifest for all terms and bays. Move over cargo to grab it.');fit();
 }
+
+start().catch(error=>{const status=document.querySelector('.cc-status');if(status)status.textContent=error.message;});

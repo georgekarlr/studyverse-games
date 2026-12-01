@@ -18,7 +18,7 @@ export function makeYard(content,rng=Math.random){
 }
 
 export function newRun(yard){
-  return {yard,crane:{...yard.start},positions:new Map(yard.cargo.map(c=>[c.id,{x:c.x,y:c.y}])),holding:null,forkX:yard.forkStart,forkDirection:-1,moves:0,submitted:false};
+  return {yard,crane:{...yard.start},positions:new Map(yard.cargo.map(c=>[c.id,{x:c.x,y:c.y}])),holding:null,vx:0,vy:0,forkX:yard.forkStart,forkDirection:-1,moves:0,submitted:false};
 }
 
 export function sameCell(a,b){return !!a&&!!b&&a.x===b.x&&a.y===b.y;}
@@ -32,10 +32,10 @@ export function currentPairs(run){
 }
 
 export function hitForklift(run){
-  if(run.holding===null||run.crane.y!==run.yard.lane||run.crane.x!==run.forkX)return false;
+  if(run.holding===null||Math.abs(run.crane.y-run.yard.lane)>.62||Math.abs(run.crane.x-run.forkX)>.62)return false;
   const home=run.yard.cargo.find(c=>c.id===run.holding);
   run.positions.set(home.id,{x:home.x,y:home.y});run.holding=null;
-  run.crane={...run.yard.start};
+  run.crane={...run.yard.start};brakeCrane(run);
   return true;
 }
 
@@ -59,15 +59,15 @@ export function tickForklift(run){
 export function cargoAction(run){
   if(run.submitted)return "Shipment submitted.";
   if(run.holding===null){
-    const cargo=run.yard.cargo.find(c=>sameCell(run.positions.get(c.id),run.crane));
+    const cargo=run.yard.cargo.find(c=>withinBay(run.positions.get(c.id),run.crane));
     if(!cargo)return "Move directly over a cargo container to grab it.";
-    run.holding=cargo.id;return "Cargo lifted. Choose a delivery bay.";
+    run.holding=cargo.id;brakeCrane(run);run.positions.set(cargo.id,{...run.crane});return "Cargo lifted. Choose a delivery bay.";
   }
   const id=run.holding,home=run.yard.cargo.find(c=>c.id===id);
-  const bay=run.yard.bays.find(b=>sameCell(b,run.crane));
-  if(!bay&&!sameCell(home,run.crane))return "Align the cargo inside a bay or return it to its own pickup point.";
-  if(run.yard.cargo.some(c=>c.id!==id&&sameCell(run.positions.get(c.id),run.crane)))return "This bay is occupied. Move its cargo first.";
-  run.positions.set(id,{...run.crane});run.holding=null;
+  const bay=run.yard.bays.find(b=>withinBay(b,run.crane));
+  if(!bay&&!withinBay(home,run.crane))return "Align the cargo inside a bay or return it to its own pickup point.";
+  if(run.yard.cargo.some(c=>c.id!==id&&sameCell(run.positions.get(c.id),bay||home)))return "This bay is occupied. Move its cargo first.";
+  const destination=bay||home;run.positions.set(id,{x:destination.x,y:destination.y});run.holding=null;brakeCrane(run);
   return bay?"Cargo delivered to bay "+bay.number+".":"Cargo returned to pickup point.";
 }
 
@@ -75,4 +75,30 @@ export function shipment(run){
   const pairs=currentPairs(run);
   if(run.submitted||run.holding!==null||pairs.length!==run.yard.cargo.length)return null;
   run.submitted=true;return {kind:"matching_pairs",pairs};
+}
+
+export function brakeCrane(run){run.vx=0;run.vy=0;}
+
+export function withinBay(a,b){return !!a&&!!b&&Math.abs(a.x-b.x)<=.14&&Math.abs(a.y-b.y)<=.14;}
+
+export function advanceCrane(run,dx,dy,dt){
+  if(run.submitted)return "";
+  const seconds=Math.max(0,Math.min(.05,dt)),length=Math.hypot(dx,dy)||1,speed=run.holding===null?3.7:2.7,blend=Math.min(1,seconds*10);
+  run.vx+=(dx/length*speed-run.vx)*blend;run.vy+=(dy/length*speed-run.vy)*blend;
+  if(Math.abs(run.vx)<.012)run.vx=0;if(Math.abs(run.vy)<.012)run.vy=0;
+  const next={x:Math.max(0,Math.min(run.yard.width-1,run.crane.x+run.vx*seconds)),y:Math.max(0,Math.min(run.yard.height-1,run.crane.y+run.vy*seconds))};
+  const blocked=p=>run.yard.blocks.some(b=>Math.abs(b.x-p.x)<.78&&Math.abs(b.y-p.y)<.78);
+  const old={...run.crane};
+  if(!blocked({x:next.x,y:old.y}))run.crane.x=next.x;else run.vx=0;
+  if(!blocked({x:run.crane.x,y:next.y}))run.crane.y=next.y;else run.vy=0;
+  run.moves+=Math.hypot(run.crane.x-old.x,run.crane.y-old.y);
+  if(run.holding!==null)run.positions.set(run.holding,{...run.crane});
+  return hitForklift(run)?"Forklift crossing! Cargo returned to its pickup point.":"";
+}
+
+export function tickTraffic(run,dt){
+  if(run.submitted)return false;
+  run.forkX+=run.forkDirection*1.65*Math.max(0,Math.min(.05,dt));
+  if(run.forkX<=0||run.forkX>=run.yard.width-1){run.forkX=Math.max(0,Math.min(run.yard.width-1,run.forkX));run.forkDirection*=-1;}
+  return hitForklift(run);
 }

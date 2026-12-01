@@ -1,41 +1,40 @@
-# Cargo Crane — local matching game
+# Cargo Crane — Car Parking-style Matching
 
-## Goals and decisions
-Create an immersive top-down, arcade gantry-crane matching game that adapts Car Parking's full-viewport dark-blue overlays and Maze Quest's map, movement and explicit destination confirmation. Use the existing Offline Vanilla JS framework entry, not the Multiple Choice-only HTML/portable SDK. No answer key, network dependency, account binding, publication metadata, evaluator modification or automatic grading is included.
+## Goal and design decisions
+One game mode only, no difficulty selector or difficulty levels. Match every cargo term to a delivery bay through a full-screen arcade yard. Adapt Car Parking's dark-blue design, continuous hold movement, braking and full-bay placement; retain Maze Quest's manifest/map. Use local static HTML and external JS/CSS, the same entry pattern as Car Parking. This is fictional arcade gameplay, not real-world crane operation. No answer key or self-grading.
 
 ## Before and after
 | Before | After |
-| --- | --- |
-| Study Standard matches labels using its standard UI | Optional Cargo Crane module transports each term to a matching bay |
-| Existing immersive examples target Multiple Choice | This local framework module targets Matching |
-| Existing trusted evaluator | Unchanged; receives one matching_pairs response |
+|---|---|
+| Tile steps and framework entry | Continuous motion and local HTML Module SDK entry |
+| Cell alignment | Position cargo within a bay before release; visible ready indicator |
+| Framework-only matching | Matching through the companion Offline SDK bridge |
+| One mode | One mode, no difficulty levels |
 
 ## General and specific logic
-Shuffle left and right entries independently; retain stable IDs. Generate a yard with separate pickup and delivery rows, a crossing lane and obstacles. Extra right entries become distractor bays. Move one grid tile at a time with a following camera. Grab while aligned above a container; release only in an unoccupied bay or its own pickup cell. A bay highlight means occupied or tracked, never correct. Re-grab delivered cargo to correct a proposed pair. A moving forklift crossing resets only the carried cargo and crane, not previously delivered cargo or academic progress. Freeze motion in the information dialog or hidden document. Require every cargo delivered, no cargo held, and one explicit Submit. Only the host evaluates the pairs.
+Randomize each side independently, retaining IDs and extra right entries as distractors. Continuous motion uses frame delta, capped speed, normalized diagonal controls, acceleration and brake; carrying cargo slows movement. Forklift collisions return only carried cargo and crane to their start; existing deliveries and academic progress remain. Modal and hidden-document pauses stop gameplay. Release checks full containment tolerance and snaps to a bay center, rejecting occupied destinations. Re-grab to revise. Submit once after all cargo is placed. The host evaluates matching IDs.
 
 ## General and specific UI
-Adapt the existing visual design: full-bleed dark industrial yard, floating translucent HUD, safe-area-aware directional buttons and action buttons. Manifest lists complete labels and lets the learner highlight any bay without guessing for them. Map shows the current yard. The host session menu provides exit, feedback and next-item navigation. Grid movement is intentionally arcade-style; continuous swing, rotation and multiple hazard difficulty levels are future improvements, not implemented in this first version.
+Full-bleed dark yard, follow camera, floating translucent HUD, numbered cargo/bays, touch and keyboard arrows, Grab/Release, Brake, Reset, Submit, Manifest, Map, Exit. Green means aligned or occupied, not correct. I/M open overlays, B brakes, Space grabs/releases, R resets, Enter submits (unless focused on a button). No filenames in gameplay UI. Sample mode without SDK is ungraded.
 
 ## Architecture
 ```
-StudyVerse Offline custom module host (Matching, Vanilla JS)
-  -> renderGame(ctx) -> yard model (layout, movement, occupancy, collision)
-                     -> camera / HUD / manifest / map / controls
-  -> ctx.submit({kind:"matching_pairs", pairs:[{left,right},...]})
-  -> existing trusted evaluator -> feedback and next item
+Static HTML -> main wiring -> yard model + motion + camera + controls
+                          -> manifest / map / placement state
+            -> session adapter -> GameSDK.module.submitAnswer
+            -> Offline local HTML SDK -> matching_pairs evaluator
 ```
 
 ## Specific cause and solution
-The existing portable runner and local HTML Module SDK are Multiple Choice-only. Use the documented framework entry contract with ctx.item, ctx.container and ctx.submit instead of bypassing restrictions or fabricating project owner binding. Do not import this source as an installed portable game. A future trusted host/SDK change is needed for portable distribution.
+Car Parking's HTML SDK originally supported Multiple Choice only. Companion Offline branch feature/cargo-crane-compatibility adds complete validated Matching proposals and preserves Multiple Choice. Online installed portable/SDK release support is separate, not changed. No owner metadata is fabricated.
 
-## User manual and implementation/verification steps
-1. In StudyVerse Offline, open Games & IDE and use Import from GitHub.
-2. Enter https://github.com/georgekarlr/studyverse-games, branch feature/cargo-crane (or the merged branch later), and select cargo-crane/source. Review files before running.
-3. Set the project name to Cargo Crane, framework to Vanilla JS and item type to Matching. Select main.js as the entry if not already selected. Save, Run, and test; install the local game only after preview works. Assign it to matching items in study setup.
-4. Move via arrows/WASD or touch arrows. Space/Grab lifts a container. Move it to the chosen bay and press Release. No correct answer is revealed in the game. Re-grab to revise any placement.
-5. I opens Manifest, M opens Map, R resets the yard, and Enter submits after all cargo is delivered (when not focused on a button). Use the host session menu for exit. Reset does not submit an answer.
-6. Run node --test cargo-crane/tests/yard.test.mjs from the repository root. Test preview in portrait, landscape and desktop with several pair counts, distractors, long labels, touch hold, keyboard, collision, reset, modal pause, one complete submission, and host feedback.
-7. Confirm correct and incorrect sample submissions are graded by StudyVerse, not by the module. Check offline use after the project has been saved locally.
+## Implementation and user manual
+1. Apply companion Offline compatibility changes first.
+2. Games & IDE -> Import from GitHub -> georgekarlr/studyverse-games, branch feature/cargo-crane, folder cargo-crane/source.
+3. Set Cargo Crane, Vanilla JS, Matching; HTML entry is automatically detected. Save, Run, then install and assign matching items.
+4. Manifest lists all labels. Track any bay. Hold arrows/WASD to move, align above cargo and Grab, transport it to a bay, Brake and Release. Re-grab any delivered cargo to revise. Reset only restarts the yard.
+5. Submit the complete shipment to StudyVerse for grading. Exit returns to Study Standard.
+6. Run node --test cargo-crane/tests/yard.test.mjs. Verify browser preview with the paired Offline branch: keyboard/touch, portrait/landscape, full containment, extra bays, long labels, collision, modal pause, one submission and exit. Regression test Car Parking Multiple Choice.
+7. Rollback by removing the local game or reverting the scoped branches. Existing games are not modified.
 
-## Rollback
-Remove the optional local module or revert this isolated branch/commit. Existing games and Offline application files are untouched. The application-wide manual already describes local matching modules and GitHub importing; this module-specific guide adds the new controls.
+Continuous arcade movement is implemented; cargo rotation/swing are not. Full browser verification is required before merging.
