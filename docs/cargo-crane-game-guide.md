@@ -1,0 +1,40 @@
+# Cargo Crane — Car Parking-style Matching
+
+## Goal and design decisions
+One game mode only, no difficulty selector or difficulty levels. Match every cargo term to a delivery bay through a full-screen arcade yard. Adapt Car Parking's dark-blue design, continuous hold movement, braking and full-bay placement; retain Maze Quest's manifest/map. Use local static HTML and external JS/CSS, the same entry pattern as Car Parking. This is fictional arcade gameplay, not real-world crane operation. No answer key or self-grading.
+
+## Before and after
+| Before | After |
+|---|---|
+| Tile steps and framework entry | Continuous motion and local HTML Module SDK entry |
+| Cell alignment | Position cargo within a bay before release; visible ready indicator |
+| Framework-only matching | Matching through the companion Offline SDK bridge |
+| One mode | One mode, no difficulty levels |
+
+## General and specific logic
+Randomize each side independently, retaining IDs and extra right entries as distractors. Continuous motion uses frame delta, capped speed, normalized diagonal controls, acceleration and brake; carrying cargo slows movement. Forklift collisions return only carried cargo and crane to their start; existing deliveries and academic progress remain. Modal and hidden-document pauses stop gameplay. Release checks full containment tolerance and snaps to a bay center, rejecting occupied destinations. Re-grab to revise. Submit once after all cargo is placed. The host evaluates matching IDs.
+
+## General and specific UI
+Full-bleed dark yard, cover-and-follow camera, floating translucent HUD, numbered cargo/bays, touch and keyboard arrows, Grab/Release, Brake, Reset, Submit, Manifest, Map, Exit. Green means aligned or occupied, not correct. I/M open overlays, B brakes, Space grabs/releases, R resets, Enter submits (unless focused on a button). No filenames in gameplay UI. Sample mode without SDK is ungraded.
+
+## Architecture
+```
+Static HTML -> main wiring -> yard model + motion + camera + controls
+                          -> manifest / map / placement state
+            -> session adapter -> GameSDK.module.submitAnswer
+            -> Offline local HTML SDK -> matching_pairs evaluator
+```
+
+## Specific cause and solution
+Car Parking's HTML SDK originally supported Multiple Choice only. Companion Offline branch feature/cargo-crane-compatibility adds complete validated Matching proposals and preserves Multiple Choice. Online installed portable/SDK release support is separate, not changed. No owner metadata is fabricated.
+
+## Implementation and user manual
+1. Apply companion Offline compatibility changes first.
+2. Games & IDE -> Import from GitHub -> georgekarlr/studyverse-games, branch feature/cargo-crane, folder cargo-crane/source.
+3. Set Cargo Crane, Vanilla JS, Matching; HTML entry is automatically detected. Save, Run, then install and assign matching items.
+4. Manifest lists all labels. Track any bay. Hold arrows/WASD to move, align above cargo and Grab, transport it to a bay, Brake and Release. Re-grab any delivered cargo to revise. Reset only restarts the yard.
+5. Submit the complete shipment to StudyVerse for grading. Exit returns to Study Standard.
+6. Run node --test cargo-crane/tests/yard.test.mjs. Verify browser preview with the paired Offline branch: keyboard/touch, portrait/landscape, full containment, extra bays, long labels, collision, modal pause, one submission and exit. Regression test Car Parking Multiple Choice.
+7. Rollback by removing the local game or reverting the scoped branches. Existing games are not modified.
+
+Continuous arcade movement is implemented; cargo rotation/swing are not. Full browser verification is required before merging.
