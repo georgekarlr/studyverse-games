@@ -45,7 +45,15 @@ async function start(){
     grab.disabled=run.submitted;grab.classList.toggle('cc-ready',aligned);send.disabled=run.submitted||run.holding!==null||pairs.length!==yard.cargo.length;
     root.querySelectorAll('[data-move],[data-ui="reset"]').forEach(n=>n.disabled=run.submitted);
   }
-  function fit(){tile=coverTile(field.clientWidth||320,field.clientHeight||480,yard);paint();}
+  function fitCodeLabels(){
+    for(const [collection,inset,limit] of [[nodes,14,30],[bayNodes,16,26]]){
+      for(const node of collection.values()){
+        const label=node.querySelector('.cc-number');
+        label.style.fontSize=Math.min(limit,Math.floor((tile-inset)/(label.textContent.length*.68)))+'px';
+      }
+    }
+  }
+  function fit(){tile=coverTile(field.clientWidth||320,field.clientHeight||480,yard);fitCodeLabels();paint();}
   function playable(){return !run.submitted&&!dialog.open&&!document.hidden;}
   function nudge(dx,dy){if(!playable())return;for(let i=0;i<4;i++){const msg=advanceCrane(run,dx,dy,.04);if(msg){announce(msg);break;}}brakeCrane(run);paint();}
   function act(){if(!playable())return;brakeCrane(run);announce(cargoAction(run));paint();}
