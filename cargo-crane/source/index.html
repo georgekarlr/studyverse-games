@@ -1,2 +1,26 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Cargo Crane</title><link rel="stylesheet" href="./styles.css"></head><body><main class="cc-game" aria-label="Cargo Crane"><section class="cc-field" aria-label="Cargo yard"><div class="cc-world"></div></section><header class="cc-hud"><div><h1>CARGO CRANE</h1><p class="cc-progress"></p></div><div class="cc-menu"><button type="button" data-ui="manifest">Manifest</button><button type="button" data-ui="map">Map</button><button type="button" data-ui="exit" aria-label="Exit to Study Standard">×</button></div></header><p class="cc-status" role="status" aria-live="polite"></p><section class="cc-controls" aria-label="Game controls"><div class="cc-dpad"><button type="button" data-move="0,-1" aria-label="Move up">↑</button><div><button type="button" data-move="-1,0" aria-label="Move left">←</button><button type="button" data-move="0,1" aria-label="Move down">↓</button><button type="button" data-move="1,0" aria-label="Move right">→</button></div></div><div class="cc-actions"><button type="button" data-ui="grab" class="cc-primary">Grab cargo</button><div><button type="button" data-ui="brake">Brake</button><button type="button" data-ui="reset">Reset</button><button type="button" data-ui="submit" class="cc-primary" disabled>Submit</button></div></div></section><dialog class="cc-dialog" aria-label="Cargo yard information"><header><h2></h2><button type="button" data-ui="close">Close</button></header><div class="cc-dialog-body"></div><button type="button" class="cc-resume" data-ui="resume">Resume operation</button></dialog></main><script type="module" src="./main.js"></script></body></html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Cargo Crane</title><link rel="stylesheet" href="./styles.css"></head>
+<body>
+<main class="cc-game" aria-label="Cargo Crane">
+  <header class="cc-hud">
+    <div class="cc-brand"><span class="cc-brand-mark" aria-hidden="true">▥</span><div><h1>CARGO CRANE</h1><p>Harbor operations</p></div></div>
+    <div class="cc-progress-box"><p class="cc-progress"></p><div class="cc-meter" role="progressbar" aria-label="Cargo delivered" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div></div>
+    <nav class="cc-menu" aria-label="Yard tools"><button type="button" data-ui="manifest">Manifest <small>I</small></button><button type="button" data-ui="map">Map <small>M</small></button><button type="button" data-ui="exit" aria-label="Exit to Study Standard">×</button></nav>
+  </header>
+  <section class="cc-field" aria-label="Cargo yard">
+    <div class="cc-world"></div>
+    <div class="cc-field-top"><span class="cc-zone">PICKUP YARD</span><span class="cc-tracking" hidden></span></div>
+    <div class="cc-field-bottom"><span class="cc-held">Hook empty</span><span class="cc-alignment">Move over cargo</span></div>
+  </section>
+  <footer class="cc-console">
+    <p class="cc-status" role="status" aria-live="polite"></p>
+    <section class="cc-controls" aria-label="Game controls">
+      <div class="cc-dpad" aria-label="Movement"><button type="button" data-move="0,-1" aria-label="Move up">↑</button><div><button type="button" data-move="-1,0" aria-label="Move left">←</button><button type="button" data-move="0,1" aria-label="Move down">↓</button><button type="button" data-move="1,0" aria-label="Move right">→</button></div></div>
+      <div class="cc-keyhelp" aria-hidden="true">WASD / arrows<br>Space · grab or release<br>B · brake</div>
+      <div class="cc-actions"><button type="button" data-ui="grab" class="cc-primary">Grab cargo</button><div><button type="button" data-ui="brake">Brake</button><button type="button" data-ui="reset">Reset</button><button type="button" data-ui="submit" class="cc-submit" disabled>Submit</button></div></div>
+    </section>
+  </footer>
+  <dialog class="cc-dialog" aria-label="Cargo yard information"><header><div><p class="cc-dialog-kicker">HARBOR OPERATIONS</p><h2></h2></div><button type="button" data-ui="close" aria-label="Close information">×</button></header><div class="cc-dialog-body"></div><button type="button" class="cc-resume" data-ui="resume">Resume operation</button></dialog>
+</main><script type="module" src="./main.js"></script>
+</body></html>

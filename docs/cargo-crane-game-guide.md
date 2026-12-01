@@ -38,3 +38,7 @@ Car Parking's HTML SDK originally supported Multiple Choice only. The merged Off
 7. Rollback by removing the local game or reverting the scoped commits. Existing games are not modified.
 
 Continuous arcade movement is implemented; cargo rotation/swing are not. Full browser verification is required before merging.
+
+## 2D yard readability and UX update
+
+The yard now displays only short identifiers (C1, C2, Bay1, Bay2, etc.). Full academic terms remain in the Manifest, where each identifier is listed with its full text and current delivery state. Tap a destination in Manifest to track it; a gold direction indicator points toward the selected bay without validating correctness. The new high-contrast 2D yard uses distinct container colors, striped crossing lanes, crane alignment feedback, delivered progress, and a graphical overview map. Controls and status sit outside the moving yard so they cannot cover cargo or bays; the camera follows the crane with bounded tile sizes and centers a smaller world in a large stage. Existing keyboard and hold controls, arcade movement, collision, exact matching IDs, explicit shipment, and one-mode gameplay are unchanged. Teal/green means occupied or physically aligned, never academically correct. No source names appear in gameplay. Reimport or refresh the local game project to obtain these changes; the Offline application does not automatically replace previously imported source.
