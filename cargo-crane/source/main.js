@@ -1,6 +1,6 @@
 // Supported Study Item Type: matching
 import { createSession } from './studyverse-session.js';
-import { makeYard, newRun, sameCell, currentPairs, advanceCrane, brakeCrane, withinBay, tickTraffic, cargoAction, shipment } from './yard.js';
+import { makeYard, newRun, sameCell, currentPairs, advanceCrane, brakeCrane, withinBay, tickTraffic, cargoAction, shipment, coverTile } from './yard.js';
 
 async function start(){
   const root=document.querySelector('.cc-game'),session=createSession(window.GameSDK?.module);
@@ -45,7 +45,7 @@ async function start(){
     grab.disabled=run.submitted;grab.classList.toggle('cc-ready',aligned);send.disabled=run.submitted||run.holding!==null||pairs.length!==yard.cargo.length;
     root.querySelectorAll('[data-move],[data-ui="reset"]').forEach(n=>n.disabled=run.submitted);
   }
-  function fit(){tile=Math.max(52,Math.min(84,Math.floor(Math.min(field.clientWidth||320,field.clientHeight||480)/5)));paint();}
+  function fit(){tile=coverTile(field.clientWidth||320,field.clientHeight||480,yard);paint();}
   function playable(){return !run.submitted&&!dialog.open&&!document.hidden;}
   function nudge(dx,dy){if(!playable())return;for(let i=0;i<4;i++){const msg=advanceCrane(run,dx,dy,.04);if(msg){announce(msg);break;}}brakeCrane(run);paint();}
   function act(){if(!playable())return;brakeCrane(run);announce(cargoAction(run));paint();}

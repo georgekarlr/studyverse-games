@@ -102,3 +102,5 @@ export function tickTraffic(run,dt){
   if(run.forkX<=0||run.forkX>=run.yard.width-1){run.forkX=Math.max(0,Math.min(run.yard.width-1,run.forkX));run.forkDirection*=-1;}
   return hitForklift(run);
 }
+
+export function coverTile(width,height,yard){return Math.max(52,Math.ceil(width/yard.width),Math.ceil(height/yard.height));}

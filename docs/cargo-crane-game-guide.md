@@ -15,7 +15,7 @@ One game mode only, no difficulty selector or difficulty levels. Match every car
 Randomize each side independently, retaining IDs and extra right entries as distractors. Continuous motion uses frame delta, capped speed, normalized diagonal controls, acceleration and brake; carrying cargo slows movement. Forklift collisions return only carried cargo and crane to their start; existing deliveries and academic progress remain. Modal and hidden-document pauses stop gameplay. Release checks full containment tolerance and snaps to a bay center, rejecting occupied destinations. Re-grab to revise. Submit once after all cargo is placed. The host evaluates matching IDs.
 
 ## General and specific UI
-Full-bleed dark yard, follow camera, floating translucent HUD, numbered cargo/bays, touch and keyboard arrows, Grab/Release, Brake, Reset, Submit, Manifest, Map, Exit. Green means aligned or occupied, not correct. I/M open overlays, B brakes, Space grabs/releases, R resets, Enter submits (unless focused on a button). No filenames in gameplay UI. Sample mode without SDK is ungraded.
+Full-bleed dark yard, cover-and-follow camera, floating translucent HUD, numbered cargo/bays, touch and keyboard arrows, Grab/Release, Brake, Reset, Submit, Manifest, Map, Exit. Green means aligned or occupied, not correct. I/M open overlays, B brakes, Space grabs/releases, R resets, Enter submits (unless focused on a button). No filenames in gameplay UI. Sample mode without SDK is ungraded.
 
 ## Architecture
 ```
