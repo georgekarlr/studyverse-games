@@ -92,12 +92,12 @@ export async function runStudyFlowBrowserTests(){
   for(const mode of ['completion','mastery']){
     let state={revision:0,index:0,total:2,answeredCount:0,remainingSeconds:null,checkMode:'after_answering',item:items[1],answer:null,feedback:null,encounter:{mode,pass:1,mastered:0,gradedTotal:2,pending:0,eligible:false,perfect:false,canAdvance:false,paused:false,limitReached:false}};
     const listeners=new Set(),container=document.createElement('div');container.style.cssText='width:760px;height:520px';document.body.append(container);
-    let submits=0,advances=0;
+    let submits=0,advances=0,finishes=0;
     const publish=patch=>{state={...state,...patch};for(const listener of listeners)listener(structuredClone(state));};
     const ctx={container,getState:()=>structuredClone(state),subscribe:fn=>{listeners.add(fn);fn(structuredClone(state));return()=>listeners.delete(fn);},
       submit:(answer,rev)=>{if(rev!==state.revision||state.answer)return false;submits++;const eligible=submits===2;publish({revision:rev+1,answer,feedback,answeredCount:submits,encounter:{...state.encounter,eligible,mastered:submits,canAdvance:!eligible}});return true;},
       next:rev=>{if(rev!==state.revision||!state.encounter.canAdvance)return false;advances++;publish({revision:rev+1,index:1,item:items[0],answer:null,feedback:null,encounter:{...state.encounter,canAdvance:false}});return true;},
-      requestExit:()=>true,requestFinish:()=>true};
+      requestExit:()=>true,requestFinish:rev=>{if(rev!==state.revision||!state.encounter.eligible)return false;finishes++;return true;}};
     let dispose;
     try{
       dispose=renderSession(ctx);
@@ -117,6 +117,11 @@ export async function runStudyFlowBrowserTests(){
       button(panel,'Continue').click();check(advances===1&&container.querySelector('.ba-overlay').hidden,mode+' actual entry continues');
       assist();fill(panel,items[0]);button(panel,'Mark as reviewed').click();check(submits===2&&Boolean(button(panel,'Return to arena')),mode+' actual entry flashcard accepted');
       button(panel,'Return to arena').click();check(container.querySelector('.ba-overlay').hidden,mode+' actual entry returns to arena');
+      publish({encounter:{...state.encounter,perfect:true}});button(container,'Perfect finish').click();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      check(!overlay.hidden&&panel.querySelector('.ba-completion'),mode+' actual completion summary');
+      check(panel.textContent.includes('2 / 2')&&!panel.textContent.includes('Saved'),mode+' public completion progress');
+      button(panel,'Finish & Review').click();button(panel,'Finish & Review').click();check(finishes===1,mode+' finish request delegated once');
+      publish({encounter:{...state.encounter,paused:true}});publish({encounter:{...state.encounter,paused:false}});button(panel,'Finish & Review').click();check(finishes===2,mode+' canceled host confirmation permits retry');
     }finally{dispose?.();check(listeners.size===0&&!container.querySelector('.ba-root'),mode+' entry cleanup');container.remove();}
   }
   return {checks,itemTypes:items.length,modes:['completion','mastery'],actualEntry:true,host:'synthetic'};

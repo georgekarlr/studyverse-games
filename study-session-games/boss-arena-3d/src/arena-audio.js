@@ -24,7 +24,7 @@ export function createArenaAudio({createContext=()=>{const C=globalThis.AudioCon
    }catch{return false;}
  }
  function cue(id){
-   if(disposed||muted||!context||context.state!=='running'||!CUES[id])return;
+   if(disposed||muted||globalThis.document?.hidden||!context||context.state!=='running'||!CUES[id])return;
    try{
      // Bounded, soft, short notes rather than loud repetitive playback.
      if(voices.size>=12)return;
