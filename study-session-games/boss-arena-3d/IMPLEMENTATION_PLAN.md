@@ -173,3 +173,32 @@ flowchart LR
 ## Arena experience polish increment
 
 Goal: clearer presentation, accessible settings and comfortable camera behavior using existing arena visual identity and Standard-style study UI. Before: crowded statistics and settings, abrupt camera follow and limited control guidance. After: separated accessible meters and study objective, grouped controls, pause menu with graphics/relaxed/reduced-motion settings, reset and help, smooth camera anchor with a reduced-motion bypass. Specific cause: state, menu and presentation were combined in the game entry; controls were positioned independently. Solution: composable HUD/camera presentation helpers and measured grouped dock, preserving trusted study state and existing gameplay. Architecture: public encounter state -> HUD; user input -> existing controls; camera position -> smooth anchor -> renderer; menu -> local settings only. Steps: (1) separate presentation helpers; (2) adapt HUD and menu; (3) integrate responsive controls and camera; (4) verify narrow HUD containment and actual-entry menu lifecycle plus all prior regressions; (5) update user-facing guide. No new theme, external assets or CI. Manual visual/device testing and premium asset work remain separate future gates.
+
+## Celestial abilities and summoning increment
+
+Goals: richer fictional RPG abilities and difficulty without passive vitality drain or alteration of trusted study logic. Before: basic combo and two guardian effects with no exposed independent skill timers; time alone drained vitality. After: shared cooldown engine, five hero special abilities, six guardian skill timers, later-phase familiar summons and visual warnings, four difficulty presets, responsive keyboard/touch skill bar, explicit-effect-only vitality. Reuse current game HUD, menu, procedural renderer and Standard study overlay. General logic: tick arena-only timers, accept ready skill input, clamp movement/effects and caps; trusted accepted feedback adds awakening energy. Specific: pause all new skill timers and summons during blocked state, preserve question charge and host eligibility even with shield/awakening game modifiers, clear transient effects at recovery/victory. No new runtime dependency or CI.
+
+```mermaid
+flowchart LR
+ A[Keyboard and skill bar] --> B[Ability and cooldown state]
+ C[Public study feedback] --> B
+ D[Difficulty and phase] --> B
+ B --> E[Existing arena motion and encounter]
+ B --> F[HUD and procedural renderer]
+ E --> G[Existing study flow]
+ G <--> H[Trusted host]
+```
+
+| Phase | Scope | Status |
+|---|---|---|
+| P01 | Shared ability/cooldown state | Implemented |
+| P02 | Dash, Blink, Barrier, Heal, Awakening | Implemented |
+| P03 | Guardian orb/ground/step/shield/summon/storm timers and warnings | Implemented at procedural scope |
+| P04 | Bounded smaller familiars | Implemented at procedural scope |
+| P05 | Difficulty and three phase states | Implemented; balance testing pending |
+| P06 | Remove passive drain; retain explicit effects and recovery | Implemented |
+| P07 | Touch skill bar, keyboard actions and menu | Implemented |
+| P08 | Visuals, animations and audio | Partial: local effects and simple creatures; premium animation/audio open |
+| P09 | Regression and documentation | Isolated 238 checks passed; installed-platform/device gate open |
+
+Step order: (1) shared timers and definitions; (2) abilities and guarded input; (3) guardian and familiar state; (4) difficulty and vitality model; (5) HUD/menu and renderer; (6) regression and guide; (7) separately validate installed platform and balance, then art/audio. See progress for exact evidence and limitations.

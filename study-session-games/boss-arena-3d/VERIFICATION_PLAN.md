@@ -70,3 +70,7 @@ Execute runStudyStandardDesignChecks from tests/study-standard.browser.mjs insid
 ### Arena UX manual regression
 
 Run runArenaUxChecks from tests/arena-ux.browser.mjs, using all three game style sheets, then the existing study-design, motion, keyboard and study-flow fixtures. Verify actual-entry pause menu via P/Menu, graphics preference retention, reduced motion, camera reset and focus restoration in Completion and Mastery. Check HUD accessible meters, charge, objective, public progress and narrow-width containment. Separately perform hands-on portrait/landscape desktop/mobile visual checks, full menu and dock readability, reduced-motion experience, camera feel and real Offline session recording; do not infer FPS or commercial-quality art from DOM assertions.
+
+### Celestial ability manual regression
+
+Execute runSkillChecks from tests/skills.checks.mjs with the isolated game browser harness and rerun all existing fixtures. Verify simulation-time cooldowns, independent guardian timers, dash/blink bounds, no passive vitality loss, barrier/healing, study energy gate, phase and difficulty, familiar cap and cleanup, question progression with shield, skill activation/resume and pause. Separately verify physical keyboard/touch skill inputs, responsive bar, long mixed-item real Offline sessions, summoned creature visual warnings and balance in all four presets, audio/art acceptance and actual official recording. No CI required. Existing Node encounter test now also asserts no passive vitality drain; run separately when Node environment is available.

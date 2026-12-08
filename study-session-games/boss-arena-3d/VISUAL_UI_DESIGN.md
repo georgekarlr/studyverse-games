@@ -75,3 +75,7 @@ Adapt the Offline Standard Study card and ItemPlayer design inside the existing 
 ### Arena UX refinement
 
 Use a two-meter HUD and centered objective card with a readable mode, public progress, mastery details and segmented charge. On short landscape screens arrange these in one row. Group the camera reset, Menu and variable actions in one responsive dock; retain the circular joystick. Menu pauses arena time and exposes graphics quality, relaxed mode, reduced motion, camera reset, control guide, Resume and Exit session. Show host-timer disclosure. Smooth the camera anchor without changing game input; reduced motion bypasses smoothing and decorative particles. Keep the existing Holo study panel, typography and feedback styling. Local settings persist only within the game instance.
+
+### Celestial skill bar
+
+Reuse the current Holo-compatible HUD, grouped right-hand dock and pause menu. Add compact touch buttons with glyph, name, key/remaining seconds and a recovery bar (rather than radial rings); Awakening displays energy percentage until ready. Show phase, difficulty, energy, active familiar count and guardian cooldown summary; hide the longer timer summary on short landscape viewports. Add local procedural blink/dash trails, barrier and shield rings, phase aura, portal-like warning rings and simple familiar geometry. Keep the Standard study panel and accessibility settings unchanged. Full rigged animation and original/licensed audio remain separate.
