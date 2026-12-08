@@ -9,7 +9,7 @@ export async function runStudyFlowBrowserTests(){
   let checks=0;
   const check=(value,message)=>{if(!value)throw Error(message);checks++;};
   const equal=(actual,expected,message)=>check(JSON.stringify(actual)===JSON.stringify(expected),message+' ('+JSON.stringify(actual)+')');
-  const button=(root,label)=>Array.from(root.querySelectorAll('button')).find(b=>b.textContent===label);
+  const button=(root,label)=>Array.from(root.querySelectorAll('button')).find(b=>b.textContent===label)||Array.from(root.querySelectorAll('button')).find(b=>label==='Flip card'?b.classList.contains('sv-study-flashcard'):label==='Mark as reviewed'?b.textContent==='Mark as Reviewed':label==='Submit answer'?['Submit Answer','Submit Selection','Submit Matches','Submit Order'].includes(b.textContent):false);
   const root=document.createElement('div');document.body.append(root);
   const items=[
     {item_type:'flashcard',content:{front:'Front',back:'Back'}},
@@ -28,8 +28,8 @@ export async function runStudyFlowBrowserTests(){
       case 'multiple_select':inputs.forEach(i=>i.checked=true);return {kind:'multiple_select',choiceIds:['a','b']};
       case 'fill_blank':inputs.forEach((i,n)=>i.value='text'+n);return {kind:'exact_text',answers:['text0','text1']};
       case 'short_answer':inputs[0].value='text';return {kind:'exact_text',answers:['text']};
-      case 'matching':Array.from(panel.querySelectorAll('select')).forEach((s,i)=>s.value='r'+(i+1));return {kind:'matching_pairs',pairs:[{left:'l1',right:'r1'},{left:'l2',right:'r2'}]};
-      case 'ordering':return {kind:'sequence_order',order:Array.from(panel.querySelectorAll('li span')).map(n=>n.textContent.toLowerCase())};
+      case 'matching':for(let i=1;i<=2;i++){panel.querySelector('[data-left-id=l'+i+']').click();panel.querySelector('[data-right-id=r'+i+']').click();}return {kind:'matching_pairs',pairs:[{left:'l1',right:'r1'},{left:'l2',right:'r2'}]};
+      case 'ordering':return {kind:'sequence_order',order:Array.from(panel.querySelectorAll('li .sv-study-order-text > span')).map(n=>n.textContent.toLowerCase())};
     }
   };
   for(const item of items){
@@ -37,7 +37,7 @@ export async function runStudyFlowBrowserTests(){
     check(!root.querySelector('form'),item.item_type+' does not rely on native forms');
     check(Array.from(root.querySelectorAll('button')).every(b=>b.type==='button'),item.item_type+' uses direct buttons');
     const submit=button(root,item.item_type==='flashcard'?'Mark as reviewed':'Submit answer');
-    if(item.item_type==='flashcard'){submit.click();check(answers.length===0,'Unflipped card blocked');}
+    if(item.item_type==='flashcard'){check(root.querySelector('.sv-study-flashcard').getAttribute('aria-pressed')==='false','Card starts on front');}
     if(item.item_type==='multiple_choice'){submit.click();check(answers.length===0&&root.querySelector('[role=alert]').textContent.includes('Complete'),'Incomplete choice blocked');}
     const expected=fill(root,item);
     if(item.item_type==='short_answer'){

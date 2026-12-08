@@ -1,8 +1,10 @@
 import './styles.css';
+import './study-standard.css';
 import {createEncounter} from './encounter-state.js';
 import {createControls} from './controls.js';
 import {createScene} from './scene.js';
 import {createStudyFlow} from './study-flow.js';
+import {clearStudyPresentation} from './questions.js';
 import {createArenaMotion} from './arena-motion.js';
 function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 function button(label,fn){const e=element('button','',label);e.type='button';e.onclick=fn;return e;}
@@ -27,9 +29,9 @@ export function renderSession(ctx){
   let priorFocus=null;
   function blocking(){return paused||failed||document.hidden||Boolean(latest?.encounter?.paused)||!overlay.hidden||encounter.view().phase!=='arena';}
   function open(){if(overlay.hidden)priorFocus=document.activeElement;overlay.hidden=false;controlsBar.inert=true;settings.inert=true;canvas.inert=true;input?.release();panel.focus({preventScroll:true});}
-  function close(){overlay.hidden=true;controlsBar.inert=false;settings.inert=false;canvas.inert=false;panel.replaceChildren();if(priorFocus instanceof HTMLElement&&priorFocus.isConnected)priorFocus.focus({preventScroll:true});}
+  function close(){overlay.hidden=true;controlsBar.inert=false;settings.inert=false;canvas.inert=false;clearStudyPresentation(panel);panel.replaceChildren();if(priorFocus instanceof HTMLElement&&priorFocus.isConnected)priorFocus.focus({preventScroll:true});}
   function notice(title,text,actionsList){
-    panel.replaceChildren(element('h2','',title),element('p','',text));for(const [label,fn] of actionsList)panel.append(button(label,fn));open();
+    clearStudyPresentation(panel);panel.replaceChildren(element('h2','',title),element('p','',text));for(const [label,fn] of actionsList)panel.append(button(label,fn));open();
   }
   function exit(){if(latest)ctx.requestExit(latest.revision);}
   function error(text){failed=true;notice('Arena unavailable',text,[['Exit session',exit]]);}

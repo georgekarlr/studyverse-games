@@ -1,4 +1,4 @@
-import {renderQuestion,renderFeedback} from './questions.js';
+import {renderQuestion,renderFeedback,clearStudyPresentation} from './questions.js';
 
 /** Guest-only study UI. Only host snapshots acknowledge answers and advancement. */
 export function createStudyFlow({ctx,encounter,panel,getState,open,close,notice,exit,
@@ -42,9 +42,10 @@ export function createStudyFlow({ctx,encounter,panel,getState,open,close,notice,
       if(disposed||pending.answer)return;
       if(!compatible(current)||current.revision!==revision||current.answer){status.textContent='Question changed. Please try again.';return;}
       if(current.encounter.paused){status.textContent='Resume the study session before submitting.';return;}
-      const restore=lock(Array.from(group.querySelectorAll('button,input,select')));
+      const restoreControls=lock(Array.from(group.querySelectorAll('button,input,select')));group.dataset.locked='true';
+      const restore=()=>{group.dataset.locked='false';restoreControls();};
       issue('answer',revision,()=>ctx.submit(answer,revision),restore,status);
-    });
+    },s);
     open();
   }
   function resumeFeedback(action,status){
@@ -76,6 +77,6 @@ export function createStudyFlow({ctx,encounter,panel,getState,open,close,notice,
       open();
     }else if(!s.answer)question();
   }
-  function dispose(){disposed=true;clear('answer');clear('next');advanceRevision=null;openedRevision=null;}
+  function dispose(){disposed=true;clear('answer');clear('next');clearStudyPresentation(panel);advanceRevision=null;openedRevision=null;}
   return {question,onState,dispose};
 }
