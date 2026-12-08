@@ -1,0 +1,102 @@
+// World-space driving uses the original physics, traffic and parking rules.
+// Rendering is separate from the simulation and StudyVerse answer contract.
+import {buildTrack,startingCar,stepDriving,parkingStatus,assistedRoute,driveAssisted} from './driving-physics.js';
+import {createTraffic,stepTraffic,hitTraffic} from './traffic-obstacles.js';
+import {createScene3D} from './scene-3d.js';
+
+export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onCollision}){
+  const scene=createScene3D(canvas);
+  let track=null,vehicle=null,options=[],buttons=[],movingCars=[],locked=true,paused=false;
+  let waypoints=[],assistedIndex=-1,raf=0,previousFrame=0,previousReport=0,lastGuide='',lastReady=false;
+  const input=new Map(['forward','reverse','left','right','brake'].map(command=>[command,false]));
+  const clearInput=()=>{for(const key of input.keys())input.set(key,false);};
+  function snapshot(){
+    const parking=track&&vehicle?parkingStatus(vehicle,track):{index:-1,ready:false,reason:'Start a drive to begin.'};
+    return {car:vehicle,parking,assistedIndex,assisted:waypoints.length>0,locked,paused};
+  }
+  function render(now=0){
+    if(!track||!vehicle)return;
+    const parking=parkingStatus(vehicle,track);
+    const anchors=scene.draw(track,vehicle,movingCars,parking);
+    const visible=[];
+    buttons.forEach((button,index)=>{
+      const point=anchors[index];
+      const show=point&&!visible.some(p=>Math.abs(p.x-point.x)<45&&Math.abs(p.y-point.y)<45);
+      button.hidden=!show;
+      if(show){visible.push(point);button.style.left=point.x+'px';button.style.top=point.y+'px';}
+      button.classList.toggle('is-ready',parking.index===index&&parking.ready);
+      button.classList.toggle('is-near',parking.index===index&&!parking.ready);
+      button.disabled=locked||paused;
+    });
+    const guide=waypoints.length?'Driving to Bay '+(assistedIndex+1)+'. Move the joystick to take control.':parking.reason;
+    if(guide!==lastGuide||parking.ready!==lastReady||now-previousReport>125){
+      lastGuide=guide;lastReady=parking.ready;previousReport=now;
+      onChange({...snapshot(),guide});
+    }
+  }
+  function frame(now){
+    raf=0;
+    if(locked||paused||!track||!vehicle)return;
+    const dt=Math.min((now-(previousFrame||now))/1000,.05);
+    previousFrame=now;
+    movingCars=stepTraffic(movingCars,dt,track);
+    if(waypoints.length){
+      const next=driveAssisted(vehicle,waypoints,dt);
+      vehicle=next.car;waypoints=next.waypoints;if(!waypoints.length)assistedIndex=-1;
+    }else vehicle=stepDriving(vehicle,Object.fromEntries(input),dt,track);
+    if(hitTraffic(vehicle,movingCars)){
+      vehicle=startingCar(track);clearInput();waypoints=[];assistedIndex=-1;onCollision?.();
+    }
+    render(now);startFrame();
+  }
+  function stopFrame(){if(raf)cancelAnimationFrame(raf);raf=0;previousFrame=0;}
+  function startFrame(){if(!raf&&!locked&&!paused)raf=requestAnimationFrame(frame);}
+  function mount(offeredOptions){
+    lock();options=[...offeredOptions];track=buildTrack(options.length);vehicle=startingCar(track);
+    movingCars=createTraffic(track);
+    buttons=options.map((option,index)=>{
+      const button=document.createElement('button');button.type='button';button.className='bay-target';
+      button.textContent=String(index+1);
+      button.setAttribute('aria-label','Bay '+(index+1)+': '+option.text+'. Activate for assisted driving.');
+      button.addEventListener('click',()=>assistTo(index));return button;
+    });
+    bays.replaceChildren(...buttons);
+    locked=false;lastGuide='';previousReport=0;lastReady=false;assistedIndex=-1;clearInput();waypoints=[];
+    scene.resize();render();startFrame();
+  }
+  function assistTo(index){
+    if(locked||paused||!track||!vehicle||!Number.isInteger(index)||index<0||!options[index])return false;
+    clearInput();waypoints=assistedRoute(vehicle,track,index);assistedIndex=index;
+    onAssist(index+1);render();startFrame();return true;
+  }
+  function setDrive(key,held){
+    if(!input.has(key))return;
+    if(locked||paused){input.set(key,false);return;}
+    input.set(key,Boolean(held));
+    if(held&&waypoints.length){waypoints=[];assistedIndex=-1;}
+    // The single animation loop renders the complete merged input state.
+  }
+  function setPaused(next){
+    paused=Boolean(next);
+    if(paused){clearInput();stopFrame();}else startFrame();
+    render();
+  }
+  function reset(){
+    if(locked||paused||!track)return;
+    vehicle=startingCar(track);waypoints=[];assistedIndex=-1;clearInput();render();startFrame();
+  }
+  function parkingChoice(){
+    if(locked||paused||!track||!vehicle)return null;
+    const status=parkingStatus(vehicle,track);return status.ready?options[status.index].id:null;
+  }
+  function lock(){
+    locked=true;clearInput();waypoints=[];assistedIndex=-1;stopFrame();
+    for(const button of buttons)button.disabled=true;
+  }
+  function park(){const id=parkingChoice();if(id===null)return null;lock();render();return id;}
+  const onResize=()=>{scene.resize();render();};
+  if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(onResize);observer.observe(scroller);}
+  else window.addEventListener('resize',onResize);
+  return {mount,setDrive,releaseControls:clearInput,setPaused,reset,parkingChoice,park,lock,assistTo,
+    canPark:()=>parkingChoice()!==null,canDrive:()=>!locked&&!paused&&Boolean(track&&vehicle),state:snapshot};
+}
