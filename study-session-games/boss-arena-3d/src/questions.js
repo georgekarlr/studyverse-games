@@ -50,10 +50,10 @@ function matching(group,c,onCleanup){
     drawLines();
   }
   c.left.forEach((l,i)=>{const b=button('',()=>{selected=selected===l.id?null:l.id;refresh();},'match');b.dataset.leftId=l.id;b.append(el('span',(i+1)+'. '+l.label),el('span','','sv-study-pair-label'));leftButtons.set(l.id,b);left.append(b);});
-  for(const r of shuffle(c.right)){const b=button('',()=>{if(selected===null)return;for(const [l,value] of connections)if(value===r||l===selected)connections.delete(l);connections.set(selected,r.id);selected=null;refresh();},'match');b.dataset.rightId=r.id;b.append(el('span',r.label),el('span','','sv-study-pair-label'));rightButtons.set(r.id,b);right.append(b);}
+  for(const r of shuffle(c.right)){const b=button('',()=>{if(selected===null)return;for(const [l,value] of connections)if(value===r.id||l===selected)connections.delete(l);connections.set(selected,r.id);selected=null;refresh();},'match');b.dataset.rightId=r.id;b.append(el('span',r.label),el('span','','sv-study-pair-label'));rightButtons.set(r.id,b);right.append(b);}
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(drawLines):null;observer?.observe(board);for(const b of [...leftButtons.values(),...rightButtons.values()])observer?.observe(b);
   onCleanup(()=>observer?.disconnect());refresh();
-  return ()=>connections.size===c.left.length?{kind:'matching_pairs',pairs:c.left.map(l=>({left:l.id,right:connections.get(l.id)}))}:null;
+  return ()=>connections.size===c.left.length&&new Set(connections.values()).size===c.left.length?{kind:'matching_pairs',pairs:c.left.map(l=>({left:l.id,right:connections.get(l.id)}))}:null;
 }
 export function renderQuestion(root,item,submit,state){
   clearStudyPresentation(root);root.replaceChildren();root.classList.add('ba-study-panel');
@@ -65,6 +65,7 @@ export function renderQuestion(root,item,submit,state){
   const title=(text)=>group.append(el('h3',text||'Study question','sv-study-question'));
   const helper=text=>group.append(el('p',text,'sv-study-small'));
   function submitAnswer(){
+    if(group.dataset.locked==='true')return;
     const answer=read();
     if(!answer||answer.kind==='flashcard'&&!answer.reviewed){error.textContent='Complete your response before submitting.';return;}
     error.textContent='';submit(answer,group,error);
@@ -72,7 +73,7 @@ export function renderQuestion(root,item,submit,state){
   switch(item.item_type){
     case 'flashcard':{
       let flipped=false;const face=button('',()=>show(!flipped),'flashcard');
-      const faceTop=el('div',undefined,'sv-study-between'),side=el('span'),prompt=el('div',undefined,'sv-study-flash-prompt'),bottom=el('span',undefined,'sv-study-small');
+      const faceTop=el('span',undefined,'sv-study-between'),side=el('span'),prompt=el('span',undefined,'sv-study-flash-prompt'),bottom=el('span',undefined,'sv-study-small');
       faceTop.append(side,el('span','Click or press Enter to flip'));face.append(faceTop,prompt,bottom);
       const actions=el('div',undefined,'sv-study-actions'),reveal=button('Reveal Answer',()=>show(true)),done=button('Mark as Reviewed',()=>{show(true);submitAnswer();},'primary');
       actions.append(reveal,done);group.append(face,actions);
@@ -121,6 +122,7 @@ export function renderFeedback(root,feedback,continuation,label='Continue'){
   root.classList.add('ba-study-panel');
   const group=root.querySelector('.sv-study-controls');
   if(group){group.dataset.locked='true';group.querySelectorAll('button,input,select').forEach(e=>e.disabled=true);group.querySelectorAll('[draggable]').forEach(e=>e.draggable=false);group.querySelectorAll('.sv-study-primary').forEach(e=>e.hidden=true);}
+  const error=root.querySelector('.sv-study-error');if(error)error.textContent='';
   root.querySelector('.sv-study-feedback')?.remove();root.querySelector('.sv-study-next')?.remove();
   const status=el('p','','sv-study-small');status.setAttribute('role','status');
   const tone=feedback.isCompletionOnly?'reviewed':feedback.isCorrect?'correct':feedback.score>0?'partial':'incorrect';
