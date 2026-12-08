@@ -1,0 +1,63 @@
+# Visual design, controls and graphics
+
+**Goal:** A visually impressive original third-person fantasy action game with professional-quality character art, not a low-detail cube or lightweight procedural presentation. All art is proposed; no assets have been created.
+
+## Art direction
+
+Working concept: an ancient celestial temple, towering animated crystal guardian and an original heroic explorer with an ornate magical outfit, layered fabric, luminous accents and a recognizable silhouette. Use an expressive original rig, detailed textures, purposeful lighting, atmospheric architecture and polished transitions. Aim for a cinematic style inspired by the feel of large third-person games, without recreating protected characters or copying game assets. Keep interactions and magical effects stylized, age-appropriate and non-graphic.
+
+| Asset | Target |
+| --- | --- |
+| Hero | Artist-created or properly licensed rigged GLB/glTF model; idle, walk, run, dodge, ability, recovery and victory animations; smooth blending |
+| Guardian | Original large fantasy model with articulated joints, animated magical phases, clear readable visual cues and recovery animation |
+| Arena | Original modular temple geometry, stone materials, environmental props, atmospheric depth and boundaries |
+| Materials | PBR albedo/normal/roughness-metallic textures, authored emissive accents |
+| Effects | Particles, glow, bloom, animated shields and controlled camera transitions; reduced-motion alternative |
+| Sound | Licensed or original local ambience, interface cues and fantasy effects; volume/mute controls |
+
+Asset licenses, author, origin, redistribution and modifications must be documented before inclusion. Do not assume access to commercial game assets. Build high-quality source art first, then export measured runtime variants. No final art may depend on an online service.
+
+## General UI design
+
+Reuse StudyVerse HoloSpace for launch configuration, host confirmations, grading/result panels, storage notices and error recovery. Create a distinct cinematic arena HUD in the game itself, using accessible text and consistent state colors; never show source filenames. Use existing app-wide fullscreen and immersive host integration when available. Respect device orientation and safe-area/system bars rather than attempting to suppress OS controls. Avoid browser gesture conflicts and selection only on interactive gameplay surfaces; study text remains selectable and scrollable.
+
+### Proposed layout
+
+```text
+┌──────────────────────────────────────────────────┐
+│ Hero health       Guardian health / protection   │
+│ Power             Original progress / mastery    │
+│                   Charge  [●][●][○]     Menu     │
+│                                                  │
+│                  3D world                       │
+│             Hero and magical guardian            │
+│                                                  │
+│ Move joystick           Camera / ability / dodge │
+└──────────────────────────────────────────────────┘
+```
+
+Portrait: compress and wrap top HUD, place move and action controls below the scene where appropriate, adapt modal scrolling to short viewports. Landscape: keep controls in corners with a wider arena view; camera drag on unused space. Never crop question text or obstruct system exit gestures. No orientation lock. Resize the active renderer without remounting the study session.
+
+## Specific screens and controls
+
+- Launch configuration: victory requirement (Completion/Mastery), repeat preference where allowed, feedback option inherited from StudyVerse, graphics quality, relaxed health drain and control hints. Explain immediate-feedback requirement and timer behavior. Mastery repeat control is fixed on with explanatory text.
+- Loading: verified installed asset readiness, actual loaded/total counts where known, indeterminate decode/shader phase, cancel/retry and understandable storage/unsupported-device messages. No fabricated percentages.
+- HUD: current/max player health, guardian health/protection label, power, three-segment question charge, original answered/total, mastery achieved/graded total (only in immediate-feedback mode), pending repeats, pause and graphics menu. Use text/icons in addition to colors.
+- Input: circular eight-direction/analog movement joystick, simultaneous independent pointer IDs for movement/camera/action, keyboard/mouse alternatives, remappable keys where feasible. Avoid accidental page scroll on gameplay controls, release input on pointercancel, blur, visibility change, modal open and disposal. Provide tap-based study access and no mandatory rapid tapping.
+- Question modal: host-supplied current item only; familiar StudyVerse-style input for seven types, submit, validation, review feedback, and continue. Large targets, keyboard focus, screen-reader labels, no time pressure from game health. Correct-answer visibility follows host setting; no option highlights when disabled. Host/menu pause handshake must cover all modal paths.
+- Results: distinguish victory/normal finish/timeout, show grade and study progress from trusted host, first-pass perfect bonus if earned, repeat review options if applicable, save/retry, return to library. No misleading claims of mastery.
+
+## Rendering strategy and graphics configuration
+
+Use Babylon.js local engine with WebGL 2 capability detection. Select verified loader support for local GLB/glTF, skeletal animation, PBR and local textures. Use LODs, instancing for repeated props, bounded particle emitters, texture compression where supported, shadow resolution controls, render-scale caps, shader warm-up and resource disposal. On context loss pause and restore the same game/study state or offer safe fallback. Do not load large assets when StudyVerse opens; prepare only on install/launch.
+
+| Feature | Low | Medium | High | Ultra |
+| --- | --- | --- | --- | --- |
+| Render scale (starting point) | 60% | 80% | 100% | 100% |
+| Texture variants | Reduced | Medium | High | Highest verified |
+| Dynamic shadows | Off/baked | Reduced | High | Highest bounded |
+| Postprocessing | Minimal | Selective | Bloom and tone mapping | Higher-quality supported effects |
+| Particles/LOD | Reduced | Medium | High | Highest bounded |
+| Motion | User preference at every level | Same | Same | Same |
+
+Suggested targets, not promises: aim for stable 30 fps on a selected mid-range mobile test device at an appropriate profile and 60 fps on selected capable desktop hardware. Establish exact asset size, texture memory, draw-call, load-time and thermal budgets after profiling the vertical slice on named devices. Preserve quality options instead of imposing one artificial lightweight asset cap; never bypass host safety limits or silently allocate unbounded memory. See [verification](VERIFICATION_PLAN.md).

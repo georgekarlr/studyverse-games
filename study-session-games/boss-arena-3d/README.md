@@ -1,0 +1,21 @@
+# Boss Arena 3D
+
+**Category:** Study Session Games  
+**Status:** Design and implementation planning only — no playable game or assets yet.  
+**Created:** 2026-12-08
+
+A premium, offline, third-person fantasy arena game in which a continuous study session powers an encounter with an original magical guardian. The learner moves, dodges fictional energy effects, and lands successful in-game ability hits. Every three successful hits opens the next study item. Correct responses restore health and/or increase game power; incorrect responses restore guardian health. Completion Mode unlocks victory after the original study queue has been completed; Mastery Mode requires every graded item to be correct. A perfect first pass unlocks a cinematic magical finishing ability.
+
+The aim is polished rigged characters, expressive animations, PBR materials and a cinematic arena, not a lightweight block-geometry game. GTA, God of War and Spider-Man are references for third-person presentation and responsiveness only; do not copy their characters, assets, branding or animations. Keep effects stylized and non-graphic.
+
+## Design documents
+
+| Document | Purpose |
+| --- | --- |
+| [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | Goals, decisions, dependency map, architecture and staged delivery |
+| [GAMEPLAY_DESIGN.md](GAMEPLAY_DESIGN.md) | Encounter loop, victory rules, study progression and recovery |
+| [VISUAL_UI_DESIGN.md](VISUAL_UI_DESIGN.md) | Original art direction, responsive controls, HUD and graphics quality |
+| [STUDYVERSE_INTEGRATION.md](STUDYVERSE_INTEGRATION.md) | Verified host baseline, proposed capabilities, security, offline assets and grading |
+| [VERIFICATION_PLAN.md](VERIFICATION_PLAN.md) | Test matrix, release criteria and evidence |
+
+These documents propose the implementation; suggested defaults and budgets are not owner-approved final specifications. No other game or StudyVerse application file is modified by this planning addition. Existing application roadmap closure and retired GitHub CI remain unchanged.

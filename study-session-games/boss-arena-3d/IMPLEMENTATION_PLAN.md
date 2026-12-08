@@ -1,0 +1,122 @@
+# Boss Arena 3D — Implementation plan
+
+**Status:** Proposed; all implementation milestones are open.  
+**Scope:** One premium-quality fantasy guardian encounter, continuous across an entire Study Session Game. Add host functionality only through a separately authorized StudyVerse Offline enhancement. No game source, assets, dependencies or application changes in this planning commit.
+
+## Goals and decisions
+
+- Deliver a high-quality third-person 3D arena with an original rigged player and guardian, movement and dodge animation, expressive magical effects, dynamic lighting, audio and responsive camera. Prioritize visual quality; lower presets are compatibility options, not the primary artistic target.
+- Make questions affect game progression directly. Each set of three successful registered in-game hits triggers one question; correctness affects health/power. No forced early victory.
+- Provide Completion and Mastery victory modes, optional repeat in Completion and mandatory repetition in Mastery. Maintain the same arena, character, guardian and power state throughout in-session review.
+- Preserve StudyVerse as the sole authority for question selection, evaluation, answer reveal, timing, and official records. Never ship grading keys into the guest.
+- Fully offline gameplay after game assets are installed and verified; no CDN, remote models, telemetry, or remote runtime fetches.
+- Keep modules composable. Reuse the existing HoloSpace setup, feedback, confirmation, accessibility and results patterns; design a new cinematic game HUD inside the sandbox. Do not display implementation filenames in the user interface.
+
+### Decisions proposed for owner review
+
+| Topic | Proposed decision |
+| --- | --- |
+| Engine | Babylon.js using the existing local-engine route; WebGL 2 preferred |
+| First release | One original hero, one guardian, one premium arena; later variants optional |
+| Question gate | Three distinct successful in-game hit events, not three button presses |
+| Completion eligibility | Every original item presented and a valid response accepted; completion cards reviewed. This is stricter than merely rendering the item; owner may explicitly choose presentation-only instead before implementation. |
+| Mastery eligibility | Full credit on every graded item and reviewed completion-only cards |
+| Perfect finish | First valid response to each graded item has full credit, all completion cards reviewed, at least one graded item |
+| Study checking | Require explicit Check after answering for this game. Review at End cannot reveal answer-dependent rewards or mastery during the session; show incompatibility and allow another game or explicit setting change. |
+| Repeats | In-session delayed review queue; no fresh arena for each round. Completion can repeat misses when selected; Mastery requires retries. |
+| Timer | Game health drain pauses while studying, menus or document hidden. Existing optional host study deadline continues unless separately redesigned; disclose before start. |
+| Recovery | Non-punitive retry/assist preserves accepted study progress; offer pause and early exit; no loss of recorded achievements or real-world stakes. |
+| Graphics | High default on capable devices; automatic capability recommendation and explicit Low/Medium/High/Ultra quality selection |
+| Persistence | Installed assets and official results persist; no cross-restart arena save in first release |
+| Continuous play | One encounter per session; continue until victory, timeout or voluntary finish/exit. An endless new-boss mode is a future option, not first release. |
+
+## Before and after
+
+| Existing baseline | Target |
+| --- | --- |
+| Standard Study Games can restart per item | A persistent Session Game instance across the original queue and repeats |
+| Existing session controller has fixed unique queue, revision-bound responses, host grading and manual finish | Opt-in host-controlled review scheduling, original-item mastery and gated victory request |
+| Existing repeat incorrect option creates fresh SessionGameRound after saved results | Boss Arena uses an in-session review policy instead; other games keep current behavior |
+| Local engine source preparation exists, but asset-bearing Session Games are ineligible | Category-scoped validated local model/texture/audio storage and loading |
+| Correct-answer reveal setting already projects host feedback | Reuse it; no correct answers or explanations when disabled, no pre-submission key disclosure |
+| Existing setup and results are HoloSpace UI | Reuse host UI; add game-specific setup choices and a new responsive 3D HUD |
+
+## Causes and solutions
+
+1. **Fixed queue and reset between reviews:** preserve original queue identities, add host-owned per-attempt revisions and a bounded repeat scheduler. Do not remount the renderer on question/round changes.
+2. **Correctness rewards conflict with hidden grading:** declare an immediate-feedback requirement at capability/eligibility boundary. No silent downgrade from Review at End.
+3. **High-quality binary assets currently excluded:** implement a separate reviewed asset-capable Session Game package/loader path, integrity checks, limits, cancellation and atomic install. No embedding huge base64 assets in JavaScript as a workaround.
+4. **Potential early victory/duplicate rewards:** host computes study eligibility from accepted results; guest displays abstract encounter state. Idempotent accepted-result events; reject stale submissions and premature victory requests. No claim that untrusted guest visuals certify official grades.
+5. **Large rendering workload:** separate asset preparation, scene/render lifecycle, quality profiles, controls and study UI; measure performance on real target devices.
+6. **Study interruptions and recovery:** suspend game clock/input during modal study and host overlays; keep accepted history and offer calm recovery. Separate game-health state from study timer and grade.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  A[StudyVerse configuration and eligibility] --> B[Trusted session controller]
+  B --> C[Original queue and repeat scheduler]
+  C --> D[Evaluator and mastery ledger]
+  D --> E[Redacted current-item snapshot and accepted outcome]
+  E --> F[Revision-bound sandbox adapter]
+  G[Validated local asset store] --> H[Restricted asset loader]
+  H --> F
+  F --> I[Persistent Babylon scene]
+  I --> J[Input camera animation and visual effects]
+  I --> K[Game health power and question charge]
+  K --> L[Question panel]
+  L --> F
+  F --> B
+  D --> M[Host study victory eligibility]
+  M --> N[Confirmed completion and official recording]
+  N --> O[Existing results UI]
+```
+
+Arrows crossing the opaque sandbox boundary are schema-validated messages or restricted asset transfers. Game-specific health, movement and visual effects are local; official correctness/credit and finish decisions belong to the host. Details: [integration](STUDYVERSE_INTEGRATION.md), [gameplay](GAMEPLAY_DESIGN.md), [visual UI](VISUAL_UI_DESIGN.md).
+
+## Step-by-step implementation
+
+| Phase | Work | Exit criteria |
+| --- | --- | --- |
+| BA00 | Confirm victory semantics, repeat priority, timer behavior, art direction, intended devices and asset budget; inspect exact current host revision | Decisions recorded; no promises of universal hardware support |
+| BA01 | Build disposable game-independent study-policy tests; implement opt-in host queue, first-pass ledger, repeat and finish authorization; capability negotiation | Both modes, repeated attempts and hidden-feedback restrictions pass; existing session SDK behavior unchanged |
+| BA02 | Design asset-bearing session package revision, install validation, revision checks, local engine preparation, import/export and backup handling | Real GLB/textures/audio can be securely installed, verified, opened offline and removed without corrupting existing projects |
+| BA03 | Create persistent 3D vertical slice with placeholder art only for testing; scene lifecycle, camera, input, question panel, abstract encounter state and recovery | Same scene instance across multiple questions/repeats; no placeholder-only release |
+| BA04 | Produce/license original hero and guardian models, skeletons, animations, arena, materials, audio and VFX; integrate high-quality scene | Premium visual review, asset inventory and license checks complete |
+| BA05 | Integrate all seven study types, host-backed feedback, completion/mastery gates, perfect finish, pause/resume, results and retry saving | Full session tests including invalid and partial answers, repeat cycles and timeout |
+| BA06 | Finish responsive HUD, multitouch, camera, keyboard, accessible question controls, graphics profiles and context-loss recovery | Portrait/landscape and physical-device usability, reduced motion, quality comparisons |
+| BA07 | Validate build/import/export/offline restart/storage failure, compatibility regression and exact release evidence; document changed workflow | [Verification plan](VERIFICATION_PLAN.md) passes or explicitly accepted deferrals recorded |
+
+## Future project layout (proposed)
+
+```text
+boss-arena-3d/
+  src/
+    main.js
+    game/
+      encounter-state.js
+      question-flow.js
+      input.js
+      camera.js
+    rendering/
+      scene.js
+      characters.js
+      animation.js
+      quality.js
+      effects.js
+    ui/
+      hud.js
+      question-panel.js
+      settings.js
+    integration/
+      session-adapter.js
+      asset-loader.js
+  assets/
+    characters/
+    arena/
+    textures/
+    audio/
+  tests/
+```
+
+Exact entry/package layout must conform to the verified host contract. Store art source separately if necessary; don't ship development caches or raw export intermediates. User manuals will be updated when the real user workflow changes, not for this documentation-only proposal. Retain existing build/typecheck/tests; do not restore retired CI or overwrite the main application's empty plans.

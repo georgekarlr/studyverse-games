@@ -1,0 +1,50 @@
+# Verification and release acceptance
+
+**Status:** Not started. All checks below are proposed and must be verified on the exact future release revision. No gameplay or browser testing was performed for the documentation commit.
+
+## Study policy and game-state regression matrix
+
+| ID | Scenario | Required result |
+| --- | --- | --- |
+| ST01 | Two successful hits, then a third; misses/duplicate callbacks | Exactly one question at three distinct successful game hit events |
+| ST02 | Invalid response, stale revision, duplicate message | No grade, reward, health change or next-item transition |
+| ST03 | Correct/partial/incorrect/flashcard response | Correct bounded game effect once; completion cards do not become misses |
+| ST04 | Completion with unseen or unsubmitted original item | Guardian remains protected; early finish distinguishable from victory |
+| ST05 | Completion with all originals accepted and some wrong | Normal victory available under chosen optional-repeat policy |
+| ST06 | Mastery with partial or incorrect item | Protected; repeated item reappears in a later pass; no duplicate queue entries |
+| ST07 | Repeat finally answered correctly | Mastery updates; same renderer/arena, fresh answer UI, correct item removed from review queue |
+| ST08 | All original graded items correct first try, cards reviewed | Perfect finish unlocks once; no unlock for all-card session |
+| ST09 | First response wrong, later correct | Normal victory only; first-pass record immutable |
+| ST10 | Answer reveal off/on | Off: no solution text, explanation or correct-option highlight in feedback; on: permitted solution only after acceptance |
+| ST11 | Review at End chosen | Explicit incompatibility with immediate-reward game; no silent switch or correctness leak |
+| ST12 | Seven item types, mixed queue, Paper Mode | Valid normalized responses for advertised types; unsupported combinations blocked before launch |
+| ST13 | Pause/question/host modal/hidden, recovery, timeout | Game health freezes; no stuck input; trusted configured deadline remains authoritative; accepted answers preserved |
+| ST14 | Finish twice, save failure then retry | At most one official completion record per accepted completion snapshot |
+| ST15 | Guest requests premature victory or forged grade | Host denies study victory/forged result; confirmed early exit/finish remains possible |
+| ST16 | Single remaining miss, many repeats, cap reached | No deadlock or unbounded memory; graceful finish/continuation without false mastery |
+| ST17 | Existing v1 Session Games, Standard, Adventure, Independent | Existing grading, repeats, records, launch and compatibility remain unchanged |
+
+## Asset and offline tests
+
+- Valid GLB, rig/animation, texture and local audio packages; reject corrupt or unsupported assets, remote references, path traversal, oversized data and malformed metadata before execution.
+- Install cancellation, storage quota denial, partial update failure, stale revision, uninstall/delete and backup round trip; no corrupt published revision, leaked temporary data or cross-account access.
+- Run installed exact revision offline after restart. No network calls for engine/model/audio/decoder or study content. Verify app-shell readiness and game-specific readiness independently.
+- Test unsupported WebGL, context loss/restoration, missing asset, decode failure and failed shader compilation; recover or offer ordinary study without losing accepted responses.
+- Verify sandbox source/token/revision isolation; no private grading keys, other questions, storage or unrelated host data; no arbitrary network privileges.
+
+## Browser, device and accessibility acceptance
+
+Use actual named devices and browser/OS versions, not just viewport emulation. Test desktop keyboard/mouse and multitouch Android/iOS/iPad where engine support permits; no claims of universal fullscreen or system-bar hiding. Test portrait/landscape rotation while moving and while question open, viewport resize, safe-area and on-screen keyboard, touch cancellation, blur, foreground/background, fullscreen entry/exit and scrollable question panels. Verify 44 CSS-pixel recommended interactive targets, keyboard navigation, focus return, accessible labels, readable contrast, reduced motion, optional relaxed health drain and accessible study access. Test all seven input types and long prompt/answer text.
+
+## Quality and performance evidence
+
+Measure asset bytes by class, compressed/decoded texture memory estimates, first launch and subsequent launch times, frame-time median/p95, memory growth over repeated questions, GPU/context failures and thermal behavior during a longer session. Compare Low/Medium/High/Ultra on recorded hardware and quality settings. Proposed targets: stable 30 fps on a named mid-range phone at suitable quality; 60 fps on a named capable desktop. Select and record actual budgets in BA00/BA03; targets are not verified claims. Assess visual quality with hero/guardian animation, camera smoothness, materials, lighting, arena readability, UI and non-graphic effects. Verify every shipped model, texture and sound's redistribution license.
+
+## Release gate
+
+- All BA00–BA07 implementation criteria completed or explicitly deferred with scope and rationale.
+- Exact game source/package revision and compatible StudyVerse host revision recorded.
+- Existing host typecheck, automated tests and production build successful; no test bypass or restored retired CI without owner authorization.
+- Import/install, offline opening, actual browser/session test, victory modes, repeat behavior, accessible controls and final results saving verified on selected target devices.
+- Both host manuals updated for implemented behavior; game-facing help accurate. No source filenames in normal game UI.
+- Record test counts, device/browser versions, asset hashes/size, measured performance, screenshots and remaining limitations. Do not call the release complete on planning or mock evidence alone.
