@@ -4,7 +4,7 @@
 
 ## Core loop
 
-Enter a third-person fantasy arena with an original animated guardian and hero. Navigate using a circular joystick or keyboard, rotate the camera, dodge stylized energy waves, and trigger fictional magical abilities. Show readable visual cues for the encounter rather than realistic injuries. Successful ability contacts register abstract hit events; no real-world combat or weapon simulation is required.
+Enter a third-person fantasy arena with an original animated guardian and hero. Navigate freely using the circular joystick or keyboard, rotate the camera separately, move around stylized magical effects, and trigger linked fictional magical swing animations. Show readable visual cues for the encounter rather than realistic injuries. Successful ability contacts register abstract hit events; no real-world combat or weapon simulation is required.
 
 1. Begin with full game health, base power, a protected guardian and zero question charge.
 2. Count distinct successful in-game hits. Missed, blocked or duplicate events do not count. After exactly three, pause game simulation and show the host-provided current item.
@@ -71,3 +71,7 @@ stateDiagram-v2
 ```
 
 Question timing and arena timing are distinct. A host deadline, if configured, remains authoritative and can finish even while the game is paused. Results distinguish victory, voluntary finish, timeout and exit. See [integration](STUDYVERSE_INTEGRATION.md) for trusted authority and [visual UI](VISUAL_UI_DESIGN.md) for controls.
+
+### Current arena refinement
+
+Directional movement replaces the dedicated backward-step Dodge action. The Attack action links up to three animated magical swings, each registering at most one abstract encounter event. The guardian moves within the arena and produces clearly signaled slow magical orbs and a marked ground effect. Existing question gates and host eligibility are unchanged. Clear transient effects when entering study or recovery; freeze movement and animation progression while the study interface or host pause is active. Retain Study assist in relaxed mode.

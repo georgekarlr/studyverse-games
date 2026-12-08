@@ -140,3 +140,18 @@ flowchart TD
   C --> F[Feedback or next question]
   C --> G[Bounded retry and disposal]
 ```
+
+## Arena refinement — camera, movement and animation
+
+Goals: fix initial foreground scenery obstruction, remove the dedicated backward-step Dodge action, support circular directional movement, and add animated linked fantasy swings and a moving guardian with readable magical effects. Adapt existing game HUD, controls, WebGL renderer and Holo-compatible study panel; no new visual system or engine. Before: initial camera intersected columns, action was a radial pulse and dodge was a discrete step, guardian remained stationary. After: clear spawn/framing and camera sightline culling, joystick-based movement, three-part animated swing sequence, guardian locomotion and slow warned effects. Specific implementation order: (1) extract pure arena motion and visibility helpers; (2) update control mapping and main loop, preserve study gates and freeze/cleanup; (3) adjust renderer camera, scenery and articulated procedural poses; (4) add manual motion regression and rerun prior study-flow browser fixture; (5) update changed controls/help and record remaining physical-device acceptance. Scope game-only; no CI or host changes.
+
+```mermaid
+flowchart LR
+  A[Joystick / keyboard / Attack] --> B[Game arena motion]
+  B --> C[Existing encounter state]
+  B --> D[Animation and camera renderer]
+  C --> E[Existing study flow]
+  E <--> F[Trusted Studyverse host]
+```
+
+Status: implemented and isolated regression verified; installed platform and final visual/device acceptance remain open. See progress log.

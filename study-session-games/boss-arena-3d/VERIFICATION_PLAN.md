@@ -52,3 +52,7 @@ Measure asset bytes by class, compressed/decoded texture memory estimates, first
 ## Manual corrective regression
 
 `tests/study-flow.browser.mjs` exports `runStudyFlowBrowserTests()`. Run the authored modules and fixture in an opaque `allow-scripts` iframe (inline bundled scripts and styles, no native forms, no network, no real study data). The fixture checks seven item payloads, incomplete responses, flashcard flip, text Enter/IME, retry, duplicate prevention, delayed/paused host acknowledgements, feedback and real game entry in both modes with WebGL2. Its host is synthetic, not the official evaluator. `node --test tests/encounter.test.mjs tests/compatibility.test.mjs` is the manual Node regression command from this folder; no CI required. The actual imported/installed Offline workflow, official recording, physical devices and offline restart remain separate release gates.
+
+### Arena motion manual checks
+
+Run tests/arena-motion.test.mjs with Node 22+ or invoke runArenaMotionChecks from tests/arena-motion.checks.mjs in the isolated browser fixture. Check camera sightline geometry, free movement, bounded arena, distinct linked swing registration, guardian movement, warning effects and transient cleanup. Rerun existing study-flow fixture for all seven item types and both modes. Manually inspect initial view and camera rotation on desktop and portrait/mobile, actual joystick circular motion, animation readability and game feel; then verify the installed Offline integration. Automated geometry checks do not replace visual/device acceptance.

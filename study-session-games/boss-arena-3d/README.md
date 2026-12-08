@@ -23,3 +23,7 @@ See [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) for the source incr
 ## Import and study compatibility
 
 Import or pull this updated folder in the Studyverse Offline Session Games IDE. The game manifest declares Vanilla JS, all seven supported study types, and Continuous Completion (default) or Mastery with After Answering checking. Save the updated module before using it in Configure Study Session. Submit Answer and Mark as reviewed now use direct in-game actions, including Enter in text answers. The game waits for a trusted host response before showing feedback and continuing; a missing acknowledgement allows retry without discarding the response. Existing saved copies do not update automatically. See the progress document for manual verification and limitations.
+
+## Arena controls update
+
+Use the circular joystick or WASD/arrow keys for unrestricted directional movement, including moving around the guardian. Drag the arena or press Q/E to rotate the camera. The separate Dodge action has been removed. Use Attack (or Space) for the animated magical swing sequence; successive activations can link up to three distinct swings. The guardian walks, signals slow moving magical orbs and displays a marked ground-effect warning. Movement can avoid these stylized effects. Camera framing and pillar occlusion handling keep the player visible. The existing relaxed mode, accessible Study assist and host-owned question, feedback and continuation flow remain available. Pull/reimport and save this revision to update an existing installed copy.

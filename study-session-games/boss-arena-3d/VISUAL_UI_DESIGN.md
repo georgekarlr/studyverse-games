@@ -32,7 +32,7 @@ Reuse StudyVerse HoloSpace for launch configuration, host confirmations, grading
 │                  3D world                       │
 │             Hero and magical guardian            │
 │                                                  │
-│ Move joystick           Camera / ability / dodge │
+│ Move joystick             Camera / Attack combo │
 └──────────────────────────────────────────────────┘
 ```
 
@@ -61,3 +61,7 @@ Use Babylon.js local engine with WebGL 2 capability detection. Select verified l
 | Motion | User preference at every level | Same | Same | Same |
 
 Suggested targets, not promises: aim for stable 30 fps on a selected mid-range mobile test device at an appropriate profile and 60 fps on selected capable desktop hardware. Establish exact asset size, texture memory, draw-call, load-time and thermal budgets after profiling the vertical slice on named devices. Preserve quality options instead of imposing one artificial lightweight asset cap; never bypass host safety limits or silently allocate unbounded memory. See [verification](VERIFICATION_PLAN.md).
+
+### Current procedural camera and animation changes
+
+Start with the character in a clear lane; use the existing third-person orbit camera with adjusted framing, offset perimeter pillars, and suppress obstructing column groups in the camera sightline. Preserve the circular movement control and separate camera drag. Replace the Dodge control with unrestricted movement, and show Attack with a three-stage combo indicator. Existing HUD style and question overlay are retained. Render stylized swing trails, guardian walking poses, luminous orb warnings and floor markers for magical ground effects. Final premium model animations remain a separate milestone.
