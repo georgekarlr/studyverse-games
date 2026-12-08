@@ -5,13 +5,14 @@ export function renderQuestion(root,item,submit){
   const c=item.content,error=el('p');error.setAttribute('role','alert');
   const heading=el('h2',c.question||c.prompt||c.front||'Study question');root.append(heading);
   if(c.hint){const hint=el('details');hint.append(el('summary','Hint'),el('p',c.hint));root.append(hint);}
-  const form=el('form');form.className='ba-form';root.append(form,error);
+  // Games run in an opaque allow-scripts iframe: never depend on form submission.
+  const form=el('div');form.className='ba-form';form.setAttribute('role','group');form.setAttribute('aria-label','Answer controls');root.append(form,error);
   let read=()=>null;
   const row=(label,input)=>{const l=el('label');l.append(el('span',label),input);form.append(l);};
   switch(item.item_type){
     case 'flashcard':{
       const back=el('p',c.back);back.hidden=true;form.append(button('Flip card',()=>{back.hidden=false;done.disabled=false;}),back);
-      const done=el('button','Mark as reviewed');done.type='submit';done.disabled=true;form.append(done);
+      const done=button('Mark as reviewed',submitAnswer);done.disabled=true;form.append(done);
       read=()=>({kind:'flashcard',reviewed:!back.hidden});break;
     }
     case 'multiple_choice':case 'multiple_select':{
@@ -40,13 +41,26 @@ export function renderQuestion(root,item,submit){
     }
     default:root.append(el('p','Unsupported study item. Use the session menu to finish or exit.'));return;
   }
-  if(item.item_type!=='flashcard'){const send=el('button','Submit answer');send.type='submit';form.append(send);}
-  form.addEventListener('submit',e=>{e.preventDefault();const answer=read();if(!answer||answer.kind==='flashcard'&&!answer.reviewed){error.textContent='Complete your response before submitting.';return;}error.textContent='';submit(answer,form,error);});
+  function submitAnswer(){
+    const answer=read();
+    if(!answer||answer.kind==='flashcard'&&!answer.reviewed){error.textContent='Complete your response before submitting.';return;}
+    error.textContent='';submit(answer,form,error);
+  }
+  if(item.item_type!=='flashcard'){
+    const send=button('Submit answer',submitAnswer);form.append(send);
+    // Enter in a text answer uses the same action; never interrupt IME composition.
+    form.addEventListener('keydown',e=>{
+      if(e.key==='Enter'&&!e.isComposing&&!e.repeat&&e.target instanceof HTMLInputElement&&e.target.type==='text'&&!send.disabled){
+        e.preventDefault();submitAnswer();
+      }
+    });
+  }
 }
 export function renderFeedback(root,feedback,continuation,label='Continue'){
   root.replaceChildren(el('h2',feedback.isCompletionOnly?'Reviewed':feedback.isCorrect?'Correct':feedback.score>0?'Partial credit':'Incorrect'));
   root.append(el('p',feedback.feedback));
   if(!feedback.isCompletionOnly&&feedback.correctAnswerDisplay)root.append(el('p','Expected answer: '+feedback.correctAnswerDisplay));
   if(feedback.explanation)root.append(el('p','Explanation: '+feedback.explanation));
-  root.append(button(label,continuation));
+  const status=el('p');status.setAttribute('role','status');
+  const action=button(label,()=>continuation(action,status));root.append(action,status);
 }
