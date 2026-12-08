@@ -32,3 +32,12 @@
 @media(prefers-reduced-motion:reduce){.ba-root .ba-ux-fill{transition:none}}
 @media(max-width:480px){.ba-ux-hud{left:7px;right:7px;gap:6px;top:52px}.ba-ux-meter{padding:7px 8px}.ba-ux-meter-top strong{font-size:11px}.ba-ux-meter-top span,.ba-ux-muted{font-size:10px}.ba-ux-objective{width:min(100%,280px);padding:6px 9px}.ba-root .ba-settings{right:7px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 95px)}}
 @media(max-height:470px) and (orientation:landscape){.ba-ux-hud{top:48px;left:8px;right:8px;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);gap:6px}.ba-ux-objective{grid-column:2;grid-row:1;padding:7px}.ba-ux-meter.guardian{grid-column:3;grid-row:1}.ba-ux-meter{padding:7px}.ba-root .ba-settings{bottom:100px}.ba-root .ba-keyboard-hint{display:none}}
+
+/* Keep all right-side controls in a single measured layout, including when Study assist or Perfect finish appears. */
+.ba-root .ba-ux-dock{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0;max-width:calc(100% - 96px);pointer-events:none}
+.ba-root .ba-ux-dock .ba-settings{position:static;max-width:100%;display:flex;justify-content:flex-end;pointer-events:auto}
+.ba-root .ba-ux-dock .ba-keyboard-hint{position:static;max-width:100%;margin:0}
+.ba-root .ba-ux-dock .ba-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;max-width:100%;pointer-events:auto}
+.ba-root .ba-ux-dock .ba-actions button{min-width:90px}
+.ba-ux-objective>[hidden]{display:none!important}
+@media(max-width:480px){.ba-root .ba-ux-dock .ba-actions button{min-width:74px;padding:8px}.ba-root .ba-ux-dock .ba-settings button{padding:8px;font-size:11px}}

@@ -104,7 +104,12 @@ export async function runStudyFlowBrowserTests(){
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
       check(Boolean(container.querySelector('canvas')?.getContext('webgl2')),mode+' WebGL2 context');
       check(!container.textContent.includes('Choose continuous encounter')&&!container.textContent.includes('Arena unavailable'),mode+' compatible game mounts');
-      button(container,'Menu').click();const relaxedControl=Array.from(container.querySelectorAll('label')).find(l=>l.textContent==='Relaxed mode').querySelector('input');relaxedControl.click();button(container,'Resume').click();
+      check(container.querySelector('.ba-ux-mode').textContent===mode.toUpperCase(),mode+' HUD mode');check(container.querySelectorAll('[role=meter]').length===2,mode+' readable meters');
+      const canvas=container.querySelector('canvas'),overlay=container.querySelector('.ba-overlay');canvas.focus();canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'p',bubbles:true,cancelable:true}));check(!overlay.hidden&&container.textContent.includes('Game paused'),mode+' keyboard menu');
+      const relaxedControl=Array.from(container.querySelectorAll('label')).find(l=>l.textContent==='Relaxed mode').querySelector('input');relaxedControl.click();
+      const reduced=Array.from(container.querySelectorAll('label')).find(l=>l.textContent==='Reduced motion').querySelector('input');if(!reduced.checked)reduced.click();check(container.querySelector('.ba-root').classList.contains('ba-reduced-motion'),mode+' reduced motion setting');
+      const quality=container.querySelector('select[aria-label="Graphics quality"]');quality.value='Low';quality.dispatchEvent(new Event('change',{bubbles:true}));
+      button(container,'Reset camera').click();button(container,'Resume').click();check(overlay.hidden&&document.activeElement===canvas,mode+' resume focuses arena');button(container,'Menu').click();check(container.querySelector('select[aria-label="Graphics quality"]').value==='Low',mode+' quality retained');button(container,'Resume').click();
       const assist=()=>{for(let i=0;i<3;i++)button(container,'Study assist').click();};
       assist();const panel=container.querySelector('.ba-panel');fill(panel,items[1]);button(panel,'Submit answer').click();check(submits===1&&Boolean(button(panel,'Continue')),mode+' actual entry submits');
       button(panel,'Continue').click();check(advances===1&&container.querySelector('.ba-overlay').hidden,mode+' actual entry continues');

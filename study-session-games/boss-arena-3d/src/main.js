@@ -18,7 +18,7 @@ export function renderSession(ctx){
   overlay.hidden=true;overlay.append(panel);panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Study or game controls');panel.tabIndex=-1;
   const stick=element('div','ba-stick'),thumb=element('div','ba-thumb');stick.append(thumb);stick.setAttribute('aria-label','Movement joystick');
   const actions=element('div','ba-actions');
-  root.append(canvas,hud.root,settings,controlsBar,overlay);controlsBar.append(stick,actions);ctx.container.append(root);
+  const rightDock=element('div','ba-ux-dock');rightDock.append(settings,actions);root.append(canvas,hud.root,controlsBar,overlay);controlsBar.append(stick,rightDock);ctx.container.append(root);
   const encounter=createEncounter(),player={x:0,z:3.8,heading:Math.PI},boss={x:0,z:-1.8,heading:0};
   let scene=null,input=null,unsubscribe=null,frame=0,disposed=false,latest=null,t=0,prev=0,orbit=0,tilt=.2;
   let paused=false,failed=false,finishedRequest=false,victoryTime=0;
@@ -60,7 +60,7 @@ export function renderSession(ctx){
   attackButton.setAttribute('aria-label','Attack combo');attackButton.setAttribute('aria-keyshortcuts','Space F');attackButton.title='Attack (Space or F)';
   attackButton.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
   const keyboardHint=element('span','ba-keyboard-hint','WASD / Arrows: Move · Space / F: Attack · Q / E: Camera');
-  controlsBar.append(keyboardHint);actions.append(attackButton,perfectButton,studyButton);
+  rightDock.prepend(keyboardHint);actions.append(attackButton,perfectButton,studyButton);
   function resetCamera(){input?.resetCamera();scene?.resetCamera();orbit=0;tilt=.2;}
   function resumeMenu(){paused=false;close();canvas.focus({preventScroll:true});}
   function showMenu(){
@@ -75,7 +75,7 @@ export function renderSession(ctx){
     toggle('Relaxed mode',encounter.view().relaxed,value=>{encounter.setRelaxed(value);drawHud();});
     toggle('Reduced motion',reducedMotion,value=>{reducedMotion=value;root.classList.toggle('ba-reduced-motion',value);scene?.resetCamera();});
     options.append(button('Reset camera',resetCamera));
-    const help=element('section','ba-ux-help');help.append(element('strong','','Controls'),element('p','','WASD / arrows or joystick — Move\nSpace / F — Action\nQ / E or drag — Camera\nP — Pause / Resume'));
+    const help=element('section','ba-ux-help');help.append(element('strong','','Controls'),element('p','','WASD / arrows or joystick — Move\nSpace / F — Attack\nQ / E or drag — Camera\nP — Pause / Resume'));
     const footer=element('div','ba-ux-menu-footer'),resume=button('Resume',resumeMenu),exitButton=button('Exit session',exit);resume.classList.add('ba-ux-primary');footer.append(exitButton,resume);
     panel.append(options,help,footer);resume.focus({preventScroll:true});
   }
@@ -88,7 +88,7 @@ export function renderSession(ctx){
   }
   root.classList.toggle('ba-reduced-motion',reducedMotion);root.addEventListener('keydown',menuKey);
   function drawHud(){
-    const v=encounter.view(),s=latest?.encounter;
+    const v=encounter.view();
     hud.update(v,latest);
     perfectButton.hidden=!v.perfect;studyButton.hidden=!v.relaxed;attackButton.disabled=v.phase!=='arena'||!canUse();
     const combo=motion.view().combo,label=combo?'Attack · '+combo+'/3':'Attack';if(attackButton.textContent!==label)attackButton.textContent=label;
