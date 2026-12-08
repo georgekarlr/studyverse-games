@@ -2,16 +2,17 @@ import {multiply,transform,viewProjection,sphere,pillar,ring,disc} from './math3
 import {sceneryObstructsView} from './arena-motion.js';
 import {createCameraAnchor} from './arena-ux.js';
 import {createPoseBlend,getVisualBudget,renderSize} from './arena-art.js';
+import {locomotionPose,childJoint} from './arena-rig.js';
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
 layout(location=1) in vec3 norm;
 uniform mat4 model,vp;
-out vec3 world,n;
-void main(){vec4 w=model*vec4(pos,1.);world=w.xyz;n=normalize(transpose(inverse(mat3(model)))*norm);gl_Position=vp*w;}`;
+out vec3 world,n,local;
+void main(){vec4 w=model*vec4(pos,1.);world=w.xyz;local=pos;n=normalize(transpose(inverse(mat3(model)))*norm);gl_Position=vp*w;}`;
 const FRAGMENT=`#version 300 es
 precision highp float;
-in vec3 world,n;
+in vec3 world,n,local;
 uniform vec3 eye,color;
 uniform float glow,metal,ground;
 out vec4 frag;
@@ -21,7 +22,8 @@ void main(){
  float rim=pow(1.-max(0.,dot(normal,v)),3.);
  vec3 base=color;
  // Original, low-frequency procedural mineral variation; no texture downloads.
- float grain=.5+.5*sin(world.x*11.7+sin(world.z*7.1))*cos(world.y*12.3+world.z*9.2);
+ vec3 samplePos=ground>.5?world:local;
+ float grain=.5+.5*sin(samplePos.x*11.7+sin(samplePos.z*7.1))*cos(samplePos.y*12.3+samplePos.z*9.2);
  base*=mix(.90,1.06,grain*(1.-metal*.75));
  if(ground>.5){vec2 grid=abs(fract(world.xz*.65-.5)-.5)/max(fwidth(world.xz*.65),vec2(.001));float seam=1.-min(min(grid.x,grid.y),1.);base*=.91+.09*sin(world.x*5.3)*cos(world.z*5.7);base=mix(base,base*.47,seam*.7);}
  vec3 lit=base*(.32+.72*d)+vec3(.38,.57,1.)*rim*.23+vec3(1.,.86,.58)*spec*(.12+metal*.65)+color*glow;
@@ -73,7 +75,7 @@ export function createScene(canvas,onLost){
     obstruction=null;prop('floor','dark',x,.016,z,.9,1,.9);
   }
   function hero(actor,t,animation){
-    const sway=Math.sin(t*9)*.36*animation.moving,bob=Math.sin(t*18)*.055*animation.moving;
+    const pose=locomotionPose(t,animation.moving,-1,{reducedMotion:animation.reducedMotion}),sway=pose.arm,bob=pose.bob+pose.breath*.2;
     const swing=animation.swing,action=swing?Math.sin(swing.progress*Math.PI):0;
     const arc=swing?(swing.index===1?-1:1)*(-1.1+2.2*swing.progress):0;
     const root=transform(actor.x,bob,actor.z,1,1,1,actor.heading+arc*.20);
@@ -92,27 +94,30 @@ export function createScene(canvas,onLost){
     if(budget.detail){part(root,'facet','silver',0,1.16,.21,.22,.12,.07,0,0,0,0,.7);part(root,'ring','gold',0,1.53,0,.26,.15,.26,0,0,0,.04,.7);}
     if(budget.detail>1){part(root,'facet','gold',0,.91,.25,.09,.11,.05,0,0,0,.1,.8);part(root,'facet','cyan',0,1.94,.21,.045,.055,.04,0,0,0,.55);}
     for(const side of [-1,1]){
+      const gait=locomotionPose(t,animation.moving,side,{reducedMotion:animation.reducedMotion});
       const attacking=side===1&&swing;
-      const shoulder=multiply(root,transform(side*.37,1.49,0,1,1,1,attacking?arc:0,attacking?(swing.index===2?-2.5:-1.35)*action:side*sway,attacking?-.7*action:side*.20));
+      const shoulder=childJoint(root,{x:side*.37,y:1.49,ry:attacking?arc:0,rx:attacking?(swing.index===2?-2.5:-1.35)*action:gait.arm,rz:attacking?-.7*action:side*.20});
+      const elbow=childJoint(shoulder,{y:-.34,rx:attacking?0:gait.elbow});
       part(shoulder,'ball','silver',0,0,0,.21,.19,.24,0,0,0,0,.74);
       part(shoulder,'ball','blue',0,-.27,0,.12,.24,.12,0,0,0,0,.5);
-      part(shoulder,'ball','gold',0,-.47,0,.14,.18,.13,0,0,0,0,.75);
-      part(shoulder,'ball','cyan',0,-.59,.035,.09,.09,.09,0,0,0,action>0?.9:.15);
-      if(attacking){part(shoulder,'facet','cyan',0,-.77,.07,.10,.34,.10,0,0,0,1.25);part(shoulder,'ball','gold',0,-.62,.04,.18,.06,.13,0,0,0,.3);}
-      const hip=multiply(root,transform(side*.15,.82,0,1,1,1,0,-side*sway,0));
+      part(elbow,'ball','gold',0,-.13,0,.14,.18,.13,0,0,0,0,.75);
+      part(elbow,'ball','cyan',0,-.25,.035,.09,.09,.09,0,0,0,action>0?.9:.15);
+      if(attacking){part(elbow,'facet','cyan',0,-.43,.07,.10,.34,.10,0,0,0,1.25);part(elbow,'ball','gold',0,-.28,.04,.18,.06,.13,0,0,0,.3);}
+      const hip=childJoint(root,{x:side*.15,y:.82,rx:gait.hip});
+      const knee=childJoint(hip,{y:-.39,rx:gait.knee});
       part(hip,'ball','cloth',0,-.19,0,.13,.28,.14);
-      part(hip,'ball','silver',0,-.39,.035,.155,.15,.14,0,0,0,0,.65);
-      part(hip,'ball','blue',0,-.57,0,.12,.24,.12,0,0,0,0,.5);
-      part(hip,'ball','gold',0,-.73,.08,.135,.12,.20,0,0,0,0,.72);
-      if(budget.detail){part(shoulder,'facet','gold',side*.12,.08,.08,.10,.12,.14,0,0,0,.04,.75);part(hip,'facet','silver',0,-.56,.10,.09,.17,.05,0,0,0,0,.7);}
+      part(knee,'ball','silver',0,0,.035,.155,.15,.14,0,0,0,0,.65);
+      part(knee,'ball','blue',0,-.18,0,.12,.24,.12,0,0,0,0,.5);
+      part(knee,'ball','gold',0,-.34,.08,.135,.12,.20,0,0,0,0,.72);
+      if(budget.detail){part(shoulder,'facet','gold',side*.12,.08,.08,.10,.12,.14,0,0,0,.04,.75);part(knee,'facet','silver',0,-.17,.10,.09,.17,.05,0,0,0,0,.7);}
     }
   }
   function guardian(actor,t,protectedState,animation){
     const scale=animation.victory?Math.max(.05,1-animation.victory):1;
     const action=animation.guardianAction||{kind:'idle',progress:0};
-    const walk=Math.sin(t*5)*.24*(animation.bossMoving||0);
+    const pose=locomotionPose(t,animation.bossMoving,-1,{guardian:true,reducedMotion:animation.reducedMotion});
     const lift=action.kind==='smash_warning'?-2.2*action.progress:action.kind==='smash_effect'?-2.2*(1-action.progress):action.kind==='orb_warning'?-1.2*action.progress:action.kind==='orb_release'?-1.2*(1-action.progress):0;
-    const root=transform(actor.x,Math.sin(t*1.8)*.055,actor.z,scale,scale,scale,actor.heading);
+    const root=transform(actor.x,pose.bob+pose.breath,actor.z,scale,scale,scale,actor.heading);
     const pulse=.6+.25*Math.sin(t*2.2);
     part(root,'floor','dark',0,.012,0,1.65,1,1.2);
     part(root,'ball','slate',0,2.04,0,.84,1.22,.63);
@@ -125,17 +130,20 @@ export function createScene(canvas,onLost){
     for(const side of [-1,1]){
       part(root,'facet','purple',side*.17,3.57,.46,.09,.065,.06,0,0,0,1.0);
       part(root,'spike','gold',side*.35,3.98,0,.16,.39,.15,0,0,-side*.35,0,.65);
-      const arm=multiply(root,transform(side*1.08,2.82,0,1,1,1,0,lift+side*walk,side*.20));
+      const gait=locomotionPose(t,animation.bossMoving,side,{guardian:true,reducedMotion:animation.reducedMotion});
+      const arm=childJoint(root,{x:side*1.08,y:2.82,rx:lift+gait.arm,rz:side*.20});
+      const elbow=childJoint(arm,{y:-.64,rx:action.kind==='idle'?gait.elbow:0});
       part(arm,'facet','stone',0,0,0,.52,.5,.49,0,0,0,0,.35);
       part(arm,'facet','purple',side*.25,.32,0,.20,.42,.24,0,0,side*.25,.45);
       part(arm,'ball','slate',0,-.56,0,.28,.53,.28);
-      part(arm,'ring','gold',0,-.64,0,.34,.28,.34,0,0,0,.15,.6);
-      part(arm,'facet','stone',0,-1.03,.04,.41,.48,.38);
-      part(arm,'facet','purple',0,-1.15,.37,.18,.21,.12,0,0,0,.6);
-      const leg=multiply(root,transform(side*.48,1.6,0,1,1,1,0,side*walk,0));
-      part(leg,'facet','stone',0,-.62,0,.41,.68,.44,0,0,0,0,.35);
-      part(leg,'facet','slate',0,-1.18,.06,.39,.48,.44);
-      part(leg,'ball','gold',0,-1.39,.21,.46,.20,.60,0,0,0,0,.6);
+      part(elbow,'ring','gold',0,0,0,.34,.28,.34,0,0,0,.15,.6);
+      part(elbow,'facet','stone',0,-.39,.04,.41,.48,.38);
+      part(elbow,'facet','purple',0,-.51,.37,.18,.21,.12,0,0,0,.6);
+      const leg=childJoint(root,{x:side*.48,y:1.6,rx:gait.hip});
+      const knee=childJoint(leg,{y:-.69,rx:gait.knee});
+      part(leg,'facet','stone',0,-.39,0,.41,.48,.44,0,0,0,0,.35);
+      part(knee,'facet','slate',0,-.49,.06,.39,.48,.44);
+      part(knee,'ball','gold',0,-.70,.21,.46,.20,.60,0,0,0,0,.6);
       if(budget.detail){part(arm,'facet','gold',side*.30,.08,.30,.17,.23,.10,0,0,0,.08,.65);part(leg,'facet','purple',0,-.64,.42,.12,.24,.08,0,0,0,.45);}
       if(budget.detail>1)part(root,'facet','gold',side*.68,2.29,.56,.13,.25,.09,0,0,side*.32,.06,.7);
     }
