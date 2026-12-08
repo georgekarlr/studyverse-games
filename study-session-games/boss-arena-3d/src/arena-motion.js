@@ -19,6 +19,15 @@ export function createArenaMotion({player,boss,onHit,onDamage}){
   function attack(){if(swing){if(swing.elapsed>=swing.mark*.65&&swing.index<2)queued=true;return false;}begin(gap>0?(combo+1)%3:0);return true;}
   function resetActions(){swing=null;queued=false;combo=0;gap=0;projectiles=[];moving=0;bossMoving=0;idle();}
   function startGuardian(kind,duration){guardian={kind,duration,elapsed:0,target:{x:player.x,z:player.z}};boss.heading=heading(boss,player);}
+  function follow(dt){
+    const range=distance(player,boss);
+    boss.heading=heading(boss,player);
+    if(range<=2.8)return;
+    const amount=Math.min(range-2.8,dt*1.65);
+    boss.x+=Math.sin(boss.heading)*amount;
+    boss.z+=Math.cos(boss.heading)*amount;
+    bound(boss,8.8);bossMoving=amount>0?1:0;
+  }
   function view(){return {moving,bossMoving,combo:swing?swing.index+1:0,
     swing:swing?{index:swing.index,progress:unit(swing.elapsed/swing.duration)}:null,
     guardianAction:{kind:guardian.kind,progress:unit(guardian.elapsed/guardian.duration),target:guardian.target?{...guardian.target}:null,locked:guardian.locked===true},
@@ -42,8 +51,8 @@ export function createArenaMotion({player,boss,onHit,onDamage}){
       // Follow the player visually during the early warning, then keep the
       // marker fixed so ordinary movement can avoid the effect. No homing.
       if(!guardian.locked){
-        guardian.target=copyPoint(player);boss.heading=heading(boss,guardian.target);
-        if(guardian.elapsed>=guardian.duration*warningLock)guardian.locked=true;
+        guardian.target={x:player.x,z:player.z};boss.heading=heading(boss,guardian.target);
+        if(guardian.elapsed>=guardian.duration*.6)guardian.locked=true;
       }
       if(guardian.elapsed>=guardian.duration){
         if(guardian.kind==='orb_warning'){
