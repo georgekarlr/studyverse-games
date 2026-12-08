@@ -150,9 +150,10 @@ export function createScene(canvas,onLost){
     }
     for(const p of world.projectiles||[]){draw('ball',transform(p.x,1.15,p.z,.38,.38,.38),[1,.34,.07],1.5);draw('ball',transform(p.x,1.15,p.z,.19,.19,.19),[1,.85,.30],1.8);}
     if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const radius=ga.kind==='smash_warning'?3.15:3.15+ga.progress*.7;draw('ring',transform(boss.x,.10,boss.z,radius,.18,radius),[1,.44,.1],.8+ga.progress*.5);}
+    if(world.phase===3)draw('ring',transform(boss.x,.13,boss.z,2.8,.18,2.8),'purple',.7);
     if(world.barrier>0||world.awaken>0)draw('ring',transform(player.x,.5,player.z,1.3,.24,1.3),'cyan',1.1);
     if(world.shield>0)draw('ring',transform(boss.x,1.8,boss.z,2.2,.3,2.2),'purple',1.1);
-    for(const f of world.summons||[]){const y=.65+Math.sin(f.age*3)*.12;draw('facet',transform(f.x,y,f.z,.36,.48,.36,t),'purple',.7);draw('ball',transform(f.x,y+.22,f.z,.17,.17,.17),'cyan',1.2);draw('ring',transform(f.x,.09,f.z,.8,.15,.8),'purple',.5);}
+    for(const f of world.summons||[]){const y=(f.kind==='Astral Wisp'?1.15:.65)+Math.sin(f.age*3)*.12;const color=f.kind==='Astral Wisp'?'cyan':f.kind==='Stone Familiar'?'stone':'purple';draw(f.kind==='Astral Wisp'?'ball':'facet',transform(f.x,y,f.z,.36,.48,.36,t),color,.7);draw('ball',transform(f.x,y+.22,f.z,.17,.17,.17),'cyan',1.2);draw('ring',transform(f.x,.09,f.z,.8,.15,.8),'purple',.5);}
     if(world.specialWarning){const w=world.specialWarning;draw('ring',transform(w.x,.12,w.z,1.8,.18,1.8),'purple',1);}
     for(const e of world.effects||[]){const r=1+(1-e.remaining/e.duration)*1.5;draw('ring',transform(e.x,.12,e.z,r,.2,r),e.kind==='heal'?'cyan':'purple',Math.max(.2,e.remaining/e.duration));}
     if(!world.reducedMotion&&(quality==='High'||quality==='Ultra'))for(let i=0;i<(quality==='Ultra'?38:19);i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('ball',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}

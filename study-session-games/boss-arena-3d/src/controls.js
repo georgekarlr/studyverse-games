@@ -1,7 +1,7 @@
 export function createControls(root,stick,thumb,canvas,actions){
   const keys=new Set(),listeners=[],pointer={id:null,x:0,z:0},camera={id:null,x:0,y:0};
   let orbit=0,tilt=.20;
-  const physicalKeys={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright',KeyQ:'q',KeyE:'e',KeyF:'f',Space:' '};
+  const physicalKeys={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright',KeyQ:'q',KeyE:'e',KeyF:'f',Space:' ',ShiftLeft:'shift',ShiftRight:'shift',Digit1:'1',Digit2:'2',Digit3:'3',KeyR:'r'};
   const movementKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e']);
   const keyFor=e=>physicalKeys[e.code]??String(e.key||'').toLowerCase();
   const editable=target=>target instanceof HTMLElement&&Boolean(target.closest('input,select,textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'));

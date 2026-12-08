@@ -46,25 +46,25 @@ export function renderSession(ctx){
     drawHud();
   }
   function studyHit(){
-    if(!encounter.hit())return false;
+    if(!encounter.hit(skills.hitScale()))return false;
     const phase=encounter.view().phase;
-    if(phase==='question'){skills.resetTransient();studyFlow.question();}
-    if(phase==='victory')victoryTime=t;
+    if(phase==='question')studyFlow.question();
+    if(phase==='victory'){skills.resetTransient();victoryTime=t;}
     return phase==='arena';
   }
   const skills=createArenaSkills({player,boss,heal:amount=>encounter.heal(amount),damage:amount=>{encounter.drain(0,amount);return encounter.view().phase==='arena';}});
   const motion=createArenaMotion({player,boss,onHit:studyHit,onDamage:skills.receive,guardianReady:skills.canGuardian,guardianUsed:skills.markGuardian});
   function activate(id){if(!blocking()&&canUse())skills.use(id,input?.read(0));}
-  const skillBar=createSkillBar(activate);rightDock.append(skillBar.root);
+  const skillBar=createSkillBar(activate);rightDock.append(skillBar.root);skillBar.root.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
   function attack(){if(!blocking()&&canUse())motion.attack();}
   function accessibleStudy(){if(blocking()||!canUse()||!encounter.view().relaxed)return;if(!studyHit())motion.resetActions();}
-  function perfect(){if(!blocking()&&encounter.finishPerfect()){motion.resetActions();victoryTime=t;}}
+  function perfect(){if(!blocking()&&encounter.finishPerfect()){motion.resetActions();skills.resetTransient();victoryTime=t;}}
   function requestVictory(){if(!latest?.encounter?.eligible||finishedRequest)return;finishedRequest=ctx.requestFinish(latest.revision);}
   const attackButton=button('Attack',()=>attack()),perfectButton=button('Perfect finish',perfect),studyButton=button('Study assist',accessibleStudy);
   attackButton.setAttribute('aria-label','Attack combo');attackButton.setAttribute('aria-keyshortcuts','Space F');attackButton.title='Attack (Space or F)';
   attackButton.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
   const keyboardHint=element('span','ba-keyboard-hint','WASD / Arrows: Move · Space / F: Attack · Q / E: Camera');
-  const skillInfo=element('div','ba-skill-info');rightDock.prepend(keyboardHint,skillInfo);actions.append(attackButton,perfectButton,studyButton);
+  const skillInfo=element('div','ba-skill-info');const guardianTimers=element('div','ba-skill-info ba-guardian-timers');guardianTimers.setAttribute('aria-label','Guardian cooldowns');rightDock.prepend(keyboardHint,skillInfo,guardianTimers);actions.append(attackButton,perfectButton,studyButton);
   function resetCamera(){input?.resetCamera();scene?.resetCamera();orbit=0;tilt=.2;}
   function resumeMenu(){paused=false;close();canvas.focus({preventScroll:true});}
   function showMenu(){
@@ -76,7 +76,7 @@ export function renderSession(ctx){
     for(const name of ['Low','Medium','High','Ultra']){const option=element('option','',name);option.value=name;quality.append(option);}
     quality.value=encounter.view().quality;quality.onchange=()=>encounter.setQuality(quality.value);field.append(quality);options.append(field);
     function toggle(name,value,change){const row=element('label','ba-ux-toggle'),text=element('span','',name),control=element('input');control.type='checkbox';control.checked=value;control.addEventListener('change',()=>change(control.checked));row.append(text,control);options.append(row);}
-    const difficultyField=element('label','ba-ux-field','Difficulty'),difficulty=element('select');difficulty.setAttribute('aria-label','Difficulty');for(const name of Object.keys(DIFFICULTIES)){const option=element('option','',name);option.value=name;difficulty.append(option);}difficulty.value=skills.view().difficulty;difficulty.onchange=()=>skills.setDifficulty(difficulty.value);difficultyField.append(difficulty);options.append(difficultyField);
+    const difficultyField=element('label','ba-ux-field','Difficulty'),difficulty=element('select');difficulty.setAttribute('aria-label','Difficulty');for(const name of Object.keys(DIFFICULTIES)){const option=element('option','',name);option.value=name;difficulty.append(option);}difficulty.value=skills.view().difficulty;difficulty.onchange=()=>{skills.setDifficulty(difficulty.value);drawHud();};difficultyField.append(difficulty);options.append(difficultyField);
     toggle('Relaxed mode',encounter.view().relaxed,value=>{encounter.setRelaxed(value);drawHud();});
     toggle('Reduced motion',reducedMotion,value=>{reducedMotion=value;root.classList.toggle('ba-reduced-motion',value);scene?.resetCamera();});
     options.append(button('Reset camera',resetCamera));
@@ -95,7 +95,8 @@ export function renderSession(ctx){
   function drawHud(){
     const v=encounter.view();
     hud.update(v,latest);const sk=skills.view();skillBar.update(sk,blocking()||!canUse());
-    skillInfo.textContent='Phase '+sk.phase+' · '+sk.difficulty+' · Awakening '+sk.energy+'% · Familiars '+sk.summons.length+(sk.specialWarning?' · '+sk.specialWarning.id+' warning':'');
+    const info='Phase '+sk.phase+' · '+sk.difficulty+' · Awakening '+sk.energy+'% · Familiars '+sk.summons.length+(sk.specialWarning?' · '+sk.specialWarning.id+' warning':'');if(skillInfo.textContent!==info)skillInfo.textContent=info;
+    const timers=Object.entries(sk.guardianCooldowns).map(([name,left])=>name+' '+(left>0?Math.ceil(left)+'s':'ready')).join(' · ');if(guardianTimers.textContent!==timers)guardianTimers.textContent=timers;
     perfectButton.hidden=!v.perfect;studyButton.hidden=!v.relaxed;attackButton.disabled=v.phase!=='arena'||!canUse();
     const combo=motion.view().combo,label=combo?'Attack · '+combo+'/3':'Attack';if(attackButton.textContent!==label)attackButton.textContent=label;
   }
@@ -105,7 +106,7 @@ export function renderSession(ctx){
     if(!blocking()){
       t+=dt;const d=input.read(dt);orbit=d.orbit;tilt=d.tilt;
       motion.step(dt,d);
-      if(!blocking()){const v=encounter.view();skills.tick(dt,v.guardian/v.maximum);}
+      if(!blocking()){const v=encounter.view();skills.tick(dt,v.guardian/v.maximum,motion.view().guardianAction.kind);}
       if(encounter.view().phase==='recover'){motion.resetActions();skills.resetTransient();}
       if(encounter.view().phase==='recover')notice('Recover vitality','Your study progress is unchanged. Recover or use relaxed mode.',[['Recover',()=>{encounter.recover();close();}],['Relaxed recovery',()=>{encounter.setRelaxed(true);encounter.recover();close();}],['Exit session',exit]]);
     }else if(encounter.view().phase==='victory'&&!document.hidden&&!latest?.encounter?.paused&&!failed){t+=dt;if(t-victoryTime>.9&&overlay.hidden)notice('Guardian resolved','The study requirement is satisfied. Confirm Finish & Review to save your accepted answers.',[['Finish & Review',requestVictory],['Exit session',exit]]);}

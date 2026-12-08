@@ -37,3 +37,5 @@ test('generated meshes are finite and index valid; matrices have finite values',
   const m=transform(2,3,4);assert.deepEqual([m[12],m[13],m[14]],[2,3,4]);
   assert.ok(viewProjection([0,5,10],[0,1,0],1).every(Number.isFinite));
 });
+
+test('no passive vitality loss and healing does not change study charge',()=>{const g=createEncounter();g.drain(999);assert.equal(g.view().health,100);g.drain(0,20);assert.equal(g.view().health,80);g.heal(10);assert.equal(g.view().health,90);g.hit(.5);assert.equal(g.view().charge,1);});
