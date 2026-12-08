@@ -75,3 +75,5 @@ Question timing and arena timing are distinct. A host deadline, if configured, r
 ### Current arena refinement
 
 Directional movement replaces the dedicated backward-step Dodge action. The Attack action links up to three animated magical swings, each registering at most one abstract encounter event. The guardian moves within the arena and produces clearly signaled slow magical orbs and a marked ground effect. Existing question gates and host eligibility are unchanged. Clear transient effects when entering study or recovery; freeze movement and animation progression while the study interface or host pause is active. Retain Study assist in relaxed mode.
+
+Guardian refinement: pursuit responds to the current avatar position while moving. The magical warning tracks visually before becoming a fixed marker; the orb remains non-homing after release. Existing ground warnings and recovery animations remain readable, allowing avoidance through ordinary movement. Preserve the existing study gate and accessibility behavior.

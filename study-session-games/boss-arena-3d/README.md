@@ -31,3 +31,7 @@ Use the circular joystick or WASD/arrow keys for unrestricted directional moveme
 ### Keyboard controls
 
 Click or focus the arena to direct keyboard input into the game's iframe. W/Up moves forward, S/Down moves backward, A/Left moves left, and D/Right moves right, relative to the orbit camera. Combine movement keys for normalized diagonal movement. Space or F activates Attack; tap again to link the existing three-part animated sequence. Q/E rotates the camera. The on-screen joystick and Attack button remain available. Movement and shortcuts do not interfere with answer fields or the host pause; held movement is cleared on focus loss. A focused button retains native Space activation; F works as the game shortcut while an arena button is focused. Desktop controls show a compact keyboard hint.
+
+### Guardian movement update
+
+The guardian now follows the character more responsively and turns to face the moving character during its magical warning. A visible ground marker changes from tracking to fixed before the orb effect is released. The orb does not home in on the character, and ground effects retain a visible warning. Ordinary joystick or keyboard movement can avoid these effects. The guardian resumes movement after the effect animation. Study questions, feedback, host pauses and relaxed-mode behavior are unchanged.

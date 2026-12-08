@@ -60,3 +60,5 @@ Run tests/arena-motion.test.mjs with Node 22+ or invoke runArenaMotionChecks fro
 ### Keyboard manual regression
 
 Execute `runKeyboardChecks()` from `tests/keyboard.browser.mjs` in the isolated browser harness. Verify direction mapping for both keyboard layouts, diagonal normalization, Space/F, repeat suppression, focus on arena buttons, native Space activation, select/text editing, modifier shortcuts, Q/E, pause/resume, blur and disposal. Rerun arena motion and study-flow fixtures. Separately check physical keys in the installed IDE and real study session, including iframe focus and question transitions. No CI required.
+
+Guardian refinement regression: verify renewed pursuit, early warning marker movement, fixed marker after warning transition, stationary-avatar effect, ordinary-movement avoidance and return to pursuit. Run the existing arena-motion, keyboard and study-flow fixtures. Manual visual/game-feel checks on the installed application remain separate from synthetic state tests.
