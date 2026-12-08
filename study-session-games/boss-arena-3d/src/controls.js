@@ -1,6 +1,12 @@
 export function createControls(root,stick,thumb,canvas,actions){
   const keys=new Set(),listeners=[],pointer={id:null,x:0,z:0},camera={id:null,x:0,y:0};
   let orbit=0,tilt=.20;
+  const physicalKeys={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright',KeyQ:'q',KeyE:'e',KeyF:'f',Space:' '};
+  const movementKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e']);
+  const keyFor=e=>physicalKeys[e.code]??String(e.key||'').toLowerCase();
+  const editable=target=>target instanceof HTMLElement&&Boolean(target.closest('input,select,textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'));
+  const focusCanvas=()=>canvas.focus({preventScroll:true});
+  const canPlay=()=>actions.canPlay?.()!==false;
   const on=(target,name,fn,opts)=>{target.addEventListener(name,fn,opts);listeners.push(()=>target.removeEventListener(name,fn,opts));};
   const capture=(el,id)=>{try{el.setPointerCapture(id);}catch{}};
   function move(e){
@@ -11,22 +17,34 @@ export function createControls(root,stick,thumb,canvas,actions){
     thumb.style.transform='translate('+x*radius*.55+'px,'+z*radius*.55+'px)';
   }
   function resetStick(){pointer.id=null;pointer.x=0;pointer.z=0;thumb.style.transform='';}
-  on(stick,'pointerdown',e=>{if(pointer.id!==null)return;pointer.id=e.pointerId;capture(stick,e.pointerId);move(e);e.preventDefault();});
+  on(stick,'pointerdown',e=>{if(pointer.id!==null)return;focusCanvas();pointer.id=e.pointerId;capture(stick,e.pointerId);move(e);e.preventDefault();});
   on(stick,'pointermove',e=>{if(pointer.id===e.pointerId)move(e);});
   for(const evt of ['pointerup','pointercancel','lostpointercapture'])on(stick,evt,e=>{if(pointer.id===e.pointerId)resetStick();});
-  on(canvas,'pointerdown',e=>{if(camera.id!==null)return;camera.id=e.pointerId;camera.x=e.clientX;camera.y=e.clientY;capture(canvas,e.pointerId);});
+  on(canvas,'pointerdown',e=>{if(camera.id!==null)return;focusCanvas();camera.id=e.pointerId;camera.x=e.clientX;camera.y=e.clientY;capture(canvas,e.pointerId);});
   on(canvas,'pointermove',e=>{if(camera.id!==e.pointerId)return;orbit-= (e.clientX-camera.x)*.009;tilt=Math.max(-.15,Math.min(.65,tilt+(e.clientY-camera.y)*.003));camera.x=e.clientX;camera.y=e.clientY;});
   for(const evt of ['pointerup','pointercancel','lostpointercapture'])on(canvas,evt,e=>{if(camera.id===e.pointerId)camera.id=null;});
   function release(){keys.clear();resetStick();camera.id=null;}
   on(window,'blur',release);on(document,'visibilitychange',release);
+  on(root,'focusin',e=>{if(editable(e.target))release();});
+  on(root,'focusout',e=>{if(!e.relatedTarget||!root.contains(e.relatedTarget))release();});
   on(window,'keydown',e=>{
-    if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,button,[contenteditable=true]'))return;
-    const k=e.key.toLowerCase();
-    if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','q','e'].includes(k)){e.preventDefault();keys.add(k);}
-    if(!e.repeat&&k===' ')actions.attack();
+    if(!canPlay()){release();return;}
+    if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||editable(e.target))return;
+    if(e.target instanceof HTMLElement&&e.target!==document.body&&!root.contains(e.target))return;
+    const k=keyFor(e);
+    if(movementKeys.has(k)){
+      e.preventDefault();
+      // Do not restart movement from a key held across a question or blur.
+      if(!e.repeat||keys.has(k))keys.add(k);
+    }else if(k==='f'||k===' '){
+      // Preserve native Space activation when a button has keyboard focus.
+      if(k===' '&&e.target instanceof HTMLElement&&e.target.closest('button,[role="button"],a[href]'))return;
+      e.preventDefault();if(!e.repeat)actions.attack();
+    }
   });
-  on(window,'keyup',e=>keys.delete(e.key.toLowerCase()));
+  on(window,'keyup',e=>keys.delete(keyFor(e)));
   function read(dt){
+    if(!canPlay()){release();return {x:0,z:0,orbit,tilt};}
     if(keys.has('q'))orbit+=dt*1.6;if(keys.has('e'))orbit-=dt*1.6;
     let x=pointer.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
     let z=pointer.z+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);

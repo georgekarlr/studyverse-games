@@ -8,7 +8,7 @@ function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.clas
 function button(label,fn){const e=element('button','',label);e.type='button';e.onclick=fn;return e;}
 export function renderSession(ctx){
   const root=element('main','ba-root'),canvas=element('canvas','ba-scene');
-  canvas.setAttribute('aria-label','Celestial guardian 3D arena');canvas.tabIndex=0;
+  canvas.setAttribute('aria-label','Celestial guardian 3D arena. Move with WASD or arrow keys, Attack with Space or F, rotate camera with Q or E.');canvas.tabIndex=0;
   const hud=element('div','ba-hud'),controlsBar=element('div','ba-controls'),settings=element('div','ba-settings');
   function stat(name,guardian=false){
     const box=element('section','ba-stat'),label=element('strong','',name),track=element('div','ba-track'),fill=element('div','ba-fill'+(guardian?' ba-guardian':'')),detail=element('small');
@@ -58,8 +58,11 @@ export function renderSession(ctx){
   function accessibleStudy(){if(blocking()||!canUse()||!encounter.view().relaxed)return;if(!studyHit())motion.resetActions();}
   function perfect(){if(!blocking()&&encounter.finishPerfect()){motion.resetActions();victoryTime=t;}}
   function requestVictory(){if(!latest?.encounter?.eligible||finishedRequest)return;finishedRequest=ctx.requestFinish(latest.revision);}
-  const attackButton=button('Attack',attack),perfectButton=button('Perfect finish',perfect),studyButton=button('Study assist',accessibleStudy);
-  attackButton.setAttribute('aria-label','Attack combo');actions.append(attackButton,perfectButton,studyButton);
+  const attackButton=button('Attack',()=>attack()),perfectButton=button('Perfect finish',perfect),studyButton=button('Study assist',accessibleStudy);
+  attackButton.setAttribute('aria-label','Attack combo');attackButton.setAttribute('aria-keyshortcuts','Space F');attackButton.title='Attack (Space or F)';
+  attackButton.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
+  const keyboardHint=element('span','ba-keyboard-hint','WASD / Arrows: Move · Space / F: Attack · Q / E: Camera');
+  controlsBar.append(keyboardHint);actions.append(attackButton,perfectButton,studyButton);
   const quality=element('select');quality.setAttribute('aria-label','Graphics quality');for(const name of ['Low','Medium','High','Ultra']){const o=element('option','',name);o.value=name;quality.append(o);}quality.value='High';quality.onchange=()=>encounter.setQuality(quality.value);
   const relaxed=button('Relaxed: off',()=>{encounter.setRelaxed(!encounter.view().relaxed);relaxed.textContent='Relaxed: '+(encounter.view().relaxed?'on':'off');drawHud();});
   const pause=button('Pause',()=>{if(blocking())return;paused=true;notice('Paused','Game vitality is frozen. The optional StudyVerse session timer still runs.',[['Resume',()=>{paused=false;close();}],['Exit session',exit]]);});
@@ -87,7 +90,7 @@ export function renderSession(ctx){
   function keytrap(e){if(overlay.hidden||e.key!=='Tab')return;const nodes=Array.from(panel.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),summary'));if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&(document.activeElement===first||document.activeElement===panel)){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
   root.addEventListener('keydown',keytrap);
   function dispose(){if(disposed)return;disposed=true;studyFlow.dispose();cancelAnimationFrame(frame);unsubscribe?.();input?.dispose();scene?.dispose();root.removeEventListener('keydown',keytrap);root.remove();}
-  try{input=createControls(root,stick,thumb,canvas,{attack});scene=createScene(canvas,error);unsubscribe=ctx.subscribe(stateChanged);drawHud();frame=requestAnimationFrame(loop);}
+  try{input=createControls(root,stick,thumb,canvas,{attack,canPlay:()=>!blocking()&&canUse()});scene=createScene(canvas,error);unsubscribe=ctx.subscribe(stateChanged);drawHud();frame=requestAnimationFrame(loop);}
   catch(e){dispose();throw e;}
   return dispose;
 }
