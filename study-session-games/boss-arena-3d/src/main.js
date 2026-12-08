@@ -2,6 +2,8 @@ import './styles.css';
 import './study-standard.css';
 import './arena-ux.css';
 import {createArenaHud} from './arena-ux.js';
+import {createArenaAudio} from './arena-audio.js';
+import {createArenaAnnouncements,renderCompletionSummary} from './arena-presentation.js';
 import {createArenaSkills,createSkillBar,DIFFICULTIES} from './arena-skills.js';
 import {createEncounter} from './encounter-state.js';
 import {createControls} from './controls.js';
@@ -20,12 +22,15 @@ export function renderSession(ctx){
   const stick=element('div','ba-stick'),thumb=element('div','ba-thumb');stick.append(thumb);stick.setAttribute('aria-label','Movement joystick');
   const actions=element('div','ba-actions');
   const rightDock=element('div','ba-ux-dock');rightDock.append(settings,actions);root.append(canvas,hud.root,controlsBar,overlay);controlsBar.append(stick,rightDock);ctx.container.append(root);
+  const audio=createArenaAudio(),announcements=createArenaAnnouncements();
+  const announcement=element('div','ba-phase-banner');announcement.hidden=true;announcement.setAttribute('role','status');root.append(announcement);
+  const unlockAudio=e=>{if(e.isTrusted)void audio.unlock();};root.addEventListener('pointerdown',unlockAudio);root.addEventListener('keydown',unlockAudio);
   const encounter=createEncounter(),player={x:0,z:3.8,heading:Math.PI},boss={x:0,z:-1.8,heading:0};
   let scene=null,input=null,unsubscribe=null,frame=0,disposed=false,latest=null,t=0,prev=0,orbit=0,tilt=.2;
   let paused=false,failed=false,finishedRequest=false,victoryTime=0;
   let priorFocus=null,menuOpen=false,reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
   function blocking(){return paused||failed||document.hidden||Boolean(latest?.encounter?.paused)||!overlay.hidden||encounter.view().phase!=='arena';}
-  function open(){if(overlay.hidden)priorFocus=document.activeElement;overlay.hidden=false;controlsBar.inert=true;settings.inert=true;canvas.inert=true;input?.release();panel.focus({preventScroll:true});}
+  function open(){if(overlay.hidden){priorFocus=document.activeElement;audio.cue('open');}audio.setActive(false);overlay.hidden=false;controlsBar.inert=true;settings.inert=true;canvas.inert=true;input?.release();panel.focus({preventScroll:true});}
   function close(){menuOpen=false;overlay.hidden=true;controlsBar.inert=false;settings.inert=false;canvas.inert=false;clearStudyPresentation(panel);panel.replaceChildren();if(priorFocus instanceof HTMLElement&&priorFocus.isConnected&&!priorFocus.closest('[hidden]'))priorFocus.focus({preventScroll:true});else canvas.focus({preventScroll:true});drawHud();}
   function notice(title,text,actionsList){
     clearStudyPresentation(panel);panel.replaceChildren(element('h2','',title),element('p','',text));for(const [label,fn] of actionsList)panel.append(button(label,fn));open();
@@ -33,12 +38,12 @@ export function renderSession(ctx){
   function exit(){if(latest)ctx.requestExit(latest.revision);}
   function error(text){failed=true;notice('Arena unavailable',text,[['Exit session',exit]]);}
   function canUse(){return latest?.checkMode==='after_answering'&&['completion','mastery'].includes(latest.encounter?.mode);}
-  const studyFlow=createStudyFlow({ctx,encounter,panel,getState:()=>latest,open,close,notice,exit,onFeedback:feedback=>skills.reward(feedback)});
+  const studyFlow=createStudyFlow({ctx,encounter,panel,getState:()=>latest,open,close,notice,exit,onFeedback:feedback=>{skills.reward(feedback);audio.cue(feedback.isCompletionOnly?'reviewed':feedback.isCorrect?'correct':feedback.score>0?'partial':'retry');}});
   function stateChanged(s){
     const previous=latest;latest=s;
     if(!canUse()){if(previous&&previous.checkMode===s.checkMode&&!previous.encounter)return;notice('Choose continuous encounter','Boss Arena requires Check after answering and Continuous encounter progression in Configure Study Session. Choose Completion or Mastery.',[['Exit session',exit]]);return;}
     encounter.configure(s.encounter);
-    if(s.encounter.paused){input?.release();return;}
+    if(s.encounter.paused){input?.release();audio.setActive(false);return;}
     if(previous?.encounter?.paused&&!s.encounter.paused)input?.release();
     studyFlow.onState(s);
     // The host may cancel a finish confirmation. Leave a deliberate retry action visible.
@@ -54,12 +59,13 @@ export function renderSession(ctx){
   }
   const skills=createArenaSkills({player,boss,heal:amount=>encounter.heal(amount),damage:amount=>{encounter.drain(0,amount);return encounter.view().phase==='arena';}});
   const motion=createArenaMotion({player,boss,onHit:studyHit,onDamage:skills.receive,guardianReady:skills.canGuardian,guardianUsed:skills.markGuardian});
-  function activate(id){if(!blocking()&&canUse()){skills.use(id,input?.read(0));drawHud();}}
+  function activate(id){if(!blocking()&&canUse()){if(skills.use(id,input?.read(0)))audio.cue('skill');drawHud();}}
   const skillBar=createSkillBar(activate);rightDock.append(skillBar.root);skillBar.root.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
   function attack(){if(!blocking()&&canUse())motion.attack();}
   function accessibleStudy(){if(blocking()||!canUse()||!encounter.view().relaxed)return;if(!studyHit())motion.resetActions();}
   function perfect(){if(!blocking()&&encounter.finishPerfect()){motion.resetActions();skills.resetTransient();victoryTime=t;}}
-  function requestVictory(){if(!latest?.encounter?.eligible||finishedRequest)return;finishedRequest=ctx.requestFinish(latest.revision);}
+  function requestVictory(){if(!latest?.encounter?.eligible||finishedRequest)return false;try{finishedRequest=ctx.requestFinish(latest.revision)===true;}catch{finishedRequest=false;}return finishedRequest;}
+  function showCompletion(){clearStudyPresentation(panel);renderCompletionSummary(panel,latest,requestVictory,exit);open();audio.cue('complete');}
   const attackButton=button('Attack',()=>attack()),perfectButton=button('Perfect finish',perfect),studyButton=button('Study assist',accessibleStudy);
   attackButton.setAttribute('aria-label','Attack combo');attackButton.setAttribute('aria-keyshortcuts','Space F');attackButton.title='Attack (Space or F)';
   attackButton.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
@@ -79,6 +85,8 @@ export function renderSession(ctx){
     const difficultyField=element('label','ba-ux-field','Difficulty'),difficulty=element('select');difficulty.setAttribute('aria-label','Difficulty');for(const name of Object.keys(DIFFICULTIES)){const option=element('option','',name);option.value=name;difficulty.append(option);}difficulty.value=skills.view().difficulty;difficulty.onchange=()=>{skills.setDifficulty(difficulty.value);drawHud();};difficultyField.append(difficulty);options.append(difficultyField);
     toggle('Relaxed mode',encounter.view().relaxed,value=>{encounter.setRelaxed(value);drawHud();});
     toggle('Reduced motion',reducedMotion,value=>{reducedMotion=value;root.classList.toggle('ba-reduced-motion',value);scene?.resetCamera();});
+    const sound=audio.view();toggle('Mute sound',sound.muted,value=>audio.setMuted(value));toggle('Ambient sound',sound.ambience,value=>audio.setAmbience(value));
+    const volumeField=element('label','ba-ux-field','Sound volume'),volume=element('input');volume.type='range';volume.min='0';volume.max='100';volume.step='5';volume.value=String(Math.round(sound.volume*100));volume.setAttribute('aria-label','Sound volume');volume.oninput=()=>audio.setVolume(Number(volume.value)/100);volumeField.append(volume);options.append(volumeField);
     options.append(button('Reset camera',resetCamera));
     const help=element('section','ba-ux-help');help.append(element('strong','','Controls'),element('p','','WASD / arrows or joystick — Move\nSpace / F — Attack\nShift — Dash · 1 — Blink · 2 — Barrier · 3 — Heal · R — Awaken\nQ / E or drag — Camera\nP — Pause / Resume'));
     const footer=element('div','ba-ux-menu-footer'),resume=button('Resume',resumeMenu),exitButton=button('Exit session',exit);resume.classList.add('ba-ux-primary');footer.append(exitButton,resume);
@@ -103,19 +111,20 @@ export function renderSession(ctx){
   function loop(now){
     if(disposed)return;
     const dt=prev?Math.min(.05,Math.max(0,(now-prev)/1000)):0;prev=now;
-    if(!blocking()){
+    const active=!blocking()&&canUse();audio.setActive(active);if(!active)announcement.hidden=true;
+    if(active){
       t+=dt;const d=input.read(dt);orbit=d.orbit;tilt=d.tilt;
       motion.step(dt,d);
-      if(!blocking()){const v=encounter.view();skills.tick(dt,v.guardian/v.maximum,motion.view().guardianAction.kind);}
+      if(!blocking()){const v=encounter.view();skills.tick(dt,v.guardian/v.maximum,motion.view().guardianAction.kind);const a=announcements.update(skills.view().phase,dt);announcement.hidden=!a.visible; if(announcement.textContent!==a.text)announcement.textContent=a.text;}
       if(encounter.view().phase==='recover'){motion.resetActions();skills.resetTransient();}
       if(encounter.view().phase==='recover')notice('Recover vitality','Your study progress is unchanged. Recover or use relaxed mode.',[['Recover',()=>{encounter.recover();close();}],['Relaxed recovery',()=>{encounter.setRelaxed(true);encounter.recover();close();}],['Exit session',exit]]);
-    }else if(encounter.view().phase==='victory'&&!document.hidden&&!latest?.encounter?.paused&&!failed){t+=dt;if(t-victoryTime>.9&&overlay.hidden)notice('Guardian resolved','The study requirement is satisfied. Confirm Finish & Review to save your accepted answers.',[['Finish & Review',requestVictory],['Exit session',exit]]);}
-    if(!failed){try{scene.render({player,boss,t,orbit,tilt,reducedMotion,...motion.view(),...skills.view(),victory:encounter.view().phase==='victory'?Math.min(.95,(t-victoryTime)/.85):0},encounter.view());}catch(e){error(e instanceof Error?e.message:'Unable to render arena.');}}
+    }else if(encounter.view().phase==='victory'&&!document.hidden&&!latest?.encounter?.paused&&!failed){t+=dt;if((reducedMotion||t-victoryTime>.9)&&overlay.hidden)showCompletion();}
+    if(!failed){try{scene.render({player,boss,t,orbit,tilt,reducedMotion,...motion.view(),...skills.view(),victory:encounter.view().phase==='victory'?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},encounter.view());}catch(e){error(e instanceof Error?e.message:'Unable to render arena.');}}
     drawHud();frame=requestAnimationFrame(loop);
   }
   function keytrap(e){if(overlay.hidden||e.key!=='Tab')return;const nodes=Array.from(panel.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),summary')).filter(e=>!e.closest('[hidden]')&&e.getClientRects().length);if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&(document.activeElement===first||document.activeElement===panel)){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
   root.addEventListener('keydown',keytrap);
-  function dispose(){if(disposed)return;disposed=true;studyFlow.dispose();cancelAnimationFrame(frame);unsubscribe?.();input?.dispose();scene?.dispose();root.removeEventListener('keydown',keytrap);root.removeEventListener('keydown',menuKey);root.remove();}
+  function dispose(){if(disposed)return;disposed=true;audio.dispose();root.removeEventListener('pointerdown',unlockAudio);root.removeEventListener('keydown',unlockAudio);studyFlow.dispose();cancelAnimationFrame(frame);unsubscribe?.();input?.dispose();scene?.dispose();root.removeEventListener('keydown',keytrap);root.removeEventListener('keydown',menuKey);root.remove();}
   try{input=createControls(root,stick,thumb,canvas,{attack,skill:activate,canPlay:()=>!blocking()&&canUse()});scene=createScene(canvas,error);unsubscribe=ctx.subscribe(stateChanged);drawHud();frame=requestAnimationFrame(loop);}
   catch(e){dispose();throw e;}
   return dispose;
