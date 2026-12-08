@@ -96,3 +96,18 @@ h2{margin:0;color:#99f6e4;font-size:clamp(16px,4.5vw,23px);line-height:1.2}
 .gate-ready{color:#fff;box-shadow:0 0 12px #50e7b877}
 .direction:active,.direction.held{background-color:#0b7970;border-color:#b4ffec;box-shadow:inset 0 2px 4px #07272b}
 .status{border-color:#54727d}
+
+/* Gameplay selection policy: suppress accidental drag/long-press selection.
+   Keep study content copyable; do not change touch-action, scroll or focus. */
+.game,
+.game button:not(.option) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.game #question-modal .question,
+.game #question-modal .option {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}

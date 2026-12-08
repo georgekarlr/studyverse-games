@@ -19,3 +19,19 @@
 .assist-picker select,.assist-picker button{min-height:44px;min-width:0;border:1px solid #91b8d6;border-radius:10px;background:#152f4b;color:#f3fbff;padding:8px;flex:1 1 110px;font:inherit}
 @media(max-height:420px){.joystick{width:clamp(112px,32vh,145px)}.joystick-caption{display:none}.parking-actions{gap:3px}.brake-button,.reset-button{min-height:44px}.park-button{min-height:48px}}
 @media(max-width:360px){.joystick{width:120px}.game-mark h1{font-size:.65rem}}
+
+/* Gameplay selection policy: suppress accidental drag/long-press selection.
+   Keep study content copyable; do not change touch-action, scroll or focus. */
+.game-shell,
+.game-shell button,
+.game-shell .joystick {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.game-shell .modal-question,
+.game-shell .option-text {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}

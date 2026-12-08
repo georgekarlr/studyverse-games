@@ -90,3 +90,18 @@ html,body{width:100%;height:100%;overflow:hidden}
 .question-dialog{max-height:100%}
 .reset-button{min-height:44px}
 @media(max-width:360px){.mode-tag{display:none}.game-mark .mark{display:none}.hud-instruments{gap:3px}}
+
+/* Gameplay selection policy: suppress accidental drag/long-press selection.
+   Keep study content copyable; do not change touch-action, scroll or focus. */
+.game-shell,
+.game-shell button {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.game-shell .modal-question,
+.game-shell .option-text {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
