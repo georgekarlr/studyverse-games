@@ -5,11 +5,12 @@ export function multiply(a,b){
 }
 export function transform(x,y,z,sx=1,sy=1,sz=1,ry=0,rx=0,rz=0){
   const cy=Math.cos(ry),s=Math.sin(ry),cx=Math.cos(rx),t=Math.sin(rx),cz=Math.cos(rz),u=Math.sin(rz);
-  const a=new Float32Array([cy,0,-s,0,0,1,0,0,s,0,cy,0,x,y,z,1]);
-  const b=new Float32Array([1,0,0,0,0,cx,t,0,0,-t,cx,0,0,0,0,1]);
-  const c=new Float32Array([cz,u,0,0,-u,cz,0,0,0,0,1,0,0,0,0,1]);
-  const d=new Float32Array([sx,0,0,0,0,sy,0,0,0,0,sz,0,0,0,0,1]);
-  return multiply(multiply(multiply(a,b),c),d);
+  // T * Ry * Rx * Rz * S, expanded to avoid four matrices and three products.
+  return new Float32Array([
+    (cy*cz+s*t*u)*sx,cx*u*sx,(-s*cz+cy*t*u)*sx,0,
+    (-cy*u+s*t*cz)*sy,cx*cz*sy,(s*u+cy*t*cz)*sy,0,
+    s*cx*sz,-t*sz,cy*cx*sz,0,x,y,z,1
+  ]);
 }
 function unit(v){const n=Math.hypot(...v)||1;return v.map(x=>x/n);}
 function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}

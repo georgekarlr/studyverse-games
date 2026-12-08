@@ -1,6 +1,7 @@
 import {multiply,transform,viewProjection,sphere,pillar,ring,disc} from './math3d.js';
 import {sceneryObstructsView} from './arena-motion.js';
 import {createCameraAnchor} from './arena-ux.js';
+import {createPoseBlend,getVisualBudget,renderSize} from './arena-art.js';
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -19,9 +20,13 @@ void main(){
  float d=max(0.,dot(normal,light)),spec=pow(max(0.,dot(normal,normalize(light+v))),mix(16.,72.,metal));
  float rim=pow(1.-max(0.,dot(normal,v)),3.);
  vec3 base=color;
+ // Original, low-frequency procedural mineral variation; no texture downloads.
+ float grain=.5+.5*sin(world.x*11.7+sin(world.z*7.1))*cos(world.y*12.3+world.z*9.2);
+ base*=mix(.90,1.06,grain*(1.-metal*.75));
  if(ground>.5){vec2 grid=abs(fract(world.xz*.65-.5)-.5)/max(fwidth(world.xz*.65),vec2(.001));float seam=1.-min(min(grid.x,grid.y),1.);base*=.91+.09*sin(world.x*5.3)*cos(world.z*5.7);base=mix(base,base*.47,seam*.7);}
  vec3 lit=base*(.32+.72*d)+vec3(.38,.57,1.)*rim*.23+vec3(1.,.86,.58)*spec*(.12+metal*.65)+color*glow;
  float fog=1.-exp(-length(eye-world)*.018);
+ lit+=base*vec3(.08,.12,.18)*max(0.,normal.y);
  frag=vec4(mix(lit,vec3(.045,.075,.13),fog),1.);
 }`;
 const palette={stone:[.19,.25,.32],slate:[.10,.15,.22],gold:[.78,.49,.17],silver:[.52,.65,.79],blue:[.06,.28,.75],cloth:[.08,.11,.28],cyan:[.15,.75,1],purple:[.60,.18,.92],dark:[.05,.08,.13],green:[.09,.28,.23]};
@@ -45,7 +50,7 @@ export function createScene(canvas,onLost){
   const shapes={ball:mesh(sphere()),facet:mesh(sphere(5,8)),column:mesh(pillar()),spike:mesh(pillar(.02,1,7)),ring:mesh(ring()),floor:mesh(disc())};
   let lost=false;const lose=e=>{e.preventDefault();lost=true;onLost('Graphics context lost. Finish or restart with Study Standard.');};canvas.addEventListener('webglcontextlost',lose);
   gl.enable(gl.DEPTH_TEST);
-  let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor();
+  let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend();let budget=getVisualBudget(quality);
   function draw(shape,base,color,glow=0,metal=.2,ground=0){
     const m=shapes[shape];gl.uniformMatrix4fv(uniforms.model,false,base);gl.uniform3fv(uniforms.color,palette[color]||color);
     gl.uniform1f(uniforms.glow,glow);gl.uniform1f(uniforms.metal,metal);gl.uniform1f(uniforms.ground,ground);
@@ -53,14 +58,18 @@ export function createScene(canvas,onLost){
   }
   function part(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){draw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
   const scenery=[];let obstruction=null;
-  function prop(shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2,ground=0){scenery.push({shape,color,m:transform(x,y,z,sx,sy,sz,ry,rx,rz),glow,metal,ground,obstruction});}
+  function prop(shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2,ground=0,detail=0){scenery.push({shape,color,m:transform(x,y,z,sx,sy,sz,ry,rx,rz),glow,metal,ground,obstruction,detail});}
   prop('floor','stone',0,0,0,13,1,13,0,0,0,0,.1,1);
   for(const radius of [3.8,7,10.9,12.4])prop('ring','gold',0,.04,0,radius,.15,radius,0,0,0,.12);
+  // Inlaid compass motifs and perimeter bases, all within the existing scene.
+  for(let i=0;i<12;i++){const a=i*Math.PI/6,x=Math.cos(a)*8.6,z=Math.sin(a)*8.6;prop('facet','gold',x,.055,z,.16,.035,.46,-a,0,0,.06,.6,0,1);}
   for(let i=0;i<16;i++){
     const a=(i+.5)*Math.PI/8,x=12.15*Math.cos(a),z=12.15*Math.sin(a),h=i%2?2.1:3.1;
     obstruction={x,z};
     prop('column','slate',x,h/2,z,.58,h/2,.58,a);prop('ring','gold',x,.35,z,.72,.15,.72);prop('ring','gold',x,h,z,.69,.12,.69);
     prop('facet','cyan',x,h+.5,z,.23,.55,.23,a,0,0,.75,.6);
+    prop('column','stone',x,.13,z,.88,.13,.88,a,0,0,0,.25,0,1);
+    prop('ring','silver',x,h*.52,z,.59,.18,.59,0,0,0,.03,.7,0,2);
     obstruction=null;prop('floor','dark',x,.016,z,.9,1,.9);
   }
   function hero(actor,t,animation){
@@ -80,6 +89,8 @@ export function createScene(canvas,onLost){
     part(root,'facet','gold',0,2.03,0,.07,.19,.19,0,0,0,.1,.8);
     part(root,'ball','gold',0,.93,0,.29,.075,.22,0,0,0,0,.7);
     part(root,'ball','cloth',0,1.11,-.22,.33,.59,.065,0,-.2-sway*.22);
+    if(budget.detail){part(root,'facet','silver',0,1.16,.21,.22,.12,.07,0,0,0,0,.7);part(root,'ring','gold',0,1.53,0,.26,.15,.26,0,0,0,.04,.7);}
+    if(budget.detail>1){part(root,'facet','gold',0,.91,.25,.09,.11,.05,0,0,0,.1,.8);part(root,'facet','cyan',0,1.94,.21,.045,.055,.04,0,0,0,.55);}
     for(const side of [-1,1]){
       const attacking=side===1&&swing;
       const shoulder=multiply(root,transform(side*.37,1.49,0,1,1,1,attacking?arc:0,attacking?(swing.index===2?-2.5:-1.35)*action:side*sway,attacking?-.7*action:side*.20));
@@ -93,6 +104,7 @@ export function createScene(canvas,onLost){
       part(hip,'ball','silver',0,-.39,.035,.155,.15,.14,0,0,0,0,.65);
       part(hip,'ball','blue',0,-.57,0,.12,.24,.12,0,0,0,0,.5);
       part(hip,'ball','gold',0,-.73,.08,.135,.12,.20,0,0,0,0,.72);
+      if(budget.detail){part(shoulder,'facet','gold',side*.12,.08,.08,.10,.12,.14,0,0,0,.04,.75);part(hip,'facet','silver',0,-.56,.10,.09,.17,.05,0,0,0,0,.7);}
     }
   }
   function guardian(actor,t,protectedState,animation){
@@ -109,6 +121,7 @@ export function createScene(canvas,onLost){
     part(root,'facet','purple',0,2.64,.78,.38,.42,.24,t*.45,0,0,pulse,.6);
     part(root,'facet','stone',0,3.56,0,.53,.53,.47,0,0,0,0,.45);
     part(root,'ball','dark',0,3.55,.38,.38,.14,.10);
+    if(budget.detail){part(root,'ring','gold',0,2.12,0,.69,.22,.69,0,0,0,.08,.7);part(root,'facet','silver',0,3.82,.37,.18,.14,.09,0,0,0,.02,.55);}
     for(const side of [-1,1]){
       part(root,'facet','purple',side*.17,3.57,.46,.09,.065,.06,0,0,0,1.0);
       part(root,'spike','gold',side*.35,3.98,0,.16,.39,.15,0,0,-side*.35,0,.65);
@@ -123,15 +136,16 @@ export function createScene(canvas,onLost){
       part(leg,'facet','stone',0,-.62,0,.41,.68,.44,0,0,0,0,.35);
       part(leg,'facet','slate',0,-1.18,.06,.39,.48,.44);
       part(leg,'ball','gold',0,-1.39,.21,.46,.20,.60,0,0,0,0,.6);
+      if(budget.detail){part(arm,'facet','gold',side*.30,.08,.30,.17,.23,.10,0,0,0,.08,.65);part(leg,'facet','purple',0,-.64,.42,.12,.24,.08,0,0,0,.45);}
+      if(budget.detail>1)part(root,'facet','gold',side*.68,2.29,.56,.13,.25,.09,0,0,side*.32,.06,.7);
     }
     if(protectedState){part(root,'ring','cyan',0,1.34,0,1.8,.24,1.8,t*.35,0,0,.85);part(root,'ring','cyan',0,3.24,0,1.42,.24,1.42,-t*.3,0,0,.55);}
   }
   function render(world,settings){
     if(lost)return;
-    quality=settings.quality;
-    const scale={Low:.6,Medium:.8,High:1,Ultra:1}[quality]||1,dpr=Math.min(2,window.devicePixelRatio||1)*scale;
-    const width=Math.max(1,Math.round(canvas.clientWidth*dpr)),height=Math.max(1,Math.round(canvas.clientHeight*dpr)),cap=Math.min(1,Math.sqrt(2500000/(width*height)));
-    const w=Math.max(1,Math.floor(width*cap)),h=Math.max(1,Math.floor(height*cap));
+    quality=settings.quality;budget=getVisualBudget(quality);
+    const {w,h}=renderSize(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,quality);
+    world=poses.update(world,world.t-lastTime);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     const {player,boss,t,orbit,tilt}=world;
     const distance=canvas.clientWidth<canvas.clientHeight?8.8:7.3;
@@ -140,7 +154,7 @@ export function createScene(canvas,onLost){
     const target={x:anchor.x+(boss.x-anchor.x)*.12,z:anchor.z+(boss.z-anchor.z)*.12};
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
-    for(const s of scenery){if(s.obstruction&&(sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},player,1.25)||sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},target,1.25)))continue;draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);}
+    for(const s of scenery){if(s.detail>budget.detail)continue;if(s.obstruction&&(sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},player,1.25)||sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},target,1.25)))continue;draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);}
     guardian(boss,t,!settings.eligible,world);
     hero(player,t,world);
     if(world.swing){const a=player.heading+(world.swing.index===1?-1:1)*(-1.4+2.8*world.swing.progress);for(let i=0;i<5;i++){const angle=a-i*.13;draw('ball',transform(player.x+Math.sin(angle)*1.55,1.25+Math.sin(world.swing.progress*Math.PI)*.4,player.z+Math.cos(angle)*1.55,.12,.12,.12),'cyan',1.1,.3);}}
@@ -156,7 +170,7 @@ export function createScene(canvas,onLost){
     for(const f of world.summons||[]){const y=(f.kind==='Astral Wisp'?1.15:.65)+Math.sin(f.age*3)*.12;const color=f.kind==='Astral Wisp'?'cyan':f.kind==='Stone Familiar'?'stone':'purple';draw(f.kind==='Astral Wisp'?'ball':'facet',transform(f.x,y,f.z,.36,.48,.36,t),color,.7);draw('ball',transform(f.x,y+.22,f.z,.17,.17,.17),'cyan',1.2);draw('ring',transform(f.x,.09,f.z,.8,.15,.8),f.warning>0?[1,.75,.24]:'purple',f.warning>0?1:.5);}
     if(world.specialWarning){const w=world.specialWarning;draw('ring',transform(w.x,.12,w.z,1.8,.18,1.8),'purple',1);}
     for(const e of world.effects||[]){const r=1+(1-e.remaining/e.duration)*1.5;draw('ring',transform(e.x,.12,e.z,r,.2,r),e.kind==='heal'?'cyan':'purple',Math.max(.2,e.remaining/e.duration));}
-    if(!world.reducedMotion&&(quality==='High'||quality==='Ultra'))for(let i=0;i<(quality==='Ultra'?38:19);i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('ball',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
+    if(!world.reducedMotion)for(let i=0;i<budget.particles;i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('ball',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
   }
-  return {render,resetCamera(){cameraAnchor.reset();},dispose(){canvas.removeEventListener('webglcontextlost',lose);for(const m of Object.values(shapes)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.vbo);gl.deleteBuffer(m.ibo);}gl.deleteProgram(p);}};
+  return {render,resetCamera(){cameraAnchor.reset();poses.reset();},dispose(){canvas.removeEventListener('webglcontextlost',lose);for(const m of Object.values(shapes)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.vbo);gl.deleteBuffer(m.ibo);}gl.deleteProgram(p);}};
 }
