@@ -214,3 +214,18 @@ Goal: richer existing celestial appearance with predictable graphics detail and 
 ### P08 continuation: articulated character motion
 
 Goals: give the existing procedural hero and guardian a more coherent walking silhouette and stable materials without changing gameplay. Before: rigid whole-limb sway and world-space surface grain. After: reusable looping walk keyframes, smooth interpolation, distinct nested knees and elbows, idle motion and object-local grain on character surfaces. Existing art direction, WebGL engine, quality menu, accessibility and Study Standard presentation retained. Cause: lower limb pieces previously shared a single parent and world-coordinate materials could slide across moving surfaces. Solution: composable rigid joint hierarchy and local surface varying; preserve existing game-controlled magical action timing. Architecture: arena simulation time + blended locomotion state -> keyframe sampler -> parent/child transforms -> existing renderer; local mesh coordinates -> material shader. Steps: (1) implement pose sampler and joint helper; (2) attach hero and guardian lower limbs; (3) adapt surface coordinates; (4) verify loop, matrix and frozen-time behavior; (5) exercise actual entry and graphics presets, record evidence. No external dependency/CI. Imported skinned character models and authored art assets remain a separate deliverable, not simulated by declaring these rigid pieces a professional rig.
+
+### P08 continuation: source-authored asset registry and explicit binary-asset dependency
+
+Goal: replace selected generic primitives with original hard-surface geometry using the current offline-compatible source import. Before: spherical/faceted armor primitives and open-ended pillar geometry. After: eight named, validated, closed beveled-profile meshes integrated into the existing rigid joint hierarchy and temple scene. Reuse the current celestial palette, renderer, lighting, animation, quality and study UI; no new design or engine. Specific cause: Offline main f8470419e91853efd87dafd30728ab43013f43a5 explicitly sets Session Game binaryAssets to false in src/engine/gameIdePolicy.ts, and folder import filters allowed source paths. Solution for this increment: small original source profiles and deterministic mesh validation, not binary-in-source workarounds.
+
+```mermaid
+flowchart LR
+ A[Original source profiles] --> B[Closed mesh builder]
+ B --> C[Geometry validation]
+ C --> D[Existing GPU mesh registry]
+ E[Existing joint and scene transforms] --> D
+ D --> F[WebGL renderer]
+```
+
+Steps: (1) verify host policy; (2) author compact profile catalog; (3) build and validate finite closed meshes; (4) integrate selected rigid pieces; (5) verify all graphics presets and current study modes; (6) document boundaries. No grading or gameplay change. The next substantive premium milestone requires separate owner authorization to change the Offline asset policy, implement validated category-scoped binary import/storage/transfer/runtime handling and offline export, and select original or appropriately licensed skinned assets with authored animations and textures. Preserve isolation, quotas, integrity, rollback and compatibility. Do not declare premium models complete from rigid profiles, or enable arbitrary remote fetch. Real installed-host and physical-device acceptance remain required before closing the release gate.

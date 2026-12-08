@@ -86,3 +86,7 @@ Run runArenaArtChecks from tests/arena-art.checks.mjs to compare expanded transf
 ### Articulated locomotion regression
 
 Run runRigChecks from tests/arena-rig.checks.mjs for cyclic finite keyframes, alternating gait, reduced-motion behavior, nested transform inheritance and simulation-time determinism. Run the existing actual-entry study-flow browser fixture; render idle and moving character poses in Low, Medium, High and Ultra with reduced motion on/off and check gl.getError. Visually inspect gait, limb attachment, floor contact and material stability on actual devices. Physical-device FPS, screenshot acceptance, imported asset quality and authenticated platform recording remain separate gates. No CI required.
+
+### Source-authored mesh regression
+
+Run runAssetChecks from tests/arena-assets.checks.mjs: verify all eight profiles, valid finite indexed geometry, closed manifold edges, bounded vertex count, invalid-profile rejection and deterministic data. Exercise direct WebGL rendering in all four presets with reduced motion on/off and idle/moving poses; check gl.getError. Run the current actual-entry study-flow fixture. Separately inspect silhouette, joint seams, actual physical-device rendering and real installed host. Binary asset integration is not covered: Session Game binaryAssets remains false in inspected Offline revision. Verify a separately authorized import/storage/export/runtime pipeline and suitable asset licenses before claiming imported rigged-model or texture readiness. No CI required.

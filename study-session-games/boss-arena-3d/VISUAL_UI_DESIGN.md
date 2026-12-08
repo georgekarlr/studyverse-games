@@ -91,3 +91,7 @@ Preserve the existing blue/gold hero, mineral guardian and celestial temple iden
 ### Articulated locomotion
 
 Keep the hero and guardian silhouettes, armor palette and existing action animation timing. Add paired gait keyframes and nested rigid knee/elbow transforms; use small idle breathing and bob where reduced motion permits. Surface detail follows local character/prop geometry while the temple floor remains world-patterned. This is local procedural articulation rather than a skinned model or motion-captured animation. No HUD, menu, question layout or control changes.
+
+### Original hard-surface mesh catalog
+
+Replace selected generic primitives with custom beveled helmet, chest, shoulder and greave profiles, guardian crown and chest plate, temple plinth and crystal. Preserve existing blue/gold hero, stone/purple guardian, articulated rigid joints, scale and temple palette. Flat face normals define the low-poly hard-surface style. Source profiles are local and deterministic, not an imported skinned model, UV texture atlas or professional texture set. No HUD, controls or study interface change.
