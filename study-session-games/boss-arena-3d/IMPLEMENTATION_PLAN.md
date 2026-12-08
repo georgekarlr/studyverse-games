@@ -1,7 +1,7 @@
 # Boss Arena 3D — Implementation plan
 
-**Status:** Proposed; all implementation milestones are open.  
-**Scope:** One premium-quality fantasy guardian encounter, continuous across an entire Study Session Game. Add host functionality only through a separately authorized StudyVerse Offline enhancement. No game source, assets, dependencies or application changes in this planning commit.
+**Status:** Initial source and companion host implementation underway; final release milestones remain open. See [implementation progress](IMPLEMENTATION_PROGRESS.md) for exact delivered scope and deviations.  
+**Scope:** One premium-quality fantasy guardian encounter, continuous across an entire Study Session Game. Add host functionality only through a separately authorized StudyVerse Offline enhancement. The original planning commit contained only documentation; the initial source implementation and host enhancement are tracked in the progress document.
 
 ## Goals and decisions
 

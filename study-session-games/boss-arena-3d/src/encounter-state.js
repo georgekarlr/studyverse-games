@@ -1,0 +1,39 @@
+// Abstract fantasy encounter state. Study outcomes are supplied only by the host.
+export function createEncounter(){
+  let health=100,guardian=180,power=1,charge=0,phase='arena',feedbackApplied=false,beat=0,quality='High',relaxed=false;
+  let eligible=false,perfect=false;
+  const maximum=180;
+  const view=()=>({health,guardian,maximum,power,charge,phase,beat,quality,relaxed,eligible,perfect});
+  function configure(next){
+    eligible=next?.eligible===true;perfect=eligible&&next?.perfect===true;
+    if(!eligible)guardian=Math.max(1,guardian);
+  }
+  function hit(){
+    if(phase!=='arena')return false;
+    beat++;
+    guardian=Math.max(eligible?0:1,guardian-7*power);
+    if(eligible&&guardian===0){phase='victory';return true;}
+    if(!eligible&&++charge===3){charge=0;phase='question';feedbackApplied=false;}
+    return true;
+  }
+  function outcome(result){
+    if(phase!=='question'||feedbackApplied||!result)return false;
+    feedbackApplied=true;phase='feedback';
+    if(result.isCompletionOnly)health=Math.min(100,health+5);
+    else if(result.isCorrect){power=Math.min(3,power+.12);health=Math.min(100,health+15);}
+    else if(result.score>0){health=Math.min(100,health+5*result.score);guardian=Math.min(maximum,guardian+5);}
+    else guardian=Math.min(maximum,guardian+10);
+    return true;
+  }
+  function advance(){if(phase!=='feedback')return false;phase='arena';return true;}
+  function drain(dt,extra=0){
+    if(phase!=='arena'||relaxed)return;
+    health=Math.max(0,health-Math.max(0,dt)*.65-Math.max(0,extra));
+    if(health===0)phase='recover';
+  }
+  function recover(){if(phase==='recover'){health=100;phase='arena';}}
+  function finishPerfect(){if(phase==='arena'&&eligible&&perfect){guardian=0;phase='victory';return true;}return false;}
+  return {view,configure,hit,outcome,advance,drain,recover,finishPerfect,
+    setQuality(q){if(['Low','Medium','High','Ultra'].includes(q))quality=q;},
+    setRelaxed(v){relaxed=Boolean(v);}};
+}

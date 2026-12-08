@@ -1,0 +1,139 @@
+import {multiply,transform,viewProjection,sphere,pillar,ring,disc} from './math3d.js';
+const VERTEX=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 norm;
+uniform mat4 model,vp;
+out vec3 world,n;
+void main(){vec4 w=model*vec4(pos,1.);world=w.xyz;n=normalize(transpose(inverse(mat3(model)))*norm);gl_Position=vp*w;}`;
+const FRAGMENT=`#version 300 es
+precision highp float;
+in vec3 world,n;
+uniform vec3 eye,color;
+uniform float glow,metal,ground;
+out vec4 frag;
+void main(){
+ vec3 normal=normalize(n),light=normalize(vec3(-.5,1.,.65)),v=normalize(eye-world);
+ float d=max(0.,dot(normal,light)),spec=pow(max(0.,dot(normal,normalize(light+v))),mix(16.,72.,metal));
+ float rim=pow(1.-max(0.,dot(normal,v)),3.);
+ vec3 base=color;
+ if(ground>.5){vec2 grid=abs(fract(world.xz*.65-.5)-.5)/max(fwidth(world.xz*.65),vec2(.001));float seam=1.-min(min(grid.x,grid.y),1.);base*=.91+.09*sin(world.x*5.3)*cos(world.z*5.7);base=mix(base,base*.47,seam*.7);}
+ vec3 lit=base*(.32+.72*d)+vec3(.38,.57,1.)*rim*.23+vec3(1.,.86,.58)*spec*(.12+metal*.65)+color*glow;
+ float fog=1.-exp(-length(eye-world)*.018);
+ frag=vec4(mix(lit,vec3(.045,.075,.13),fog),1.);
+}`;
+const palette={stone:[.19,.25,.32],slate:[.10,.15,.22],gold:[.78,.49,.17],silver:[.52,.65,.79],blue:[.06,.28,.75],cloth:[.08,.11,.28],cyan:[.15,.75,1],purple:[.60,.18,.92],dark:[.05,.08,.13],green:[.09,.28,.23]};
+function program(gl){
+  function compile(kind,code){const s=gl.createShader(kind);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error('Arena shader could not compile: '+msg);}return s;}
+  const a=compile(gl.VERTEX_SHADER,VERTEX),b=compile(gl.FRAGMENT_SHADER,FRAGMENT),p=gl.createProgram();gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)){gl.deleteProgram(p);throw Error('Arena renderer could not start.');}return p;
+}
+export function createScene(canvas,onLost){
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
+  if(!gl)throw Error('This game needs WebGL 2. Try Study Standard on this device.');
+  const p=program(gl),uniforms=Object.fromEntries(['model','vp','eye','color','glow','metal','ground'].map(k=>[k,gl.getUniformLocation(p,k)]));
+  function mesh(data){
+    const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
+    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data.vertices,gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
+    gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,data.indices,gl.STATIC_DRAW);
+    gl.bindVertexArray(null);return {vao,vbo,ibo,count:data.indices.length};
+  }
+  const shapes={ball:mesh(sphere()),facet:mesh(sphere(5,8)),column:mesh(pillar()),spike:mesh(pillar(.02,1,7)),ring:mesh(ring()),floor:mesh(disc())};
+  let lost=false;const lose=e=>{e.preventDefault();lost=true;onLost('Graphics context lost. Finish or restart with Study Standard.');};canvas.addEventListener('webglcontextlost',lose);
+  gl.enable(gl.DEPTH_TEST);
+  let eye=[0,4,9],vp,quality='High';
+  function draw(shape,base,color,glow=0,metal=.2,ground=0){
+    const m=shapes[shape];gl.uniformMatrix4fv(uniforms.model,false,base);gl.uniform3fv(uniforms.color,palette[color]||color);
+    gl.uniform1f(uniforms.glow,glow);gl.uniform1f(uniforms.metal,metal);gl.uniform1f(uniforms.ground,ground);
+    gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0);
+  }
+  function part(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){draw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
+  const scenery=[];
+  function prop(shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2,ground=0){scenery.push({shape,color,m:transform(x,y,z,sx,sy,sz,ry,rx,rz),glow,metal,ground});}
+  prop('floor','stone',0,0,0,13,1,13,0,0,0,0,.1,1);
+  for(const radius of [3.8,7,10.9,12.4])prop('ring','gold',0,.04,0,radius,.15,radius,0,0,0,.12);
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,x=11.6*Math.cos(a),z=11.6*Math.sin(a),h=i%2?2.1:3.1;
+    prop('column','slate',x,h/2,z,.58,h/2,.58,a);prop('ring','gold',x,.35,z,.72,.15,.72);prop('ring','gold',x,h,z,.69,.12,.69);
+    prop('facet','cyan',x,h+.5,z,.23,.55,.23,a,0,0,.75,.6);
+    prop('floor','dark',x,.016,z,.9,1,.9);
+    if(i%2===0){prop('facet','stone',x*.84,.34,z*.84,.65,.34,.45,a);}
+  }
+  function hero(actor,t,animation){
+    const sway=Math.sin(t*9)*.36*animation.moving,bob=Math.sin(t*18)*.055*animation.moving,action=animation.pulse>0?Math.sin(animation.pulse*Math.PI)*.7:0;
+    const root=transform(actor.x,bob+(animation.dodge>0?.12:0),actor.z,1,1,1,actor.heading);
+    part(root,'floor','dark',0,.015,0,.53,1,.42);
+    // Layered silhouette, articulated legs and arms with armor plates.
+    part(root,'ball','cloth',0,1.03,0,.29,.55,.20);
+    part(root,'ball','blue',0,1.36,.015,.37,.36,.25,0,0,0,0,.62);
+    part(root,'ball','gold',0,1.34,.22,.25,.22,.08,0,0,0,.03,.75);
+    part(root,'facet','cyan',0,1.42,.30,.085,.12,.045,0,0,0,.9,.5);
+    part(root,'ball','silver',0,1.83,0,.235,.27,.225,0,0,0,0,.8);
+    part(root,'ball','dark',0,1.83,.17,.205,.09,.08);
+    part(root,'ball','cyan',0,1.84,.237,.18,.031,.028,0,0,0,.9);
+    part(root,'facet','gold',0,2.03,0,.07,.19,.19,0,0,0,.1,.8);
+    part(root,'ball','gold',0,.93,0,.29,.075,.22,0,0,0,0,.7);
+    part(root,'ball','cloth',0,1.11,-.22,.33,.59,.065,0,-.2-sway*.22);
+    for(const side of [-1,1]){
+      const shoulder=multiply(root,transform(side*.37,1.49,0,1,1,1,0,side*sway-action,side*.20));
+      part(shoulder,'ball','silver',0,0,0,.21,.19,.24,0,0,0,0,.74);
+      part(shoulder,'ball','blue',0,-.27,0,.12,.24,.12,0,0,0,0,.5);
+      part(shoulder,'ball','gold',0,-.47,0,.14,.18,.13,0,0,0,0,.75);
+      part(shoulder,'ball','cyan',0,-.59,.035,.09,.09,.09,0,0,0,action>0?.9:.15);
+      const hip=multiply(root,transform(side*.15,.82,0,1,1,1,0,-side*sway,0));
+      part(hip,'ball','cloth',0,-.19,0,.13,.28,.14);
+      part(hip,'ball','silver',0,-.39,.035,.155,.15,.14,0,0,0,0,.65);
+      part(hip,'ball','blue',0,-.57,0,.12,.24,.12,0,0,0,0,.5);
+      part(hip,'ball','gold',0,-.73,.08,.135,.12,.20,0,0,0,0,.72);
+    }
+  }
+  function guardian(actor,t,protectedState,animation){
+    const scale=animation.victory?Math.max(.05,1-animation.victory):1;
+    const root=transform(actor.x,Math.sin(t*1.8)*.055,actor.z,scale,scale,scale,actor.heading);
+    const pulse=.6+.25*Math.sin(t*2.2);
+    part(root,'floor','dark',0,.012,0,1.65,1,1.2);
+    part(root,'ball','slate',0,2.04,0,.84,1.22,.63);
+    part(root,'facet','stone',0,2.60,.03,.98,.79,.72,0,0,0,0,.35);
+    part(root,'facet','gold',0,2.62,.60,.62,.52,.19,0,0,0,0,.7);
+    part(root,'facet','purple',0,2.64,.78,.38,.42,.24,t*.45,0,0,pulse,.6);
+    part(root,'facet','stone',0,3.56,0,.53,.53,.47,0,0,0,0,.45);
+    part(root,'ball','dark',0,3.55,.38,.38,.14,.10);
+    for(const side of [-1,1]){
+      part(root,'facet','purple',side*.17,3.57,.46,.09,.065,.06,0,0,0,1.0);
+      part(root,'spike','gold',side*.35,3.98,0,.16,.39,.15,0,0,-side*.35,0,.65);
+      const arm=multiply(root,transform(side*1.08,2.82,0,1,1,1,0,animation.wave>0?Math.sin(animation.wave*Math.PI)*.7:Math.sin(t*1.8)*.12,side*.20));
+      part(arm,'facet','stone',0,0,0,.52,.5,.49,0,0,0,0,.35);
+      part(arm,'facet','purple',side*.25,.32,0,.20,.42,.24,0,0,side*.25,.45);
+      part(arm,'ball','slate',0,-.56,0,.28,.53,.28);
+      part(arm,'ring','gold',0,-.64,0,.34,.28,.34,0,0,0,.15,.6);
+      part(arm,'facet','stone',0,-1.03,.04,.41,.48,.38);
+      part(arm,'facet','purple',0,-1.15,.37,.18,.21,.12,0,0,0,.6);
+      part(root,'facet','stone',side*.48,.98,0,.41,.68,.44,0,0,0,0,.35);
+      part(root,'facet','slate',side*.49,.42,.06,.39,.48,.44);
+      part(root,'ball','gold',side*.49,.21,.21,.46,.20,.60,0,0,0,0,.6);
+    }
+    if(protectedState){part(root,'ring','cyan',0,1.34,0,1.8,.24,1.8,t*.35,0,0,.85);part(root,'ring','cyan',0,3.24,0,1.42,.24,1.42,-t*.3,0,0,.55);}
+  }
+  function render(world,settings){
+    if(lost)return;
+    quality=settings.quality;
+    const scale={Low:.6,Medium:.8,High:1,Ultra:1}[quality]||1,dpr=Math.min(2,window.devicePixelRatio||1)*scale;
+    const width=Math.max(1,Math.round(canvas.clientWidth*dpr)),height=Math.max(1,Math.round(canvas.clientHeight*dpr)),cap=Math.min(1,Math.sqrt(2500000/(width*height)));
+    const w=Math.max(1,Math.floor(width*cap)),h=Math.max(1,Math.floor(height*cap));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    const {player,boss,t,orbit,tilt}=world;
+    const distance=canvas.clientWidth<canvas.clientHeight?10.4:8.3;
+    eye=[player.x+Math.sin(orbit)*distance,3.9+tilt*4,player.z+Math.cos(orbit)*distance];
+    vp=viewProjection(eye,[player.x,1.55,player.z],w/h);
+    gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
+    for(const s of scenery)draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);
+    guardian(boss,t,!settings.eligible,world);
+    hero(player,t,world);
+    if(world.pulse>0){const radius=.6+(1-world.pulse)*2.9;draw('ring',transform(player.x,.65,player.z,radius,.25,radius),'cyan',1.1,.4);}
+    if(world.wave>0){const radius=.8+(1-world.wave)*5;draw('ring',transform(boss.x,.13,boss.z,radius,.25,radius),'purple',.85);}
+    if(quality==='High'||quality==='Ultra')for(let i=0;i<(quality==='Ultra'?38:19);i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('ball',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
+  }
+  return {render,dispose(){canvas.removeEventListener('webglcontextlost',lose);for(const m of Object.values(shapes)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.vbo);gl.deleteBuffer(m.ibo);}gl.deleteProgram(p);}};
+}

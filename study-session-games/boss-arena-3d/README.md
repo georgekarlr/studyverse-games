@@ -1,7 +1,7 @@
 # Boss Arena 3D
 
 **Category:** Study Session Games  
-**Status:** Design and implementation planning only — no playable game or assets yet.  
+**Status:** Initial WebGL 2 source implementation; premium assets and release validation remain open.  
 **Created:** 2026-12-08
 
 A premium, offline, third-person fantasy arena game in which a continuous study session powers an encounter with an original magical guardian. The learner moves, dodges fictional energy effects, and lands successful in-game ability hits. Every three successful hits opens the next study item. Correct responses restore health and/or increase game power; incorrect responses restore guardian health. Completion Mode unlocks victory after the original study queue has been completed; Mastery Mode requires every graded item to be correct. A perfect first pass unlocks a cinematic magical finishing ability.
@@ -18,4 +18,4 @@ The aim is polished rigged characters, expressive animations, PBR materials and 
 | [STUDYVERSE_INTEGRATION.md](STUDYVERSE_INTEGRATION.md) | Verified host baseline, proposed capabilities, security, offline assets and grading |
 | [VERIFICATION_PLAN.md](VERIFICATION_PLAN.md) | Test matrix, release criteria and evidence |
 
-These documents propose the implementation; suggested defaults and budgets are not owner-approved final specifications. No other game or StudyVerse application file is modified by this planning addition. Existing application roadmap closure and retired GitHub CI remain unchanged.
+See [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) for the source increment, host requirements, import and launch instructions, verification, and remaining premium-art milestones. The planning documents retain the target design. Existing application roadmap closure and retired GitHub CI remain unchanged.
