@@ -120,3 +120,23 @@ boss-arena-3d/
 ```
 
 Exact entry/package layout must conform to the verified host contract. Store art source separately if necessary; don't ship development caches or raw export intermediates. User manuals will be updated when the real user workflow changes, not for this documentation-only proposal. Retain existing build/typecheck/tests; do not restore retired CI or overwrite the main application's empty plans.
+
+## Corrective compatibility increment (G01–G04)
+
+This increment is scoped exclusively to the game repository, separate from the Offline application roadmap. Cause: native HTML form submission is blocked in the host's opaque script-only iframe; the source lacked declared continuous requirements, and delayed acknowledgements could strand feedback. Solution: direct JS actions, manifest-based configuration and one composable revision-aware guest study-flow module. Adapt the existing game question panel and feedback controls; no visual redesign or new dependency. Before: native submit, manual settings, fragile next acknowledgement. After: direct click/text Enter, Completion-first metadata, host-acknowledged feedback and retryable requests. Preserve host grading and sandbox.
+
+1. G01 — replace all native submission actions and validate seven answer shapes.
+2. G02 — declare current Offline manifest metadata (Completion default, Mastery allowed, immediate checking).
+3. G03 — isolate pending answer/next lifecycle, preserve input, clear timers, verify paused/late acknowledgement and duplicate protection.
+4. G04 — manually run the isolated browser fixture and verify actual Offline import/install/session behavior when available; no CI. See progress for exact evidence and remaining real-platform gate. Existing premium-art milestones are not replaced by this correction.
+
+```mermaid
+flowchart TD
+  A[Question controls] --> B[Direct button or text Enter]
+  B --> C[Revision-bound study flow]
+  C --> D[Host ctx.submit / ctx.next]
+  D --> E[Trusted host response]
+  E --> C
+  C --> F[Feedback or next question]
+  C --> G[Bounded retry and disposal]
+```

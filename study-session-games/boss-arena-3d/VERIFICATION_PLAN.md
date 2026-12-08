@@ -1,6 +1,6 @@
 # Verification and release acceptance
 
-**Status:** Not started. All checks below are proposed and must be verified on the exact future release revision. No gameplay or browser testing was performed for the documentation commit.
+**Status:** Initial game source and corrective isolated browser checks executed; release acceptance remains open. See implementation progress for exact candidate and limitations. The remaining checks must be verified on the exact future release revision.
 
 ## Study policy and game-state regression matrix
 
@@ -48,3 +48,7 @@ Measure asset bytes by class, compressed/decoded texture memory estimates, first
 - Import/install, offline opening, actual browser/session test, victory modes, repeat behavior, accessible controls and final results saving verified on selected target devices.
 - Both host manuals updated for implemented behavior; game-facing help accurate. No source filenames in normal game UI.
 - Record test counts, device/browser versions, asset hashes/size, measured performance, screenshots and remaining limitations. Do not call the release complete on planning or mock evidence alone.
+
+## Manual corrective regression
+
+`tests/study-flow.browser.mjs` exports `runStudyFlowBrowserTests()`. Run the authored modules and fixture in an opaque `allow-scripts` iframe (inline bundled scripts and styles, no native forms, no network, no real study data). The fixture checks seven item payloads, incomplete responses, flashcard flip, text Enter/IME, retry, duplicate prevention, delayed/paused host acknowledgements, feedback and real game entry in both modes with WebGL2. Its host is synthetic, not the official evaluator. `node --test tests/encounter.test.mjs tests/compatibility.test.mjs` is the manual Node regression command from this folder; no CI required. The actual imported/installed Offline workflow, official recording, physical devices and offline restart remain separate release gates.
