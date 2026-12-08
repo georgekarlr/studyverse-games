@@ -74,3 +74,7 @@ Run runArenaUxChecks from tests/arena-ux.browser.mjs, using all three game style
 ### Celestial ability manual regression
 
 Execute runSkillChecks from tests/skills.checks.mjs with the isolated game browser harness and rerun all existing fixtures. Verify simulation-time cooldowns, independent guardian timers, dash/blink bounds, no passive vitality loss, barrier/healing, study energy gate, phase and difficulty, familiar cap and cleanup, question progression with shield, skill activation/resume and pause. Separately verify physical keyboard/touch skill inputs, responsive bar, long mixed-item real Offline sessions, summoned creature visual warnings and balance in all four presets, audio/art acceptance and actual official recording. No CI required. Existing Node encounter test now also asserts no passive vitality drain; run separately when Node environment is available.
+
+### Audio and completion regression
+
+Run runPresentationChecks from tests/presentation.browser.mjs in the isolated browser harness and rerun the existing fixtures. Verify lazy audio context, mute/volume/ambient settings, pause/resume/dispose, unsupported audio fallback, phase labels, public completion data and request status. The expanded study-flow fixture exercises actual entry settings and completion confirmation in both modes with a synthetic host. Separately verify trusted user gesture audio unlock, physical speaker output, visibility/host pause behavior, visual transitions, actual official review/recording and device performance in installed Offline. No CI required.

@@ -79,3 +79,7 @@ Use a two-meter HUD and centered objective card with a readable mode, public pro
 ### Celestial skill bar
 
 Reuse the current Holo-compatible HUD, grouped right-hand dock and pause menu. Add compact touch buttons with glyph, name, key/remaining seconds and a recovery bar (rather than radial rings); Awakening displays energy percentage until ready. Show phase, difficulty, energy, active familiar count and guardian cooldown summary; hide the longer timer summary on short landscape viewports. Add local procedural blink/dash trails, barrier and shield rings, phase aura, portal-like warning rings and simple familiar geometry. Keep the Standard study panel and accessibility settings unchanged. Full rigged animation and original/licensed audio remain separate.
+
+### Audio and completion presentation
+
+Retain the existing game appearance and Standard Study overlay. Use a brief noninteractive phase label, soft panel entrance and limited decorative celestial rings; respect reduced motion. Add sound volume, mute and ambient toggles to the existing pause menu. At completion display the study mode and available public studied/mastered counts in a compact Holo summary with Finish & Review and Exit session. A request status explains the official host confirmation; do not display a fabricated saved result. Use original synthesized audio only, at conservative initial volume, with no external files or permissions. Premium rigged assets, recorded audio and physical-device review remain separate.
