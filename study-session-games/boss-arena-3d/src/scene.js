@@ -3,6 +3,7 @@ import {sceneryObstructsView} from './arena-motion.js';
 import {createCameraAnchor} from './arena-ux.js';
 import {createPoseBlend,getVisualBudget,renderSize} from './arena-art.js';
 import {locomotionPose,childJoint} from './arena-rig.js';
+import {createAuthoredMeshes} from './arena-assets.js';
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -50,6 +51,7 @@ export function createScene(canvas,onLost){
     gl.bindVertexArray(null);return {vao,vbo,ibo,count:data.indices.length};
   }
   const shapes={ball:mesh(sphere()),facet:mesh(sphere(5,8)),column:mesh(pillar()),spike:mesh(pillar(.02,1,7)),ring:mesh(ring()),floor:mesh(disc())};
+  for(const [id,data] of Object.entries(createAuthoredMeshes()))shapes[id]=mesh(data);
   let lost=false;const lose=e=>{e.preventDefault();lost=true;onLost('Graphics context lost. Finish or restart with Study Standard.');};canvas.addEventListener('webglcontextlost',lose);
   gl.enable(gl.DEPTH_TEST);
   let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend();let budget=getVisualBudget(quality);
@@ -69,8 +71,8 @@ export function createScene(canvas,onLost){
     const a=(i+.5)*Math.PI/8,x=12.15*Math.cos(a),z=12.15*Math.sin(a),h=i%2?2.1:3.1;
     obstruction={x,z};
     prop('column','slate',x,h/2,z,.58,h/2,.58,a);prop('ring','gold',x,.35,z,.72,.15,.72);prop('ring','gold',x,h,z,.69,.12,.69);
-    prop('facet','cyan',x,h+.5,z,.23,.55,.23,a,0,0,.75,.6);
-    prop('column','stone',x,.13,z,.88,.13,.88,a,0,0,0,.25,0,1);
+    prop('crystal','cyan',x,h+.5,z,.23,.55,.23,a,0,0,.75,.6);
+    prop('plinth','stone',x,.13,z,.88,.13,.88,a,0,0,0,.25,0,1);
     prop('ring','silver',x,h*.52,z,.59,.18,.59,0,0,0,.03,.7,0,2);
     obstruction=null;prop('floor','dark',x,.016,z,.9,1,.9);
   }
@@ -82,10 +84,10 @@ export function createScene(canvas,onLost){
     part(root,'floor','dark',0,.015,0,.53,1,.42);
     // Layered silhouette, articulated legs and arms with armor plates.
     part(root,'ball','cloth',0,1.03,0,.29,.55,.20);
-    part(root,'ball','blue',0,1.36,.015,.37,.36,.25,0,0,0,0,.62);
+    part(root,'chest','blue',0,1.36,.015,.37,.36,.25,0,0,0,0,.62);
     part(root,'ball','gold',0,1.34,.22,.25,.22,.08,0,0,0,.03,.75);
     part(root,'facet','cyan',0,1.42,.30,.085,.12,.045,0,0,0,.9,.5);
-    part(root,'ball','silver',0,1.83,0,.235,.27,.225,0,0,0,0,.8);
+    part(root,'helmet','silver',0,1.83,0,.235,.27,.225,0,0,0,0,.8);
     part(root,'ball','dark',0,1.83,.17,.205,.09,.08);
     part(root,'ball','cyan',0,1.84,.237,.18,.031,.028,0,0,0,.9);
     part(root,'facet','gold',0,2.03,0,.07,.19,.19,0,0,0,.1,.8);
@@ -98,7 +100,7 @@ export function createScene(canvas,onLost){
       const attacking=side===1&&swing;
       const shoulder=childJoint(root,{x:side*.37,y:1.49,ry:attacking?arc:0,rx:attacking?(swing.index===2?-2.5:-1.35)*action:gait.arm,rz:attacking?-.7*action:side*.20});
       const elbow=childJoint(shoulder,{y:-.34,rx:attacking?0:gait.elbow});
-      part(shoulder,'ball','silver',0,0,0,.21,.19,.24,0,0,0,0,.74);
+      part(shoulder,'shoulder','silver',0,0,0,.21,.19,.24,0,0,0,0,.74);
       part(shoulder,'ball','blue',0,-.27,0,.12,.24,.12,0,0,0,0,.5);
       part(elbow,'ball','gold',0,-.13,0,.14,.18,.13,0,0,0,0,.75);
       part(elbow,'ball','cyan',0,-.25,.035,.09,.09,.09,0,0,0,action>0?.9:.15);
@@ -107,7 +109,7 @@ export function createScene(canvas,onLost){
       const knee=childJoint(hip,{y:-.39,rx:gait.knee});
       part(hip,'ball','cloth',0,-.19,0,.13,.28,.14);
       part(knee,'ball','silver',0,0,.035,.155,.15,.14,0,0,0,0,.65);
-      part(knee,'ball','blue',0,-.18,0,.12,.24,.12,0,0,0,0,.5);
+      part(knee,'greave','blue',0,-.18,0,.12,.24,.12,0,0,0,0,.5);
       part(knee,'ball','gold',0,-.34,.08,.135,.12,.20,0,0,0,0,.72);
       if(budget.detail){part(shoulder,'facet','gold',side*.12,.08,.08,.10,.12,.14,0,0,0,.04,.75);part(knee,'facet','silver',0,-.17,.10,.09,.17,.05,0,0,0,0,.7);}
     }
@@ -121,10 +123,10 @@ export function createScene(canvas,onLost){
     const pulse=.6+.25*Math.sin(t*2.2);
     part(root,'floor','dark',0,.012,0,1.65,1,1.2);
     part(root,'ball','slate',0,2.04,0,.84,1.22,.63);
-    part(root,'facet','stone',0,2.60,.03,.98,.79,.72,0,0,0,0,.35);
+    part(root,'guardianPlate','stone',0,2.60,.03,.98,.79,.72,0,0,0,0,.35);
     part(root,'facet','gold',0,2.62,.60,.62,.52,.19,0,0,0,0,.7);
-    part(root,'facet','purple',0,2.64,.78,.38,.42,.24,t*.45,0,0,pulse,.6);
-    part(root,'facet','stone',0,3.56,0,.53,.53,.47,0,0,0,0,.45);
+    part(root,'crystal','purple',0,2.64,.78,.38,.42,.24,t*.45,0,0,pulse,.6);
+    part(root,'guardianCrown','stone',0,3.56,0,.53,.53,.47,0,0,0,0,.45);
     part(root,'ball','dark',0,3.55,.38,.38,.14,.10);
     if(budget.detail){part(root,'ring','gold',0,2.12,0,.69,.22,.69,0,0,0,.08,.7);part(root,'facet','silver',0,3.82,.37,.18,.14,.09,0,0,0,.02,.55);}
     for(const side of [-1,1]){
@@ -133,7 +135,7 @@ export function createScene(canvas,onLost){
       const gait=locomotionPose(t,animation.bossMoving,side,{guardian:true,reducedMotion:animation.reducedMotion});
       const arm=childJoint(root,{x:side*1.08,y:2.82,rx:lift+gait.arm,rz:side*.20});
       const elbow=childJoint(arm,{y:-.64,rx:action.kind==='idle'?gait.elbow:0});
-      part(arm,'facet','stone',0,0,0,.52,.5,.49,0,0,0,0,.35);
+      part(arm,'shoulder','stone',0,0,0,.52,.5,.49,0,0,0,0,.35);
       part(arm,'facet','purple',side*.25,.32,0,.20,.42,.24,0,0,side*.25,.45);
       part(arm,'ball','slate',0,-.56,0,.28,.53,.28);
       part(elbow,'ring','gold',0,0,0,.34,.28,.34,0,0,0,.15,.6);
