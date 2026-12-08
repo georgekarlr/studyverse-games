@@ -11,7 +11,7 @@ export function sceneryObstructsView(point,eye,target,radius=1.25){
   const t=unit(((point.x-eye.x)*dx+(point.z-eye.z)*dz)/length);
   return Math.hypot(point.x-eye.x-t*dx,point.z-eye.z-t*dz)<radius;
 }
-export function createArenaMotion({player,boss,onHit,onDamage}){
+export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>true,guardianUsed=()=>{}}){
   let swing=null,combo=0,gap=0,queued=false,moving=0,bossMoving=0,projectiles=[],pattern=0;
   let guardian={kind:'idle',elapsed:0,duration:1.3,target:null};
   function idle(){guardian={kind:'idle',elapsed:0,duration:1.3,target:null};}
@@ -46,7 +46,7 @@ export function createArenaMotion({player,boss,onHit,onDamage}){
     if(guardian.kind==='idle'){
       follow(dt);
       const range=distance(player,boss);
-      if(guardian.elapsed>=guardian.duration){const kind=range<3.65&&pattern%2===0?'smash_warning':'orb_warning';pattern++;startGuardian(kind,kind==='smash_warning'?.95:.85);}
+      if(guardian.elapsed>=guardian.duration){const kind=range<3.65&&pattern%2===0?'smash_warning':'orb_warning';const key=kind==='smash_warning'?'smash':'orb';if(guardianReady(key)){pattern++;guardianUsed(key);startGuardian(kind,kind==='smash_warning'?.95:.85);}else if(guardianReady(key==='orb'?'smash':'orb')&&range<3.65){const other=key==='orb'?'smash':'orb';pattern++;guardianUsed(other);startGuardian(other==='smash'?'smash_warning':'orb_warning',other==='smash'?.95:.85);}}
     }else if(guardian.kind==='orb_warning'||guardian.kind==='smash_warning'){
       // Follow the player visually during the early warning, then keep the
       // marker fixed so ordinary movement can avoid the effect. No homing.

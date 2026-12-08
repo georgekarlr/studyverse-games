@@ -2,7 +2,7 @@ import {renderQuestion,renderFeedback,clearStudyPresentation} from './questions.
 
 /** Guest-only study UI. Only host snapshots acknowledge answers and advancement. */
 export function createStudyFlow({ctx,encounter,panel,getState,open,close,notice,exit,
-  schedule=(fn,ms)=>window.setTimeout(fn,ms),cancel=id=>window.clearTimeout(id),timeoutMs=1500}){
+  onFeedback=()=>{},schedule=(fn,ms)=>window.setTimeout(fn,ms),cancel=id=>window.clearTimeout(id),timeoutMs=1500}){
   let openedRevision=null,advanceRevision=null,disposed=false;
   const pending={answer:null,next:null};
   const compatible=s=>s?.checkMode==='after_answering'&&['completion','mastery'].includes(s.encounter?.mode);
@@ -72,7 +72,7 @@ export function createStudyFlow({ctx,encounter,panel,getState,open,close,notice,
     }
     if(encounter.view().phase!=='question')return;
     if(openedRevision!==null&&s.revision>openedRevision&&s.answer&&s.feedback&&encounter.outcome(s.feedback)){
-      clear('answer');
+      clear('answer');onFeedback(s.feedback);
       renderFeedback(panel,s.feedback,resumeFeedback,s.encounter.eligible?'Return to arena':s.encounter.limitReached?'Review options':'Continue');
       open();
     }else if(!s.answer)question();

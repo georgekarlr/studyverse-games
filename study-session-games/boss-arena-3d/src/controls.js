@@ -36,6 +36,8 @@ export function createControls(root,stick,thumb,canvas,actions){
       e.preventDefault();
       // Do not restart movement from a key held across a question or blur.
       if(!e.repeat||keys.has(k))keys.add(k);
+    }else if(actions.skill&&['shift','1','2','3','r'].includes(k)){
+      e.preventDefault();if(!e.repeat)actions.skill({shift:'dash','1':'blink','2':'barrier','3':'heal',r:'awakening'}[k]);
     }else if(k==='f'||k===' '){
       // Preserve native Space activation when a button has keyboard focus.
       if(k===' '&&e.target instanceof HTMLElement&&e.target.closest('button,[role="button"],a[href]'))return;

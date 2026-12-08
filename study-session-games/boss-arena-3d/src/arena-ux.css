@@ -41,3 +41,5 @@
 .ba-root .ba-ux-dock .ba-actions button{min-width:90px}
 .ba-ux-objective>[hidden]{display:none!important}
 @media(max-width:480px){.ba-root .ba-ux-dock .ba-actions button{min-width:74px;padding:8px}.ba-root .ba-ux-dock .ba-settings button{padding:8px;font-size:11px}}
+
+.ba-root .ba-skill-bar{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:4px;pointer-events:auto;max-width:100%}.ba-root button.ba-skill{position:relative;display:grid;justify-items:center;gap:2px;min-width:0;padding:4px;border-radius:9px;background:#14243de8;border:1px solid #8b9de075;font-size:11px;overflow:hidden}.ba-skill>span:first-child{font-size:17px;color:#c4b5fd}.ba-skill small{font-size:10px;color:#b9d8ff}.ba-skill:after{content:'';position:absolute;bottom:0;left:0;height:3px;width:calc(var(--recovery,1)*100%);background:#7dd3fc}.ba-skill-info{font-size:10px;color:#dbeafe;background:#0e1c30d9;padding:4px 7px;border-radius:6px;text-align:right;max-width:100%}@media(max-width:480px){.ba-root .ba-skill-bar{grid-template-columns:repeat(3,minmax(44px,1fr))}.ba-root button.ba-skill{font-size:10px}}
