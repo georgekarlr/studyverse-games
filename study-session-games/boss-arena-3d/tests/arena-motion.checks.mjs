@@ -40,5 +40,26 @@ export function runArenaMotionChecks(){
   const boundary=createArenaMotion({player:stop,boss:other,onHit:()=>{stoppedHits++;return false;},onDamage:()=>true});
   boundary.attack();for(let i=0;i<6;i++)boundary.step(.05,{x:0,z:0});
   check(stoppedHits===1&&!boundary.view().swing&&boundary.view().projectiles.length===0,'Study boundary clears active effects');
+  // A separate fixture checks that warnings track visible avatar movement and
+  // become fixed, that normal movement remains sufficient, and that pursuit resumes.
+  const avatar={x:0,z:8,heading:0},follower={x:0,z:0,heading:0};let trackedEffects=0;
+  const tracker=createArenaMotion({player:avatar,boss:follower,onHit:()=>true,onDamage:()=>{trackedEffects++;return true;}});
+  const run=(n,d={x:0,z:0})=>{for(let i=0;i<n;i++)tracker.step(.05,d);};
+  run(27);check(tracker.view().guardianAction.kind==='orb_warning','Guardian starts a readable orb warning');
+  const firstTarget=tracker.view().guardianAction.target;
+  run(5,{x:1,z:0});const tracking=tracker.view().guardianAction;
+  check(!tracking.locked&&tracking.target.x>firstTarget.x,'Warning follows avatar before lock');
+  check(Math.abs(follower.heading-Math.atan2(avatar.x-follower.x,avatar.z-follower.z))<.001,'Guardian faces moving avatar');
+  run(7);const fixed=tracker.view().guardianAction;
+  check(fixed.locked,'Warning locks before release');
+  run(3,{x:1,z:0});const after=tracker.view().guardianAction;
+  check(after.locked&&after.target.x===fixed.target.x&&after.target.z===fixed.target.z,'Locked marker stays fixed while avatar moves');
+  run(5,{x:1,z:0});check(tracker.view().projectiles.length>0,'Orb appears after the warning');
+  run(24,{x:1,z:0});check(trackedEffects===0,'Moving away avoids fixed magical effect');
+  const oldPosition={...follower};run(10);check(Math.hypot(follower.x-oldPosition.x,follower.z-oldPosition.z)>0||tracker.view().guardianAction.kind==='orb_warning','Guardian resumes following after recovery');
+  const still={x:0,z:8,heading:0},stillBoss={x:0,z:0,heading:0};let received=0;
+  const stationary=createArenaMotion({player:still,boss:stillBoss,onHit:()=>true,onDamage:()=>{received++;return true;}});
+  for(let i=0;i<100;i++)stationary.step(.05,{x:0,z:0});
+  check(received>0,'Stationary avatar can receive an orb effect');
   return {checks};
 }

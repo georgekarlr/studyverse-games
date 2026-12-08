@@ -21,7 +21,7 @@ export function createArenaMotion({player,boss,onHit,onDamage}){
   function startGuardian(kind,duration){guardian={kind,duration,elapsed:0,target:{x:player.x,z:player.z}};boss.heading=heading(boss,player);}
   function view(){return {moving,bossMoving,combo:swing?swing.index+1:0,
     swing:swing?{index:swing.index,progress:unit(swing.elapsed/swing.duration)}:null,
-    guardianAction:{kind:guardian.kind,progress:unit(guardian.elapsed/guardian.duration),target:guardian.target?{...guardian.target}:null},
+    guardianAction:{kind:guardian.kind,progress:unit(guardian.elapsed/guardian.duration),target:guardian.target?{...guardian.target}:null,locked:guardian.locked===true},
     projectiles:projectiles.map(p=>({x:p.x,z:p.z}))};}
   function step(dt,input){
     dt=Math.max(0,Math.min(.05,Number.isFinite(dt)?dt:0));
@@ -35,14 +35,29 @@ export function createArenaMotion({player,boss,onHit,onDamage}){
     }else gap=Math.max(0,gap-dt);
     bossMoving=0;guardian.elapsed+=dt;
     if(guardian.kind==='idle'){
-      const range=distance(player,boss);boss.heading=heading(boss,player);
-      if(range>2.8){const amount=Math.min(range-2.8,dt*1.3);boss.x+=Math.sin(boss.heading)*amount;boss.z+=Math.cos(boss.heading)*amount;bound(boss,8.8);bossMoving=1;}
+      follow(dt);
+      const range=distance(player,boss);
       if(guardian.elapsed>=guardian.duration){const kind=range<3.65&&pattern%2===0?'smash_warning':'orb_warning';pattern++;startGuardian(kind,kind==='smash_warning'?.95:.85);}
-    }else if(guardian.kind==='orb_warning'&&guardian.elapsed>=guardian.duration){
-      const a=heading(boss,guardian.target);projectiles.push({x:boss.x+Math.sin(a)*1.45,z:boss.z+Math.cos(a)*1.45,dx:Math.sin(a),dz:Math.cos(a),age:0});guardian={kind:'orb_release',elapsed:0,duration:.5,target:null};
-    }else if(guardian.kind==='smash_warning'&&guardian.elapsed>=guardian.duration){
-      guardian={kind:'smash_effect',elapsed:0,duration:.52,target:null};if(distance(player,boss)<3.15&&onDamage(10)===false){resetActions();return;}
-    }else if((guardian.kind==='orb_release'||guardian.kind==='smash_effect')&&guardian.elapsed>=guardian.duration)idle();
+    }else if(guardian.kind==='orb_warning'||guardian.kind==='smash_warning'){
+      // Follow the player visually during the early warning, then keep the
+      // marker fixed so ordinary movement can avoid the effect. No homing.
+      if(!guardian.locked){
+        guardian.target=copyPoint(player);boss.heading=heading(boss,guardian.target);
+        if(guardian.elapsed>=guardian.duration*warningLock)guardian.locked=true;
+      }
+      if(guardian.elapsed>=guardian.duration){
+        if(guardian.kind==='orb_warning'){
+          const a=heading(boss,guardian.target);projectiles.push({x:boss.x+Math.sin(a)*1.45,z:boss.z+Math.cos(a)*1.45,dx:Math.sin(a),dz:Math.cos(a),age:0});
+          guardian={kind:'orb_release',elapsed:0,duration:.5,target:null};
+        }else{
+          guardian={kind:'smash_effect',elapsed:0,duration:.52,target:null};
+          if(distance(player,boss)<3.15&&onDamage(10)===false){resetActions();return;}
+        }
+      }
+    }else if(guardian.kind==='orb_release'||guardian.kind==='smash_effect'){
+      // The readable recovery pose is followed by normal pursuit.
+      if(guardian.elapsed>=guardian.duration)idle();
+    }
     const separation=distance(player,boss);
     if(separation<1.65){const a=separation>.0001?heading(boss,player):0;player.x=boss.x+Math.sin(a)*1.65;player.z=boss.z+Math.cos(a)*1.65;bound(player,10.3);}
     for(const p of projectiles){
