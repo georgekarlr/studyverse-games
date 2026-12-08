@@ -51,7 +51,17 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
      if(p.id==='summon'){for(let i=summons.length;i<config().cap;i++){const a=i*2.4;summons.push({kind:['Crystal Minion','Astral Wisp','Stone Familiar'][i%3],x:boss.x+Math.sin(a)*2,z:boss.z+Math.cos(a)*2,age:0});bound(summons.at(-1),9.6);}}
      if(p.id==='storm'){effect('storm',p,2);if(distance(player,p)<1.8&&receive(6)===false){resetTransient();return;}}
    }
-   for(const f of summons){f.age+=dt;const a=f.age*.8;const pace=f.kind==='Stone Familiar'?.25:.55;f.x+=Math.cos(a)*dt*pace;f.z+=Math.sin(a)*dt*pace;bound(f,9.6);if(distance(f,player)<1.1){f.age=24;effect('familiar',f,.5);energy=Math.min(100,energy+5);}}
+   for(const f of summons){
+     f.age+=dt;
+     // Small, clearly fictional roaming creatures. A luminous proximity cue
+     // precedes a single abstract encounter effect; creatures then disperse.
+     const range=distance(f,player);
+     if(f.kind==='Crystal Minion'&&range>1.3){f.x+=(player.x-f.x)/range*dt*.7;f.z+=(player.z-f.z)/range*dt*.7;}
+     else if(f.kind!=='Crystal Minion'){const a=f.age*.8,pace=f.kind==='Stone Familiar'?.25:.55;f.x+=Math.cos(a)*dt*pace;f.z+=Math.sin(a)*dt*pace;}
+     bound(f,9.6);
+     f.warning=range<1.35?(f.warning||0)+dt:0;
+     if(f.warning>=.8){f.age=24;effect('familiar',f,.5);if(receive(4)===false){resetTransient();return;}}
+   }
    summons=summons.filter(f=>f.age<24);
  }
  return {use,reward,receive,tick,canGuardian,markGuardian,resetTransient,hitScale:()=> (awaken>0?1.5:1)*(shield>0?.5:1),setDifficulty(v){if(Object.hasOwn(DIFFICULTIES,v)){difficulty=v;summons=summons.slice(0,config().cap);}},view(){return {heroCooldowns:hero.view(),guardianCooldowns:guardian.view(),difficulty,energy,barrier,awaken,shield,phase,dashing:!!dash,summons:summons.map(f=>({...f})),effects:effects.map(e=>({...e})),specialWarning:pending?{...pending}:null};}};
