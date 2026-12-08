@@ -78,3 +78,7 @@ Execute runSkillChecks from tests/skills.checks.mjs with the isolated game brows
 ### Audio and completion regression
 
 Run runPresentationChecks from tests/presentation.browser.mjs in the isolated browser harness and rerun the existing fixtures. Verify lazy audio context, mute/volume/ambient settings, pause/resume/dispose, unsupported audio fallback, phase labels, public completion data and request status. The expanded study-flow fixture exercises actual entry settings and completion confirmation in both modes with a synthetic host. Separately verify trusted user gesture audio unlock, physical speaker output, visibility/host pause behavior, visual transitions, actual official review/recording and device performance in installed Offline. No CI required.
+
+### Procedural art and render regression
+
+Run runArenaArtChecks from tests/arena-art.checks.mjs to compare expanded transform math against the original composition, test render-only movement blend and quality budgets. Run the actual game-entry study-flow fixture in Completion and Mastery. Exercise createScene.render on all four graphics presets and both reduced-motion settings and check gl.getError. Separately verify visual quality, actual FPS, thermal/device behavior, camera visibility during play, physical input and official installed-host acceptance; do not infer performance improvement from operation-count reductions or a headless rendering pass. No CI required.

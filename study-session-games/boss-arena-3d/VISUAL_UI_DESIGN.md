@@ -83,3 +83,7 @@ Reuse the current Holo-compatible HUD, grouped right-hand dock and pause menu. A
 ### Audio and completion presentation
 
 Retain the existing game appearance and Standard Study overlay. Use a brief noninteractive phase label, soft panel entrance and limited decorative celestial rings; respect reduced motion. Add sound volume, mute and ambient toggles to the existing pause menu. At completion display the study mode and available public studied/mastered counts in a compact Holo summary with Finish & Review and Exit session. A request status explains the official host confirmation; do not display a fabricated saved result. Use original synthesized audio only, at conservative initial volume, with no external files or permissions. Premium rigged assets, recorded audio and physical-device review remain separate.
+
+### Procedural art refinement
+
+Preserve the existing blue/gold hero, mineral guardian and celestial temple identity. Add optional armor ornaments, layered metallic accents, inlaid floor compass motifs, pillar bases and metallic trim. Procedural mineral variation and subtle ambient lighting add surface detail without authored texture downloads. Graphics quality controls decorative complexity and particle count; essential indicators remain unchanged. Locomotion blends visually without altering the simulation. Reduced motion bypasses blending. These changes are not a professional skeletal rig or an authored texture pack.
