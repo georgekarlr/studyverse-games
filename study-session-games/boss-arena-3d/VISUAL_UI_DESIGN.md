@@ -87,3 +87,7 @@ Retain the existing game appearance and Standard Study overlay. Use a brief noni
 ### Procedural art refinement
 
 Preserve the existing blue/gold hero, mineral guardian and celestial temple identity. Add optional armor ornaments, layered metallic accents, inlaid floor compass motifs, pillar bases and metallic trim. Procedural mineral variation and subtle ambient lighting add surface detail without authored texture downloads. Graphics quality controls decorative complexity and particle count; essential indicators remain unchanged. Locomotion blends visually without altering the simulation. Reduced motion bypasses blending. These changes are not a professional skeletal rig or an authored texture pack.
+
+### Articulated locomotion
+
+Keep the hero and guardian silhouettes, armor palette and existing action animation timing. Add paired gait keyframes and nested rigid knee/elbow transforms; use small idle breathing and bob where reduced motion permits. Surface detail follows local character/prop geometry while the temple floor remains world-patterned. This is local procedural articulation rather than a skinned model or motion-captured animation. No HUD, menu, question layout or control changes.

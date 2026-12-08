@@ -82,3 +82,7 @@ Run runPresentationChecks from tests/presentation.browser.mjs in the isolated br
 ### Procedural art and render regression
 
 Run runArenaArtChecks from tests/arena-art.checks.mjs to compare expanded transform math against the original composition, test render-only movement blend and quality budgets. Run the actual game-entry study-flow fixture in Completion and Mastery. Exercise createScene.render on all four graphics presets and both reduced-motion settings and check gl.getError. Separately verify visual quality, actual FPS, thermal/device behavior, camera visibility during play, physical input and official installed-host acceptance; do not infer performance improvement from operation-count reductions or a headless rendering pass. No CI required.
+
+### Articulated locomotion regression
+
+Run runRigChecks from tests/arena-rig.checks.mjs for cyclic finite keyframes, alternating gait, reduced-motion behavior, nested transform inheritance and simulation-time determinism. Run the existing actual-entry study-flow browser fixture; render idle and moving character poses in Low, Medium, High and Ultra with reduced motion on/off and check gl.getError. Visually inspect gait, limb attachment, floor contact and material stability on actual devices. Physical-device FPS, screenshot acceptance, imported asset quality and authenticated platform recording remain separate gates. No CI required.
