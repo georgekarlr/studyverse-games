@@ -22,8 +22,8 @@ export function createControls(root,stick,thumb,canvas,actions){
   on(window,'keydown',e=>{
     if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,button,[contenteditable=true]'))return;
     const k=e.key.toLowerCase();
-    if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','shift','q','e'].includes(k)){e.preventDefault();keys.add(k);}
-    if(!e.repeat){if(k===' ')actions.pulse();if(k==='shift')actions.dodge();}
+    if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','q','e'].includes(k)){e.preventDefault();keys.add(k);}
+    if(!e.repeat&&k===' ')actions.attack();
   });
   on(window,'keyup',e=>keys.delete(e.key.toLowerCase()));
   function read(dt){

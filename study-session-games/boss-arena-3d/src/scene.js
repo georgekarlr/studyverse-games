@@ -1,4 +1,5 @@
 import {multiply,transform,viewProjection,sphere,pillar,ring,disc} from './math3d.js';
+import {sceneryObstructsView} from './arena-motion.js';
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -50,20 +51,22 @@ export function createScene(canvas,onLost){
     gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0);
   }
   function part(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){draw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
-  const scenery=[];
-  function prop(shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2,ground=0){scenery.push({shape,color,m:transform(x,y,z,sx,sy,sz,ry,rx,rz),glow,metal,ground});}
+  const scenery=[];let obstruction=null;
+  function prop(shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2,ground=0){scenery.push({shape,color,m:transform(x,y,z,sx,sy,sz,ry,rx,rz),glow,metal,ground,obstruction});}
   prop('floor','stone',0,0,0,13,1,13,0,0,0,0,.1,1);
   for(const radius of [3.8,7,10.9,12.4])prop('ring','gold',0,.04,0,radius,.15,radius,0,0,0,.12);
   for(let i=0;i<16;i++){
-    const a=i*Math.PI/8,x=11.6*Math.cos(a),z=11.6*Math.sin(a),h=i%2?2.1:3.1;
+    const a=(i+.5)*Math.PI/8,x=12.15*Math.cos(a),z=12.15*Math.sin(a),h=i%2?2.1:3.1;
+    obstruction={x,z};
     prop('column','slate',x,h/2,z,.58,h/2,.58,a);prop('ring','gold',x,.35,z,.72,.15,.72);prop('ring','gold',x,h,z,.69,.12,.69);
     prop('facet','cyan',x,h+.5,z,.23,.55,.23,a,0,0,.75,.6);
-    prop('floor','dark',x,.016,z,.9,1,.9);
-    if(i%2===0){prop('facet','stone',x*.84,.34,z*.84,.65,.34,.45,a);}
+    obstruction=null;prop('floor','dark',x,.016,z,.9,1,.9);
   }
   function hero(actor,t,animation){
-    const sway=Math.sin(t*9)*.36*animation.moving,bob=Math.sin(t*18)*.055*animation.moving,action=animation.pulse>0?Math.sin(animation.pulse*Math.PI)*.7:0;
-    const root=transform(actor.x,bob+(animation.dodge>0?.12:0),actor.z,1,1,1,actor.heading);
+    const sway=Math.sin(t*9)*.36*animation.moving,bob=Math.sin(t*18)*.055*animation.moving;
+    const swing=animation.swing,action=swing?Math.sin(swing.progress*Math.PI):0;
+    const arc=swing?(swing.index===1?-1:1)*(-1.1+2.2*swing.progress):0;
+    const root=transform(actor.x,bob,actor.z,1,1,1,actor.heading+arc*.20);
     part(root,'floor','dark',0,.015,0,.53,1,.42);
     // Layered silhouette, articulated legs and arms with armor plates.
     part(root,'ball','cloth',0,1.03,0,.29,.55,.20);
@@ -77,11 +80,13 @@ export function createScene(canvas,onLost){
     part(root,'ball','gold',0,.93,0,.29,.075,.22,0,0,0,0,.7);
     part(root,'ball','cloth',0,1.11,-.22,.33,.59,.065,0,-.2-sway*.22);
     for(const side of [-1,1]){
-      const shoulder=multiply(root,transform(side*.37,1.49,0,1,1,1,0,side*sway-action,side*.20));
+      const attacking=side===1&&swing;
+      const shoulder=multiply(root,transform(side*.37,1.49,0,1,1,1,attacking?arc:0,attacking?(swing.index===2?-2.5:-1.35)*action:side*sway,attacking?-.7*action:side*.20));
       part(shoulder,'ball','silver',0,0,0,.21,.19,.24,0,0,0,0,.74);
       part(shoulder,'ball','blue',0,-.27,0,.12,.24,.12,0,0,0,0,.5);
       part(shoulder,'ball','gold',0,-.47,0,.14,.18,.13,0,0,0,0,.75);
       part(shoulder,'ball','cyan',0,-.59,.035,.09,.09,.09,0,0,0,action>0?.9:.15);
+      if(attacking){part(shoulder,'facet','cyan',0,-.77,.07,.10,.34,.10,0,0,0,1.25);part(shoulder,'ball','gold',0,-.62,.04,.18,.06,.13,0,0,0,.3);}
       const hip=multiply(root,transform(side*.15,.82,0,1,1,1,0,-side*sway,0));
       part(hip,'ball','cloth',0,-.19,0,.13,.28,.14);
       part(hip,'ball','silver',0,-.39,.035,.155,.15,.14,0,0,0,0,.65);
@@ -91,6 +96,9 @@ export function createScene(canvas,onLost){
   }
   function guardian(actor,t,protectedState,animation){
     const scale=animation.victory?Math.max(.05,1-animation.victory):1;
+    const action=animation.guardianAction||{kind:'idle',progress:0};
+    const walk=Math.sin(t*5)*.24*(animation.bossMoving||0);
+    const lift=action.kind==='smash_warning'?-2.2*action.progress:action.kind==='smash_effect'?-2.2*(1-action.progress):action.kind==='orb_warning'?-1.2*action.progress:action.kind==='orb_release'?-1.2*(1-action.progress):0;
     const root=transform(actor.x,Math.sin(t*1.8)*.055,actor.z,scale,scale,scale,actor.heading);
     const pulse=.6+.25*Math.sin(t*2.2);
     part(root,'floor','dark',0,.012,0,1.65,1,1.2);
@@ -103,16 +111,17 @@ export function createScene(canvas,onLost){
     for(const side of [-1,1]){
       part(root,'facet','purple',side*.17,3.57,.46,.09,.065,.06,0,0,0,1.0);
       part(root,'spike','gold',side*.35,3.98,0,.16,.39,.15,0,0,-side*.35,0,.65);
-      const arm=multiply(root,transform(side*1.08,2.82,0,1,1,1,0,animation.wave>0?Math.sin(animation.wave*Math.PI)*.7:Math.sin(t*1.8)*.12,side*.20));
+      const arm=multiply(root,transform(side*1.08,2.82,0,1,1,1,0,lift+side*walk,side*.20));
       part(arm,'facet','stone',0,0,0,.52,.5,.49,0,0,0,0,.35);
       part(arm,'facet','purple',side*.25,.32,0,.20,.42,.24,0,0,side*.25,.45);
       part(arm,'ball','slate',0,-.56,0,.28,.53,.28);
       part(arm,'ring','gold',0,-.64,0,.34,.28,.34,0,0,0,.15,.6);
       part(arm,'facet','stone',0,-1.03,.04,.41,.48,.38);
       part(arm,'facet','purple',0,-1.15,.37,.18,.21,.12,0,0,0,.6);
-      part(root,'facet','stone',side*.48,.98,0,.41,.68,.44,0,0,0,0,.35);
-      part(root,'facet','slate',side*.49,.42,.06,.39,.48,.44);
-      part(root,'ball','gold',side*.49,.21,.21,.46,.20,.60,0,0,0,0,.6);
+      const leg=multiply(root,transform(side*.48,1.6,0,1,1,1,0,side*walk,0));
+      part(leg,'facet','stone',0,-.62,0,.41,.68,.44,0,0,0,0,.35);
+      part(leg,'facet','slate',0,-1.18,.06,.39,.48,.44);
+      part(leg,'ball','gold',0,-1.39,.21,.46,.20,.60,0,0,0,0,.6);
     }
     if(protectedState){part(root,'ring','cyan',0,1.34,0,1.8,.24,1.8,t*.35,0,0,.85);part(root,'ring','cyan',0,3.24,0,1.42,.24,1.42,-t*.3,0,0,.55);}
   }
@@ -124,15 +133,19 @@ export function createScene(canvas,onLost){
     const w=Math.max(1,Math.floor(width*cap)),h=Math.max(1,Math.floor(height*cap));
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     const {player,boss,t,orbit,tilt}=world;
-    const distance=canvas.clientWidth<canvas.clientHeight?10.4:8.3;
-    eye=[player.x+Math.sin(orbit)*distance,3.9+tilt*4,player.z+Math.cos(orbit)*distance];
-    vp=viewProjection(eye,[player.x,1.55,player.z],w/h);
+    const distance=canvas.clientWidth<canvas.clientHeight?8.8:7.3;
+    eye=[player.x+Math.sin(orbit)*distance,4.5+tilt*3,player.z+Math.cos(orbit)*distance];
+    const target={x:player.x+(boss.x-player.x)*.12,z:player.z+(boss.z-player.z)*.12};
+    vp=viewProjection(eye,[target.x,1.55,target.z],w/h);
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
-    for(const s of scenery)draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);
+    for(const s of scenery){if(s.obstruction&&(sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},player,1.25)||sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},target,1.25)))continue;draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);}
     guardian(boss,t,!settings.eligible,world);
     hero(player,t,world);
-    if(world.pulse>0){const radius=.6+(1-world.pulse)*2.9;draw('ring',transform(player.x,.65,player.z,radius,.25,radius),'cyan',1.1,.4);}
-    if(world.wave>0){const radius=.8+(1-world.wave)*5;draw('ring',transform(boss.x,.13,boss.z,radius,.25,radius),'purple',.85);}
+    if(world.swing){const a=player.heading+(world.swing.index===1?-1:1)*(-1.4+2.8*world.swing.progress);for(let i=0;i<5;i++){const angle=a-i*.13;draw('ball',transform(player.x+Math.sin(angle)*1.55,1.25+Math.sin(world.swing.progress*Math.PI)*.4,player.z+Math.cos(angle)*1.55,.12,.12,.12),'cyan',1.1,.3);}}
+    const ga=world.guardianAction;
+    if(ga?.kind==='orb_warning'){draw('ball',transform(boss.x+Math.sin(boss.heading)*1.05,2.6,boss.z+Math.cos(boss.heading)*1.05,.22+ga.progress*.22,.32,.22+ga.progress*.22),[1,.38,.08],1.6);}
+    for(const p of world.projectiles||[]){draw('ball',transform(p.x,1.15,p.z,.38,.38,.38),[1,.34,.07],1.5);draw('ball',transform(p.x,1.15,p.z,.19,.19,.19),[1,.85,.30],1.8);}
+    if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const radius=ga.kind==='smash_warning'?2.45:2.45+ga.progress*.7;draw('ring',transform(boss.x,.10,boss.z,radius,.18,radius),[1,.44,.1],.8+ga.progress*.5);}
     if(quality==='High'||quality==='Ultra')for(let i=0;i<(quality==='Ultra'?38:19);i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('ball',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
   }
   return {render,dispose(){canvas.removeEventListener('webglcontextlost',lose);for(const m of Object.values(shapes)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.vbo);gl.deleteBuffer(m.ibo);}gl.deleteProgram(p);}};
