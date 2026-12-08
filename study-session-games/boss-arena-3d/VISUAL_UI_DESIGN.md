@@ -71,3 +71,7 @@ Keyboard refinement: show a compact desktop-only hint for WASD/arrows (movement)
 ### Standard study panel
 
 Adapt the Offline Standard Study card and ItemPlayer design inside the existing game overlay. Rounded Holo dark surface, type label/progress, indigo-to-sky primary action, subtle selectable rows, flashcard face, full-width short response and inline blank inputs, paired matching columns with connectors, numbered ordering with accessible arrows and drag. Keep the question and learner answer visible during host-confirmed feedback; semantic indigo/emerald/amber/rose status panels. The guest styles are scoped and self-contained; not a shared runtime React component, no inherited host theme or external fonts. Arena presentation is unaffected.
+
+### Arena UX refinement
+
+Use a two-meter HUD and centered objective card with a readable mode, public progress, mastery details and segmented charge. On short landscape screens arrange these in one row. Group the camera reset, Menu and variable actions in one responsive dock; retain the circular joystick. Menu pauses arena time and exposes graphics quality, relaxed mode, reduced motion, camera reset, control guide, Resume and Exit session. Show host-timer disclosure. Smooth the camera anchor without changing game input; reduced motion bypasses smoothing and decorative particles. Keep the existing Holo study panel, typography and feedback styling. Local settings persist only within the game instance.

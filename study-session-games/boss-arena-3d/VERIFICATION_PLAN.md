@@ -66,3 +66,7 @@ Guardian refinement regression: verify renewed pursuit, early warning marker mov
 ### Study Standard presentation regression
 
 Execute runStudyStandardDesignChecks from tests/study-standard.browser.mjs inside the opaque browser harness with both local style sheets. Confirm public progress, type label, hint toggle, selected-row computed style, answer payloads, flip/review, inline blanks, matching uniqueness and reset/lines, ordering buttons, lock/feedback/cleanup and no fabricated expected answer or explanation. Rerun study-flow, keyboard and arena-motion checks. Separately compare real installed Study Standard and Boss Arena panels visually on desktop and mobile and verify signed-in study persistence, offline export and repeat behavior.
+
+### Arena UX manual regression
+
+Run runArenaUxChecks from tests/arena-ux.browser.mjs, using all three game style sheets, then the existing study-design, motion, keyboard and study-flow fixtures. Verify actual-entry pause menu via P/Menu, graphics preference retention, reduced motion, camera reset and focus restoration in Completion and Mastery. Check HUD accessible meters, charge, objective, public progress and narrow-width containment. Separately perform hands-on portrait/landscape desktop/mobile visual checks, full menu and dock readability, reduced-motion experience, camera feel and real Offline session recording; do not infer FPS or commercial-quality art from DOM assertions.

@@ -169,3 +169,7 @@ flowchart LR
   E --> B
   C --> F[Existing arena continuation]
 ```
+
+## Arena experience polish increment
+
+Goal: clearer presentation, accessible settings and comfortable camera behavior using existing arena visual identity and Standard-style study UI. Before: crowded statistics and settings, abrupt camera follow and limited control guidance. After: separated accessible meters and study objective, grouped controls, pause menu with graphics/relaxed/reduced-motion settings, reset and help, smooth camera anchor with a reduced-motion bypass. Specific cause: state, menu and presentation were combined in the game entry; controls were positioned independently. Solution: composable HUD/camera presentation helpers and measured grouped dock, preserving trusted study state and existing gameplay. Architecture: public encounter state -> HUD; user input -> existing controls; camera position -> smooth anchor -> renderer; menu -> local settings only. Steps: (1) separate presentation helpers; (2) adapt HUD and menu; (3) integrate responsive controls and camera; (4) verify narrow HUD containment and actual-entry menu lifecycle plus all prior regressions; (5) update user-facing guide. No new theme, external assets or CI. Manual visual/device testing and premium asset work remain separate future gates.
