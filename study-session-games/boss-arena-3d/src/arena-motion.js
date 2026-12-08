@@ -37,11 +37,11 @@ export function createArenaMotion({player,boss,onHit,onDamage}){
     if(guardian.kind==='idle'){
       const range=distance(player,boss);boss.heading=heading(boss,player);
       if(range>2.8){const amount=Math.min(range-2.8,dt*1.3);boss.x+=Math.sin(boss.heading)*amount;boss.z+=Math.cos(boss.heading)*amount;bound(boss,8.8);bossMoving=1;}
-      if(guardian.elapsed>=guardian.duration){const close=range<3.65;startGuardian(close&&pattern++%2===0?'smash_warning':'orb_warning',close&&pattern%2===1?.95:.85);}
+      if(guardian.elapsed>=guardian.duration){const kind=range<3.65&&pattern%2===0?'smash_warning':'orb_warning';pattern++;startGuardian(kind,kind==='smash_warning'?.95:.85);}
     }else if(guardian.kind==='orb_warning'&&guardian.elapsed>=guardian.duration){
       const a=heading(boss,guardian.target);projectiles.push({x:boss.x+Math.sin(a)*1.45,z:boss.z+Math.cos(a)*1.45,dx:Math.sin(a),dz:Math.cos(a),age:0});guardian={kind:'orb_release',elapsed:0,duration:.5,target:null};
     }else if(guardian.kind==='smash_warning'&&guardian.elapsed>=guardian.duration){
-      guardian={kind:'smash_effect',elapsed:0,duration:.52,target:null};if(distance(player,boss)<2.45&&onDamage(10)===false){resetActions();return;}
+      guardian={kind:'smash_effect',elapsed:0,duration:.52,target:null};if(distance(player,boss)<3.15&&onDamage(10)===false){resetActions();return;}
     }else if((guardian.kind==='orb_release'||guardian.kind==='smash_effect')&&guardian.elapsed>=guardian.duration)idle();
     const separation=distance(player,boss);
     if(separation<1.65){const a=separation>.0001?heading(boss,player):0;player.x=boss.x+Math.sin(a)*1.65;player.z=boss.z+Math.cos(a)*1.65;bound(player,10.3);}

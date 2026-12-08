@@ -69,7 +69,7 @@ export function renderSession(ctx){
     health.set(v.health,100,Math.ceil(v.health)+'% · Power ×'+v.power.toFixed(1));
     bossHealth.set(v.guardian,v.maximum,(v.eligible?'Vulnerable':'Protected')+' · '+(latest?latest.answeredCount+'/'+latest.total+' studied':'Loading')+(s?' · Pass '+s.pass+' · '+s.mastered+'/'+s.gradedTotal+' mastered':'')+' · Charge '+v.charge+'/3');
     perfectButton.hidden=!v.perfect;studyButton.hidden=!v.relaxed;attackButton.disabled=v.phase!=='arena'||!canUse();
-    const combo=motion.view().combo;attackButton.textContent=combo?'Attack · '+combo+'/3':'Attack';
+    const combo=motion.view().combo,label=combo?'Attack · '+combo+'/3':'Attack';if(attackButton.textContent!==label)attackButton.textContent=label;
   }
   function loop(now){
     if(disposed)return;

@@ -145,7 +145,7 @@ export function createScene(canvas,onLost){
     const ga=world.guardianAction;
     if(ga?.kind==='orb_warning'){draw('ball',transform(boss.x+Math.sin(boss.heading)*1.05,2.6,boss.z+Math.cos(boss.heading)*1.05,.22+ga.progress*.22,.32,.22+ga.progress*.22),[1,.38,.08],1.6);}
     for(const p of world.projectiles||[]){draw('ball',transform(p.x,1.15,p.z,.38,.38,.38),[1,.34,.07],1.5);draw('ball',transform(p.x,1.15,p.z,.19,.19,.19),[1,.85,.30],1.8);}
-    if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const radius=ga.kind==='smash_warning'?2.45:2.45+ga.progress*.7;draw('ring',transform(boss.x,.10,boss.z,radius,.18,radius),[1,.44,.1],.8+ga.progress*.5);}
+    if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const radius=ga.kind==='smash_warning'?3.15:3.15+ga.progress*.7;draw('ring',transform(boss.x,.10,boss.z,radius,.18,radius),[1,.44,.1],.8+ga.progress*.5);}
     if(quality==='High'||quality==='Ultra')for(let i=0;i<(quality==='Ultra'?38:19);i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('ball',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
   }
   return {render,dispose(){canvas.removeEventListener('webglcontextlost',lose);for(const m of Object.values(shapes)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.vbo);gl.deleteBuffer(m.ibo);}gl.deleteProgram(p);}};

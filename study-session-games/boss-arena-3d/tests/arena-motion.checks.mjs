@@ -1,0 +1,44 @@
+import {createArenaMotion,sceneryObstructsView} from '../src/arena-motion.js';
+
+export function runArenaMotionChecks(){
+  let checks=0;
+  const check=(value,message)=>{if(!value)throw Error(message);checks++;};
+  check(sceneryObstructsView({x:0,z:12},{x:0,z:13},{x:0,z:4}),'Foreground column occludes hero');
+  check(!sceneryObstructsView({x:4,z:12},{x:0,z:13},{x:0,z:4}),'Side column stays visible');
+  check(!sceneryObstructsView({x:0,z:-12},{x:0,z:13},{x:0,z:4}),'Far column stays visible');
+  const p={x:0,z:3,heading:0},b={x:0,z:0,heading:0};
+  let hits=0,effects=0;
+  const m=createArenaMotion({player:p,boss:b,onHit:()=>{hits++;return true;},onDamage:()=>{effects++;return true;}});
+  const tick=(n,input={x:0,z:0})=>{for(let i=0;i<n;i++)m.step(.05,input);};
+  m.attack();tick(6);check(hits===1,'First swing registers once');
+  m.attack();m.attack();tick(6);check(m.view().combo===2,'Follow-up swing begins once');
+  tick(6);check(hits===2,'Second swing registers once');
+  m.attack();tick(7);check(m.view().combo===3,'Third swing begins');
+  tick(16);check(hits===3&&!m.view().swing,'Three distinct swings finish');
+  m.resetActions();
+  const before={...p};tick(7,{x:1,z:0});tick(7,{x:0,z:-1});check(p.x>before.x&&p.z<before.z,'Free-direction movement travels a curve without a dodge action');
+  check(Math.hypot(p.x,p.z)<=10.3,'Movement remains in arena');
+  const far={x:0,z:8,heading:0},guardian={x:0,z:0,heading:0};
+  let farEffects=0;
+  const a=createArenaMotion({player:far,boss:guardian,onHit:()=>true,onDamage:()=>{farEffects++;return true;}});
+  const step=(n,input={x:0,z:0})=>{for(let i=0;i<n;i++)a.step(.05,input);};
+  step(10);check(guardian.z>0&&a.view().bossMoving>0,'Guardian walks');
+  step(17);check(a.view().guardianAction.kind==='orb_warning','Ranged effect has warning');
+  step(18);check(a.view().projectiles.length>0,'Magical orb spawns');
+  const orb=a.view().projectiles[0];step(1);
+  const later=a.view().projectiles[0];check(Math.hypot(later.x-orb.x,later.z-orb.z)<.15,'Orb travel is slow in game units');
+  step(20,{x:1,z:0});check(farEffects===0,'Free movement can avoid orb');
+  a.resetActions();check(a.view().projectiles.length===0&&!a.view().swing,'Reset clears transient effects');
+  const near={x:0,z:2.8,heading:0},g={x:0,z:0,heading:0};let smash=0;
+  const close=createArenaMotion({player:near,boss:g,onHit:()=>true,onDamage:()=>{smash++;return true;}});
+  for(let i=0;i<27;i++)close.step(.05,{x:0,z:0});
+  check(close.view().guardianAction.kind==='smash_warning','Ground effect has visible warning');
+  for(let i=0;i<20;i++)close.step(.05,{x:0,z:0});
+  check(smash===1&&close.view().guardianAction.kind==='smash_effect','Ground effect applies once');
+  for(let i=0;i<5;i++)close.step(.05,{x:0,z:0});check(smash===1,'No repeated ground effect');
+  const stop={x:0,z:2.8,heading:0},other={x:0,z:0,heading:0};let stoppedHits=0;
+  const boundary=createArenaMotion({player:stop,boss:other,onHit:()=>{stoppedHits++;return false;},onDamage:()=>true});
+  boundary.attack();for(let i=0;i<6;i++)boundary.step(.05,{x:0,z:0});
+  check(stoppedHits===1&&!boundary.view().swing&&boundary.view().projectiles.length===0,'Study boundary clears active effects');
+  return {checks};
+}
