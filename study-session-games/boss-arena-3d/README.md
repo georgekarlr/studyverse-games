@@ -35,3 +35,7 @@ Click or focus the arena to direct keyboard input into the game's iframe. W/Up m
 ### Guardian movement update
 
 The guardian now follows the character more responsively and turns to face the moving character during its magical warning. A visible ground marker changes from tracking to fixed before the orb effect is released. The orb does not home in on the character, and ground effects retain a visible warning. Ordinary joystick or keyboard movement can avoid these effects. The guardian resumes movement after the effect animation. Study questions, feedback, host pauses and relaxed-mode behavior are unchanged.
+
+### Study Standard question design
+
+Boss Arena's study panel now follows the Offline Study Standard Holo interface: item type and available progress, revealable hints, selectable answer cards, interactive flashcard faces, inline blanks, two-column matching with connecting lines, and numbered ordering with drag or arrow controls. Match reassignment preserves unique pairs; Reset clears the matching board. The submitted answer remains visible and locked beside the color-coded host feedback. Continue returns to the existing encounter flow. Only the public current item and trusted host feedback are displayed; the game does not evaluate answers locally. The opaque game iframe uses the local dark Holo presentation and does not inherit the host's theme or fonts. Game menus and arena controls are unchanged.

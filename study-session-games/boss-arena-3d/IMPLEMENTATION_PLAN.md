@@ -155,3 +155,17 @@ flowchart LR
 ```
 
 Status: implemented and isolated regression verified; installed platform and final visual/device acceptance remain open. See progress log.
+
+## Study Standard interface adaptation
+
+Goal: align the guest study overlay with the existing platform ItemPlayer/Standard study card without copying its private evaluator. Cause: separate game question styles and simplified matching/blank controls. Before: generic dark game modal and dropdown matching; after: Holo study card with familiar type layouts, hint, progress and feedback; keep arena HUD, game pause/recovery menus and the study session protocol unchanged. Use dark local tokens because the sandbox does not inherit host theme. General logic: current public item -> type renderer -> learner response -> existing revision-bound host submission -> trusted feedback. Specific logic: unique matching connections and reset, inline blank placeholders, flashcard reveal/review, ordering drag/buttons, preserve selections and disable inputs on acknowledgement, clear temporary status, observer cleanup. Do not use local grading, native form submission, new dependencies, or filename labels. Steps: (1) inspect Standard source and styles; (2) adapt composable question controls and scoped styles; (3) connect existing flow and presentation cleanup; (4) add manual design regression and rerun all fixtures; (5) document and verify real platform/device behavior separately.
+
+```mermaid
+flowchart LR
+  A[Public study item] --> B[Standard-style guest renderer]
+  B --> C[Existing study flow]
+  C <--> D[Trusted Offline host]
+  D --> E[Projected feedback]
+  E --> B
+  C --> F[Existing arena continuation]
+```
