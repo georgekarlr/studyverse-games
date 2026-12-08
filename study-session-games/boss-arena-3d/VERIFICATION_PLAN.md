@@ -56,3 +56,7 @@ Measure asset bytes by class, compressed/decoded texture memory estimates, first
 ### Arena motion manual checks
 
 Run tests/arena-motion.test.mjs with Node 22+ or invoke runArenaMotionChecks from tests/arena-motion.checks.mjs in the isolated browser fixture. Check camera sightline geometry, free movement, bounded arena, distinct linked swing registration, guardian movement, warning effects and transient cleanup. Rerun existing study-flow fixture for all seven item types and both modes. Manually inspect initial view and camera rotation on desktop and portrait/mobile, actual joystick circular motion, animation readability and game feel; then verify the installed Offline integration. Automated geometry checks do not replace visual/device acceptance.
+
+### Keyboard manual regression
+
+Execute `runKeyboardChecks()` from `tests/keyboard.browser.mjs` in the isolated browser harness. Verify direction mapping for both keyboard layouts, diagonal normalization, Space/F, repeat suppression, focus on arena buttons, native Space activation, select/text editing, modifier shortcuts, Q/E, pause/resume, blur and disposal. Rerun arena motion and study-flow fixtures. Separately check physical keys in the installed IDE and real study session, including iframe focus and question transitions. No CI required.

@@ -65,3 +65,5 @@ Suggested targets, not promises: aim for stable 30 fps on a selected mid-range m
 ### Current procedural camera and animation changes
 
 Start with the character in a clear lane; use the existing third-person orbit camera with adjusted framing, offset perimeter pillars, and suppress obstructing column groups in the camera sightline. Preserve the circular movement control and separate camera drag. Replace the Dodge control with unrestricted movement, and show Attack with a three-stage combo indicator. Existing HUD style and question overlay are retained. Render stylized swing trails, guardian walking poses, luminous orb warnings and floor markers for magical ground effects. Final premium model animations remain a separate milestone.
+
+Keyboard refinement: show a compact desktop-only hint for WASD/arrows (movement), Space/F (Attack) and Q/E (camera). Keep the existing touch layout and native keyboard accessibility of focused buttons and study fields. Canvas and Attack expose accessible keyboard guidance. No new theme or visual redesign.
