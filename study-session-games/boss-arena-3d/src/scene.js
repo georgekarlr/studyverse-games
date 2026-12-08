@@ -1,5 +1,6 @@
 import {multiply,transform,viewProjection,sphere,pillar,ring,disc} from './math3d.js';
 import {sceneryObstructsView} from './arena-motion.js';
+import {createCameraAnchor} from './arena-ux.js';
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -44,7 +45,7 @@ export function createScene(canvas,onLost){
   const shapes={ball:mesh(sphere()),facet:mesh(sphere(5,8)),column:mesh(pillar()),spike:mesh(pillar(.02,1,7)),ring:mesh(ring()),floor:mesh(disc())};
   let lost=false;const lose=e=>{e.preventDefault();lost=true;onLost('Graphics context lost. Finish or restart with Study Standard.');};canvas.addEventListener('webglcontextlost',lose);
   gl.enable(gl.DEPTH_TEST);
-  let eye=[0,4,9],vp,quality='High';
+  let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor();
   function draw(shape,base,color,glow=0,metal=.2,ground=0){
     const m=shapes[shape];gl.uniformMatrix4fv(uniforms.model,false,base);gl.uniform3fv(uniforms.color,palette[color]||color);
     gl.uniform1f(uniforms.glow,glow);gl.uniform1f(uniforms.metal,metal);gl.uniform1f(uniforms.ground,ground);
@@ -134,8 +135,9 @@ export function createScene(canvas,onLost){
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     const {player,boss,t,orbit,tilt}=world;
     const distance=canvas.clientWidth<canvas.clientHeight?8.8:7.3;
-    eye=[player.x+Math.sin(orbit)*distance,4.5+tilt*3,player.z+Math.cos(orbit)*distance];
-    const target={x:player.x+(boss.x-player.x)*.12,z:player.z+(boss.z-player.z)*.12};
+    const anchor=cameraAnchor.update(player,t-lastTime,world.reducedMotion);lastTime=t;
+    eye=[anchor.x+Math.sin(orbit)*distance,4.5+tilt*3,anchor.z+Math.cos(orbit)*distance];
+    const target={x:anchor.x+(boss.x-anchor.x)*.12,z:anchor.z+(boss.z-anchor.z)*.12};
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
     for(const s of scenery){if(s.obstruction&&(sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},player,1.25)||sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},target,1.25)))continue;draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);}
@@ -148,7 +150,7 @@ export function createScene(canvas,onLost){
     }
     for(const p of world.projectiles||[]){draw('ball',transform(p.x,1.15,p.z,.38,.38,.38),[1,.34,.07],1.5);draw('ball',transform(p.x,1.15,p.z,.19,.19,.19),[1,.85,.30],1.8);}
     if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const radius=ga.kind==='smash_warning'?3.15:3.15+ga.progress*.7;draw('ring',transform(boss.x,.10,boss.z,radius,.18,radius),[1,.44,.1],.8+ga.progress*.5);}
-    if(quality==='High'||quality==='Ultra')for(let i=0;i<(quality==='Ultra'?38:19);i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('ball',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
+    if(!world.reducedMotion&&(quality==='High'||quality==='Ultra'))for(let i=0;i<(quality==='Ultra'?38:19);i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('ball',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
   }
-  return {render,dispose(){canvas.removeEventListener('webglcontextlost',lose);for(const m of Object.values(shapes)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.vbo);gl.deleteBuffer(m.ibo);}gl.deleteProgram(p);}};
+  return {render,resetCamera(){cameraAnchor.reset();},dispose(){canvas.removeEventListener('webglcontextlost',lose);for(const m of Object.values(shapes)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.vbo);gl.deleteBuffer(m.ibo);}gl.deleteProgram(p);}};
 }

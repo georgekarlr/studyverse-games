@@ -51,5 +51,5 @@ export function createControls(root,stick,thumb,canvas,actions){
     const n=Math.max(1,Math.hypot(x,z));x/=n;z/=n;
     return {x:x*Math.cos(orbit)+z*Math.sin(orbit),z:-x*Math.sin(orbit)+z*Math.cos(orbit),orbit,tilt};
   }
-  return {read,release,dispose(){release();for(const off of listeners.splice(0))off();}};
+  return {read,release,resetCamera(){orbit=0;tilt=.20;},dispose(){release();for(const off of listeners.splice(0))off();}};
 }

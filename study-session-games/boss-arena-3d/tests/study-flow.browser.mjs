@@ -104,7 +104,7 @@ export async function runStudyFlowBrowserTests(){
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
       check(Boolean(container.querySelector('canvas')?.getContext('webgl2')),mode+' WebGL2 context');
       check(!container.textContent.includes('Choose continuous encounter')&&!container.textContent.includes('Arena unavailable'),mode+' compatible game mounts');
-      button(container,'Relaxed: off').click();
+      button(container,'Menu').click();const relaxedControl=Array.from(container.querySelectorAll('label')).find(l=>l.textContent==='Relaxed mode').querySelector('input');relaxedControl.click();button(container,'Resume').click();
       const assist=()=>{for(let i=0;i<3;i++)button(container,'Study assist').click();};
       assist();const panel=container.querySelector('.ba-panel');fill(panel,items[1]);button(panel,'Submit answer').click();check(submits===1&&Boolean(button(panel,'Continue')),mode+' actual entry submits');
       button(panel,'Continue').click();check(advances===1&&container.querySelector('.ba-overlay').hidden,mode+' actual entry continues');
