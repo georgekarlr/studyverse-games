@@ -1,3 +1,4 @@
+import {restoreGameFocus} from './keyboard-controls.js';
 // Accessible, pause-on-open read-only Study Item overlay. Never receives an answer key.
 export function createQuestionDialog({trigger,backdrop,closeButton,resumeButton,questionNode,optionsNode,onOpen,onClose}) {
   const panel=document.getElementById('question-dialog-panel');
@@ -31,8 +32,7 @@ export function createQuestionDialog({trigger,backdrop,closeButton,resumeButton,
     opened=false;
     backdrop.classList.add('is-hidden');
     onClose();
-    if(restoreFocus?.isConnected && typeof restoreFocus.focus==='function')restoreFocus.focus();
-    else trigger.focus();
+    restoreGameFocus(restoreFocus,document.getElementById('lot-viewport')||trigger);
     restoreFocus=null;
   }
   function onKey(event) {

@@ -2,6 +2,7 @@ import {createModuleSession,createSampleSession} from './studyverse-session.js';
 import {createParkingLot} from './parking-lot.js';
 import {createQuestionDialog} from './question-dialog.js';
 import {createDrivingControls} from './driving-controls.js';
+import {gameplayKey,nativeActivation} from './keyboard-controls.js';
 
 const byId=id=>document.getElementById(id);
 const ui={
@@ -104,8 +105,8 @@ async function start(nextSession){
     setDialogItem(loaded);
     lot.mount(loaded.options);
     refreshControls();
-    byId('lot-viewport').focus();
-    announce('Ready! Drive using arrow keys or the circular joystick. Tap ⓘ for the full question and choices.');
+    byId('lot-viewport').focus({preventScroll:true});
+    announce('Ready! Drive using arrow keys, WASD or the circular joystick. Press I for the full question and choices.');
   }catch(error){
     if(session!==nextSession)return;
     const message=error instanceof Error?error.message:'The question could not be loaded.';
@@ -166,18 +167,16 @@ ui.exit.addEventListener('click',async()=>{
   }
 });
 window.addEventListener('keydown',event=>{
-  if(dialog.isOpen())return;
-  const target=event.target;
-  if(target&&(target.isContentEditable===true||['INPUT','TEXTAREA','SELECT'].includes(String(target.tagName||'').toUpperCase())))return;
-  if(event.altKey||event.ctrlKey||event.metaKey)return;
-  const key=event.key.toLowerCase();
+  if(dialog.isOpen()||document.hidden)return;
+  const target=event.target,key=gameplayKey(event);
+  if(key===null)return;
   if(key==='i'&&!event.repeat){event.preventDefault();dialog.open();return;}
   if(!item||finished||busy||!lot.canDrive())return;
   if(controls.keyDown(key,target)){event.preventDefault();return;}
-  if(key==='p'&&!event.repeat){event.preventDefault();void park();}
+  if((key==='p'||key==='enter'&&!nativeActivation(event,key))&&!event.repeat){event.preventDefault();void park();}
   else if(key==='r'&&!event.repeat){event.preventDefault();releaseAll();lot.reset();announce('Car reset to the starting lane.');}
 });
-window.addEventListener('keyup',event=>{controls.keyUp(event.key.toLowerCase());});
+window.addEventListener('keyup',event=>{if(typeof event.key==='string')controls.keyUp(event.key.toLowerCase());});
 window.addEventListener('blur',releaseAll);
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){releaseAll();lot.setPaused(true);}

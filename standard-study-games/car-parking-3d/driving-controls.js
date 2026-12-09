@@ -1,3 +1,4 @@
+import {nativeActivation} from './keyboard-controls.js';
 // Digital eight-way stick; the existing arcade physics receives the same
 // independent arrow commands. No device orientation lock or SDK access.
 export function joystickCommands(x,y,deadZone=0.22){
@@ -68,7 +69,7 @@ export function createDrivingControls({joystick,thumb,brake,onCommand}){
     },
     releaseAll,
     keyDown(key,target){
-      if(!enabled||!KEY_MAP.has(key)||(key===' '&&target?.tagName==='BUTTON'&&target!==brake))return false;
+      if(!enabled||!KEY_MAP.has(key)||(key===' '&&nativeActivation({target},key)&&target!==brake))return false;
       if(!keys.has(key)){keys.add(key);sync();}return true;
     },
     keyUp(key){if(keys.delete(key))sync();}
