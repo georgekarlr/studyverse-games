@@ -1,7 +1,7 @@
 // Presentation-only announcements and completion summary from public state.
 export function createArenaAnnouncements(){
  let phase=0,remaining=0,text='';
- return {update(next,dt){if(next!==phase){phase=next;text=next===1?'Celestial Temple':next===2?'Phase II · Familiar summons':'Phase III · Celestial ascension';remaining=2.8;}else remaining=Math.max(0,remaining-dt);return {text,visible:remaining>0};}};
+ return {update(next,dt){if(next!==phase){phase=next;text=next===1?'Celestial Sanctum':next===2?'Phase II · Awakened Guardian':'Phase III · Celestial Ascension';remaining=2.8;}else remaining=Math.max(0,remaining-dt);return {text,visible:remaining>0};}};
 }
 export function renderCompletionSummary(panel,state,finish,exit){
  const e=state?.encounter,section=document.createElement('section');section.className='ba-completion';

@@ -8,6 +8,8 @@ import {PLAYER_COMBO,playerCastPose} from './arena-combo.js';
 import {createAuthoredMeshes} from './arena-assets.js';
 import {renderFamiliar} from './arena-familiar-models.js';
 import {createCelestialVisualMeshes,renderCastFocus,renderHeroMantle,decorateTemplePillar} from './arena-celestial-visuals.js';
+import {heroMaterials,renderHeroDetails,guardianMaterials,renderGuardianPhase} from './arena-character-style.js';
+import {createSanctumMeshes,buildSanctum,renderSanctumAtmosphere} from './arena-sanctum.js';
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -22,6 +24,7 @@ uniform vec3 eye,color;
 uniform float glow,metal,ground,opacity;
 out vec4 frag;
 void main(){
+ if(ground<-.5){vec3 dir=normalize(local);float h=clamp(dir.y*.85+.18,0.,1.);vec3 sky=mix(vec3(.115,.16,.26),vec3(.025,.035,.09),h);float band=exp(-pow((dir.y-.12+sin(dir.x*6.)*.13)*6.,2.));sky+=vec3(.08,.045,.12)*band;vec3 cell=floor(dir*145.);float star=step(.996,fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453));sky+=vec3(.42,.48,.62)*star*smoothstep(.0,.5,dir.y);frag=vec4(sky,1.);return;}
  vec3 normal=normalize(n),light=normalize(vec3(-.5,1.,.65)),v=normalize(eye-world);
  float d=max(0.,dot(normal,light)),spec=pow(max(0.,dot(normal,normalize(light+v))),mix(16.,72.,metal));
  float rim=pow(1.-max(0.,dot(normal,v)),3.);
@@ -37,7 +40,7 @@ void main(){
  lit+=base*vec3(.08,.12,.18)*max(0.,normal.y);
  frag=vec4(mix(lit,vec3(.045,.075,.13),fog),opacity<1.?opacity*(.22+.78*rim):1.);
 }`;
-const palette={stone:[.22,.27,.36],slate:[.11,.16,.25],gold:[.82,.56,.23],silver:[.61,.72,.84],blue:[.07,.29,.68],cloth:[.07,.10,.24],cyan:[.15,.75,1],purple:[.60,.18,.92],dark:[.045,.065,.11],green:[.09,.28,.23],marble:[.35,.39,.48],ice:[.54,.86,1],violet:[.78,.48,.98],ivory:[1,.88,.58],deepGold:[.34,.23,.10],indigo:[.085,.15,.36]};
+const palette={stone:[.22,.27,.36],slate:[.11,.16,.25],gold:[.82,.56,.23],silver:[.61,.72,.84],blue:[.07,.29,.68],cloth:[.07,.10,.24],cyan:[.15,.75,1],purple:[.60,.18,.92],dark:[.045,.065,.11],green:[.09,.28,.23],marble:[.35,.39,.48],ice:[.54,.86,1],violet:[.78,.48,.98],ivory:[1,.88,.58],deepGold:[.34,.23,.10],indigo:[.085,.15,.36],mountain:[.22,.27,.39],foliage:[.13,.34,.33],water:[.24,.60,.86],mist:[.32,.40,.53]};
 function program(gl){
   function compile(kind,code){const s=gl.createShader(kind);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error('Arena shader could not compile: '+msg);}return s;}
   const a=compile(gl.VERTEX_SHADER,VERTEX),b=compile(gl.FRAGMENT_SHADER,FRAGMENT),p=gl.createProgram();gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);
@@ -56,7 +59,7 @@ export function createScene(canvas,onLost){
     gl.bindVertexArray(null);return {vao,vbo,ibo,count:data.indices.length};
   }
   const shapes={ball:mesh(sphere()),facet:mesh(sphere(5,8)),column:mesh(pillar()),spike:mesh(pillar(.02,1,7)),ring:mesh(ring()),floor:mesh(disc())};
-  for(const [id,data] of Object.entries({...createAuthoredMeshes(),...createCelestialVisualMeshes()}))shapes[id]=mesh(data);
+  for(const [id,data] of Object.entries({...createAuthoredMeshes(),...createCelestialVisualMeshes(),...createSanctumMeshes()}))shapes[id]=mesh(data);
   let lost=false;const lose=e=>{e.preventDefault();lost=true;onLost('Graphics context lost. Finish or restart with Study Standard.');};canvas.addEventListener('webglcontextlost',lose);
   gl.enable(gl.DEPTH_TEST);
   let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend();let budget=getVisualBudget(quality);
@@ -83,50 +86,49 @@ export function createScene(canvas,onLost){
     decorateTemplePillar(prop,{x,z,h,a,index:i});
     obstruction=null;prop('floor','dark',x,.016,z,.9,1,.9);
   }
+  buildSanctum(prop);
   function hero(actor,t,animation){
     const gaitOptions={reducedMotion:animation.reducedMotion,gaitPhase:animation.heroGaitPhase};
     const pose=locomotionPose(t,animation.moving,-1,gaitOptions),sway=pose.arm,bob=pose.bob+pose.breath*.2;
-    const swing=animation.swing,cast=playerCastPose(swing?.index,swing?.progress,gaitOptions),action=cast.energy;
-    const ascended=animation.awaken>0,color=ascended?'gold':PLAYER_COMBO[swing?.index]?.color||'cyan';
-    const root=transform(actor.x,bob+cast.lift,actor.z,1,1,1,actor.heading+cast.yaw,cast.lean,cast.roll);
+    const swing=animation.swing,cast=animation.castPose||playerCastPose(swing?.index,swing?.progress,gaitOptions),action=cast.energy;
+    const ascended=animation.awaken>0,m=heroMaterials(ascended),color=ascended?'gold':PLAYER_COMBO[swing?.index]?.color||'cyan';
+    const root=transform(actor.x,bob+cast.lift,actor.z,1,1,1,actor.heading+cast.yaw+pose.twist,cast.lean,cast.roll);
     // Stable contact shadow stays on the floor when the character animates.
     draw('floor',transform(actor.x,.015,actor.z,.53,1,.42,actor.heading),'dark');
     // Layered silhouette, articulated legs and arms with armor plates.
-    part(root,'ball','cloth',0,1.03,0,.29,.55,.20);
-    part(root,'chest',ascended?'gold':'blue',0,1.36,.015,.37,.36,.25,0,0,0,ascended?.22:0,.62);
+    part(root,'ball',m.soft,0,1.03,0,.29,.55,.20);
+    part(root,'chest',m.plate,0,1.36,.015,.37,.36,.25,0,0,0,ascended?.22:0,.62);
     part(root,'ball','gold',0,1.34,.22,.25,.22,.08,0,0,0,.03,.75);
     part(root,'facet',ascended?'gold':'cyan',0,1.42,.30,.085,.12,.045,0,0,0,ascended?1.4:.9,.5);
-    part(root,'helmet','silver',0,1.83,0,.235,.27,.225,0,0,0,0,.8);
-    part(root,'ball','dark',0,1.83,.17,.205,.09,.08);
-    part(root,'ball','cyan',0,1.84,.237,.18,.031,.028,0,0,0,.9);
-    part(root,'facet','gold',0,2.03,0,.07,.19,.19,0,0,0,.1,.8);
-    for(const side of [-1,1])part(root,'facet','silver',side*.18,1.91,-.01,.052,.13,.14,0,0,-side*.25,0,.75);
+    renderHeroDetails(root,{part,detail:budget.detail,ascended,t,reducedMotion:animation.reducedMotion,cast});
     part(root,'ball','gold',0,.93,0,.29,.075,.22,0,0,0,0,.7);
     renderHeroMantle(root,{part,detail:budget.detail,cast,sway,ascended,reducedMotion:animation.reducedMotion});
     if(budget.detail){part(root,'facet','silver',0,1.16,.21,.22,.12,.07,0,0,0,0,.7);part(root,'ring','gold',0,1.53,0,.26,.15,.26,0,0,0,.04,.7);}
     if(budget.detail>1){part(root,'facet','gold',0,.91,.25,.09,.11,.05,0,0,0,.1,.8);part(root,'facet','cyan',0,1.94,.21,.045,.055,.04,0,0,0,.55);}
     for(const side of [-1,1]){
       const gait=locomotionPose(t,animation.moving,side,gaitOptions);
-      const casting=side===1&&swing;
+      const casting=side===1&&(swing||action>.02);
       const shoulder=childJoint(root,{x:side*.37,y:1.49,ry:casting?cast.armYaw:0,rx:gait.arm*(1-action*.75)+(casting?cast.armPitch:cast.offArm),rz:side*.20+(casting?cast.armRoll:cast.roll*.5)});
       const elbow=childJoint(shoulder,{y:-.34,rx:gait.elbow*(1-action*.5)+(casting?cast.elbow:0)});
-      part(shoulder,'shoulder','silver',0,0,0,.21,.19,.24,0,0,0,0,.74);
+      part(shoulder,'shoulder',m.helm,0,0,0,.21,.19,.24,0,0,0,0,.74);
       if(budget.detail)part(shoulder,'shoulder',ascended?'gold':'blue',side*.06,.035,.015,.145,.12,.17,0,0,side*.12,.04,.65);
-      part(shoulder,'ball','blue',0,-.27,0,.12,.24,.12,0,0,0,0,.5);
-      part(elbow,'greave','gold',0,-.13,0,.14,.18,.13,0,0,0,0,.75);
-      part(elbow,'ball','cyan',0,-.25,.035,.09,.09,.09,0,0,0,action>0?.9:.15);
-      if(casting)renderCastFocus(elbow,swing,cast,color,{part,detail:budget.detail,reducedMotion:animation.reducedMotion});
+      part(shoulder,'ball',m.plate,0,-.27,0,.12,.24,.12,0,0,0,0,.5);
+      part(elbow,'greave',m.trim,0,-.13,0,.14,.18,.13,0,0,0,0,.75);
+      part(elbow,'ball',m.core,0,-.25,.035,.09,.09,.09,0,0,0,action>0?.9:.15);
+      const hand=childJoint(elbow,{y:-.31,rx:-cast.elbow*.22});part(hand,'facet',m.helm,0,-.04,.01,.10,.105,.09,0,0,0,.02,.65);
+      if(budget.detail)part(hand,'facet',m.trim,-side*.085,-.015,.035,.045,.065,.044,0,0,side*.22,.02,.65);
+      if(swing&&casting)renderCastFocus(elbow,swing,cast,color,{part,detail:budget.detail,reducedMotion:animation.reducedMotion});
       const hip=childJoint(root,{x:side*.15,y:.82,rx:gait.hip*(1-action*.6)+side*cast.hip});
       const knee=childJoint(hip,{y:-.39,rx:gait.knee*(1-action*.5)+cast.knee});
-      part(hip,'ball','cloth',0,-.19,0,.13,.28,.14);
+      part(hip,'ball',m.soft,0,-.19,0,.13,.28,.14);
       part(knee,'ball','silver',0,0,.035,.155,.15,.14,0,0,0,0,.65);
-      part(knee,'greave','blue',0,-.18,0,.12,.24,.12,0,0,0,0,.5);
-      part(knee,'greave','gold',0,-.34,.08,.135,.12,.20,0,0,0,0,.72);
+      part(knee,'greave',m.plate,0,-.18,0,.12,.24,.12,0,0,0,0,.5);
+      const foot=childJoint(knee,{y:-.34,z:.06,rx:gait.ankle});part(foot,'greave',m.trim,0,0,.02,.135,.12,.20,0,0,0,0,.72);
       if(budget.detail){part(shoulder,'facet','gold',side*.12,.08,.08,.10,.12,.14,0,0,0,.04,.75);part(knee,'facet','silver',0,-.17,.10,.09,.17,.05,0,0,0,0,.7);}
     }
   }
   function guardian(actor,t,protectedState,animation){
-    const scale=animation.victory?Math.max(.05,1-animation.victory):1;
+    const scale=animation.victory?Math.max(.05,1-animation.victory):1,m=guardianMaterials(animation.phase||1);
     const action=animation.guardianAction||{kind:'idle',progress:0};
     const pose=locomotionPose(t,animation.bossMoving,-1,{guardian:true,reducedMotion:animation.reducedMotion,gaitPhase:animation.gaitPhase});
     const lift=action.kind==='smash_warning'?-2.2*action.progress:action.kind==='smash_effect'?-2.2*(1-action.progress):action.kind==='orb_warning'?-1.2*action.progress:action.kind==='orb_release'?-1.2*(1-action.progress):0;
@@ -135,34 +137,35 @@ export function createScene(canvas,onLost){
     const pulse=animation.reducedMotion?.65:.6+.25*Math.sin(t*2.2);
     draw('floor',transform(actor.x,.012,actor.z,1.65*scale,1,1.2*scale,actor.heading),'dark');
     part(root,'ball','slate',0,2.04,0,.84,1.22,.63);
-    part(root,'guardianPlate','stone',0,2.60,.03,.98,.79,.72,0,0,0,0,.35);
-    if(budget.detail)part(root,'guardianPlate','marble',0,2.66,.18,.83,.61,.60,0,0,0,.015,.48);
+    part(root,'guardianPlate',m.plate,0,2.60,.03,.98,.79,.72,0,0,0,0,.35);
+    if(budget.detail)part(root,'guardianPlate',m.overlay,0,2.66,.18,.83,.61,.60,0,0,0,.015,.48);
     part(root,'facet','gold',0,2.62,.60,.62,.52,.19,0,0,0,0,.7);
-    part(root,'crystal',animation.phase===3?'gold':'purple',0,2.64,.78,.38,.42,.24,animation.reducedMotion?0:t*.45,0,0,pulse,.6);
-    part(root,'guardianCrown','stone',0,3.56,0,.53,.53,.47,0,0,0,0,.45);
+    part(root,'crystal',m.core,0,2.64,.78,.38,.42,.24,animation.reducedMotion?0:t*.45,0,0,pulse,.6);
+    part(root,'guardianCrown',m.plate,0,3.56,0,.53,.53,.47,0,0,0,0,.45);
     if(budget.detail)part(root,'guardianCrown','gold',0,3.91,-.025,.40,.15,.35,0,0,0,.05,.65);
     part(root,'ball','dark',0,3.55,.38,.38,.14,.10);
     if(budget.detail){part(root,'ring','gold',0,2.12,0,.69,.22,.69,0,0,0,.08,.7);part(root,'facet','silver',0,3.82,.37,.18,.14,.09,0,0,0,.02,.55);}
     for(const side of [-1,1]){
-      part(root,'facet','purple',side*.17,3.57,.46,.09,.065,.06,0,0,0,1.0);
+      part(root,'facet',m.core,side*.17,3.57,.46,.09,.065,.06,0,0,0,1.0);
       part(root,'spike','gold',side*.35,3.98,0,.16,.39,.15,0,0,-side*.35,0,.65);
       const gait=locomotionPose(t,animation.bossMoving,side,{guardian:true,reducedMotion:animation.reducedMotion,gaitPhase:animation.gaitPhase});
       const arm=childJoint(root,{x:side*1.08,y:2.82,rx:lift+gait.arm,rz:side*.20});
       const elbow=childJoint(arm,{y:-.64,rx:action.kind==='idle'?gait.elbow:0});
-      part(arm,'shoulder','stone',0,0,0,.52,.5,.49,0,0,0,0,.35);
-      part(arm,'facet','purple',side*.25,.32,0,.20,.42,.24,0,0,side*.25,.45);
+      part(arm,'shoulder',m.plate,0,0,0,.52,.5,.49,0,0,0,0,.35);
+      part(arm,'facet',m.core,side*.25,.32,0,.20,.42,.24,0,0,side*.25,.45);
       part(arm,'ball','slate',0,-.56,0,.28,.53,.28);
       part(elbow,'ring','gold',0,0,0,.34,.28,.34,0,0,0,.15,.6);
-      part(elbow,'facet','stone',0,-.39,.04,.41,.48,.38);
-      part(elbow,'facet','purple',0,-.51,.37,.18,.21,.12,0,0,0,.6);
+      part(elbow,'facet',m.plate,0,-.39,.04,.41,.48,.38);
+      part(elbow,'facet',m.core,0,-.51,.37,.18,.21,.12,0,0,0,.6);
       const leg=childJoint(root,{x:side*.48,y:1.6,rx:gait.hip});
       const knee=childJoint(leg,{y:-.69,rx:gait.knee});
-      part(leg,'facet','stone',0,-.39,0,.41,.48,.44,0,0,0,0,.35);
+      part(leg,'facet',m.plate,0,-.39,0,.41,.48,.44,0,0,0,0,.35);
       part(knee,'facet','slate',0,-.49,.06,.39,.48,.44);
       part(knee,'ball','gold',0,-.70,.21,.46,.20,.60,0,0,0,0,.6);
       if(budget.detail){part(arm,'facet','gold',side*.30,.08,.30,.17,.23,.10,0,0,0,.08,.65);part(leg,'facet','purple',0,-.64,.42,.12,.24,.08,0,0,0,.45);}
       if(budget.detail>1)part(root,'facet','gold',side*.68,2.29,.56,.13,.25,.09,0,0,side*.32,.06,.7);
     }
+    renderGuardianPhase(root,{phase:animation.phase||1,part,t,detail:budget.detail,reducedMotion:animation.reducedMotion});
     if(protectedState){for(const side of [-1,1])part(root,'crystal','ice',side*1.23,3.6,-.12,.10,.29,.10,animation.reducedMotion?0:t*.35,0,side*.20,.55);}
   }
   function render(world,settings){
@@ -176,7 +179,9 @@ export function createScene(canvas,onLost){
     const placement=cameraPlacement(camera,anchor,boss,canvas.clientWidth<canvas.clientHeight);eye=placement.eye;const target=placement.target;
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
+    gl.depthMask(false);try{draw('ball',transform(eye[0],eye[1],eye[2],58,58,58),'dark',0,0,-1);}finally{gl.depthMask(true);}
     for(const s of scenery){if(s.detail>budget.detail)continue;if(s.obstruction&&(sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},player,1.25)||sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},target,1.25)))continue;draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);}
+    renderSanctumAtmosphere({draw,t,detail:budget.detail,reducedMotion:world.reducedMotion});
     guardian(boss,t,!settings.eligible,world);
     hero(player,t,world);
     const ga=world.guardianAction;
@@ -185,12 +190,10 @@ export function createScene(canvas,onLost){
     }
     for(const p of world.projectiles||[]){draw('ball',transform(p.x,1.15,p.z,.38,.38,.38),[1,.34,.07],1.5);draw('ball',transform(p.x,1.15,p.z,.19,.19,.19),[1,.85,.30],1.8);}
     if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const brightness=ga.kind==='smash_warning'?.6+ga.progress:1.5*(1-ga.progress);for(const side of [-1,1])draw('facet',transform(boss.x+side*1.1*Math.cos(boss.heading),2.55,boss.z-side*1.1*Math.sin(boss.heading),.24,.32,.24),[1,.44,.1],brightness);}
-    if(world.phase===3){for(const side of [-1,1])draw('crystal',transform(boss.x+side*.75,4.2,boss.z,.19,.47,.19,world.reducedMotion?0:t*.2),'gold',.8);}
-    if(world.awaken>0){for(const side of [-1,1]){const a=player.heading;const root=transform(player.x,1.4,player.z,1,1,1,a);for(let i=0;i<3;i++)part(root,'crystal','gold',side*(.55+i*.22),.25+i*.22,-.35,.10,.40,.10,0,0,-side*.55,.85);}}
     const aegis=world.guardianAegis,showAegis=Boolean(aegis)&&settings.phase!=='victory';
     // Charging crystals remain above the guardian, never on the floor.
     if(showAegis&&!aegis.active){const count=world.reducedMotion?2:3;for(let i=0;i<count;i++){const a=i*2*Math.PI/count+(world.reducedMotion?0:t*.65),r=1.05;draw('crystal',transform(boss.x+Math.cos(a)*r,4.25,boss.z+Math.sin(a)*r,.10,.17+.14*aegis.progress,.10,a),'ivory',.20+.45*aegis.progress);}}
-    for(const f of world.summons||[])renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit});
+    for(const f of world.summons||[])renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:budget.detail});
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),'purple',1.2);}
     for(const e of world.effects||[]){const life=Math.max(0,e.remaining/e.duration),color=e.kind==='heal'||e.kind==='barrier'?'cyan':'purple';draw('facet',transform(e.x,1.2+(1-life)*.6,e.z,.16,.25,.16),color,life);}
     if(!world.reducedMotion)for(let i=0;i<budget.particles;i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('ball',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
