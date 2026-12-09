@@ -13,7 +13,7 @@ export function createFamiliars({player,boss,onPulse=()=>true,onEffect=()=>{}}){
  let items=[],nextId=0;
  const count=()=>items.filter(f=>f.state!=='disperse').length;
  function spawn(cap){
-  const missing=Math.max(0,limit(cap)-count());
+  const missing=Math.max(0,Math.min(limit(cap)-count(),4-items.length));
   for(let i=0;i<missing;i++){
    const id=++nextId,type=(id-1)%3,a=id*2.399,p=profiles[type];
    const f={id,kind:FAMILIAR_TYPES[type],type,x:boss.x+Math.sin(a)*2,z:boss.z+Math.cos(a)*2,heading:a,age:0,gait:0,health:p.max,maximum:p.max,state:'appear',clock:.35,warning:0};

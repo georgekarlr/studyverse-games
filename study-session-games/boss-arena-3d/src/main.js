@@ -28,7 +28,7 @@ export function renderSession(ctx){
   const unlockAudio=e=>{if(e.isTrusted&&!document.hidden)void audio.unlock();};const onAudioVisibility=()=>{if(document.hidden){audio.setActive(false);audio.silence();}};root.addEventListener('pointerdown',unlockAudio);root.addEventListener('keydown',unlockAudio);document.addEventListener('visibilitychange',onAudioVisibility);
   const encounter=createEncounter(),player={x:0,z:3.8,heading:Math.PI},boss={x:0,z:-1.8,heading:0};
   let scene=null,input=null,unsubscribe=null,frame=0,disposed=false,latest=null,t=0,prev=0;
-  let paused=false,failed=false,finishedRequest=false,victoryTime=0,lastAnnouncedPhase=0;
+  let paused=false,failed=false,finishedRequest=false,victoryTime=0,lastAnnouncedPhase=0,lastActiveDifficulty='Normal';
   let priorFocus=null,menuOpen=false,reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
   const camera=createArenaCamera();let cameraOpen=false;
   const cameraPanel=createCameraPanel(camera,()=>closeCamera(true));root.append(cameraPanel.root);
@@ -63,6 +63,7 @@ export function renderSession(ctx){
   }
   const skills=createArenaSkills({player,boss,heal:amount=>encounter.heal(amount),damage:amount=>{encounter.drain(0,amount);return encounter.view().phase==='arena';}});
   const motion=createArenaMotion({player,boss,onHit:()=>{audio.cue('pulse');return studyHit();},onDamage:skills.receive,guardianReady:skills.canGuardian,guardianUsed:skills.markGuardian,getPacing:skills.motionPacing,getPlayerPacing:skills.playerPacing,getFamiliarTarget:skills.familiarTarget,onFamiliar:id=>{if(skills.dispelFamiliar(id))audio.cue('pulse');}});
+  function setArenaDifficulty(value){if(!Object.hasOwn(DIFFICULTIES,value))return;if(value!=='Relaxed')lastActiveDifficulty=value;skills.setDifficulty(value);encounter.setRelaxed(value==='Relaxed');drawHud();}
   function activate(id){if(!blocking()&&canUse()){if(skills.use(id,input?.read(0)))audio.cue(id==='barrier'?'aegis':id==='awakening'?'ascension':'skill');drawHud();}}
   const skillBar=createSkillBar(activate);rightDock.append(skillBar.root);skillBar.root.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
   function attack(){if(!blocking()&&canUse())motion.attack();}
@@ -83,9 +84,9 @@ export function renderSession(ctx){
     const field=element('label','ba-ux-field','Graphics quality'),quality=element('select');quality.setAttribute('aria-label','Graphics quality');
     for(const name of ['Low','Medium','High','Ultra']){const option=element('option','',name);option.value=name;quality.append(option);}
     quality.value=encounter.view().quality;quality.onchange=()=>encounter.setQuality(quality.value);field.append(quality);options.append(field);
-    function toggle(name,value,change){const row=element('label','ba-ux-toggle'),text=element('span','',name),control=element('input');control.type='checkbox';control.checked=value;control.addEventListener('change',()=>change(control.checked));row.append(text,control);options.append(row);}
-    const difficultyField=element('label','ba-ux-field','Difficulty'),difficulty=element('select');difficulty.setAttribute('aria-label','Difficulty');for(const name of Object.keys(DIFFICULTIES)){const option=element('option','',name);option.value=name;difficulty.append(option);}difficulty.value=skills.view().difficulty;difficulty.onchange=()=>{skills.setDifficulty(difficulty.value);drawHud();};difficultyField.append(difficulty);options.append(difficultyField);
-    toggle('Relaxed mode',encounter.view().relaxed,value=>{encounter.setRelaxed(value);drawHud();});
+    function toggle(name,value,change){const row=element('label','ba-ux-toggle'),text=element('span','',name),control=element('input');control.type='checkbox';control.checked=value;control.addEventListener('change',()=>change(control.checked));row.append(text,control);options.append(row);return control;}
+    const difficultyField=element('label','ba-ux-field','Difficulty'),difficulty=element('select');difficulty.setAttribute('aria-label','Difficulty');for(const name of Object.keys(DIFFICULTIES)){const option=element('option','',name);option.value=name;difficulty.append(option);}difficulty.value=skills.view().difficulty;difficulty.onchange=()=>{setArenaDifficulty(difficulty.value);relaxedControl.checked=encounter.view().relaxed;};difficultyField.append(difficulty);options.append(difficultyField);
+    const relaxedControl=toggle('Relaxed mode',encounter.view().relaxed,value=>{setArenaDifficulty(value?'Relaxed':lastActiveDifficulty);difficulty.value=skills.view().difficulty;});
     toggle('Reduced motion',reducedMotion,value=>{reducedMotion=value;root.classList.toggle('ba-reduced-motion',value);});
     const sound=audio.view();toggle('Mute sound',sound.muted,value=>audio.setMuted(value));toggle('Ambient sound',sound.ambience,value=>audio.setAmbience(value));
     const volumeField=element('label','ba-ux-field','Sound volume'),volume=element('input');volume.type='range';volume.min='0';volume.max='100';volume.step='5';volume.value=String(Math.round(sound.volume*100));volume.setAttribute('aria-label','Sound volume');volume.oninput=()=>audio.setVolume(Number(volume.value)/100);volumeField.append(volume);options.append(volumeField);
@@ -117,9 +118,9 @@ export function renderSession(ctx){
     if(active){
       t+=dt;const d=input.read(dt);
       motion.step(dt,d);
-      if(!blocking()){const v=encounter.view();skills.tick(dt,v.guardian/v.maximum,motion.view().guardianAction.kind);const phase=skills.view().phase;if(phase!==lastAnnouncedPhase){if(lastAnnouncedPhase>0)audio.cue('phase');lastAnnouncedPhase=phase;}const a=announcements.update(phase,dt);announcement.hidden=!a.visible; if(announcement.textContent!==a.text)announcement.textContent=a.text;}
+      if(!blocking()){const v=encounter.view();skills.tick(dt,v.guardian/v.maximum,motion.view().guardianAction.kind);const phase=skills.phase();if(phase!==lastAnnouncedPhase){if(lastAnnouncedPhase>0)audio.cue('phase');lastAnnouncedPhase=phase;}const a=announcements.update(phase,dt);announcement.hidden=!a.visible; if(announcement.textContent!==a.text)announcement.textContent=a.text;}
       if(encounter.view().phase==='recover'){motion.resetActions();skills.resetTransient();}
-      if(encounter.view().phase==='recover')notice('Recover vitality','Your study progress is unchanged. Recover or use relaxed mode.',[['Recover',()=>{encounter.recover();close();}],['Relaxed recovery',()=>{encounter.setRelaxed(true);encounter.recover();close();}],['Exit session',exit]]);
+      if(encounter.view().phase==='recover')notice('Recover vitality','Your study progress is unchanged. Recover or use relaxed mode.',[['Recover',()=>{encounter.recover();close();}],['Relaxed recovery',()=>{setArenaDifficulty('Relaxed');encounter.recover();close();}],['Exit session',exit]]);
     }else if(encounter.view().phase==='victory'&&!document.hidden&&!latest?.encounter?.paused&&!failed){t+=dt;if((reducedMotion||t-victoryTime>.9)&&overlay.hidden)showCompletion();}
     if(!failed){try{scene.render({player,boss,t,camera:camera.view(),reducedMotion,...motion.view(),...skills.view(),victory:encounter.view().phase==='victory'?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},encounter.view());}catch(e){error(e instanceof Error?e.message:'Unable to render arena.');}}
     drawHud();frame=requestAnimationFrame(loop);

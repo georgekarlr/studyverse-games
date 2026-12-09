@@ -55,7 +55,7 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
    }
    if(!familiars.tick(dt))resetTransient();
  }
- return {use,reward,receive,tick,canGuardian,markGuardian,resetTransient,familiarTarget:()=>familiars.nearest(player),dispelFamiliar:id=>familiars.dispel(id,player),motionPacing:()=>guardianPacing(difficulty,phase),playerPacing:()=>({move:awaken>0?ABILITY_RULES.awakenMove:1,tempo:awaken>0?ABILITY_RULES.awakenTempo:1}),hitScale:()=> (awaken>0?ABILITY_RULES.awakenPower:1)*(shield>0?.5:1),setDifficulty(v){if(Object.hasOwn(DIFFICULTIES,v)){difficulty=v;familiars.trim(config().cap);}},view(){return {heroCooldowns:hero.view(),guardianCooldowns:guardian.view(),difficulty,energy,barrier,awaken,blockedFlash,shield,phase,dashing:!!dash,summons:familiars.view(),effects:effects.map(e=>({...e})),specialWarning:pending?{...pending}:null};}};
+ return {use,reward,receive,tick,canGuardian,markGuardian,resetTransient,phase:()=>phase,familiarTarget:()=>familiars.nearest(player),dispelFamiliar:id=>familiars.dispel(id,player),motionPacing:()=>guardianPacing(difficulty,phase),playerPacing:()=>({move:awaken>0?ABILITY_RULES.awakenMove:1,tempo:awaken>0?ABILITY_RULES.awakenTempo:1}),hitScale:()=> (awaken>0?ABILITY_RULES.awakenPower:1)*(shield>0?.5:1),setDifficulty(v){if(Object.hasOwn(DIFFICULTIES,v)){difficulty=v;familiars.trim(config().cap);}},view(){return {heroCooldowns:hero.view(),guardianCooldowns:guardian.view(),difficulty,energy,barrier,awaken,blockedFlash,shield,phase,dashing:!!dash,summons:familiars.view(),effects:effects.map(e=>({...e})),specialWarning:pending?{...pending}:null};}};
 }
 export function createSkillBar(activate){
  const root=document.createElement('div');root.className='ba-ability-controls';
