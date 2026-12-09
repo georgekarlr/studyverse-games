@@ -1,6 +1,7 @@
 import './styles.css';
 import './study-standard.css';
 import './arena-ux.css';
+import './arena-materials.css';
 import {createArenaHud,createEncounterStatus,renderArenaDetails,renderArenaGuide} from './arena-ux.js';
 import {iconButton} from './arena-icons.js';
 import {DEFAULT_ARENA_DIFFICULTY,DIFFICULTY_DESCRIPTIONS} from './arena-difficulty.js';
@@ -19,7 +20,7 @@ import {createAdaptiveQuality} from './arena-art.js';
 function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 function button(label,fn){const e=element('button','',label);e.type='button';e.onclick=fn;return e;}
 export function renderSession(ctx){
-  const root=element('main','ba-root'),canvas=element('canvas','ba-scene');
+  const root=element('main','ba-root ba-celestial-materials'),canvas=element('canvas','ba-scene');
   canvas.setAttribute('aria-label','Celestial guardian 3D arena. Move with WASD or arrow keys, Attack with Space or F, rotate camera with Q or E.');canvas.tabIndex=0;
   const hud=createArenaHud(),controlsBar=element('div','ba-controls'),settings=element('div','ba-settings');
   const overlay=element('div','ba-overlay'),panel=element('section','ba-panel');
@@ -39,7 +40,7 @@ export function renderSession(ctx){
   function closeCamera(focus=false){cameraOpen=false;cameraPanel.close();cameraButton.setAttribute('aria-expanded','false');if(focus){cameraButton.focus({preventScroll:true});drawHud();}}
   function blocking(){return cameraOpen||paused||failed||document.hidden||Boolean(latest?.encounter?.paused)||!overlay.hidden||encounter.view().phase!=='arena';}
   function open(){if(cameraOpen)closeCamera();if(overlay.hidden){priorFocus=document.activeElement;audio.cue('open');}audio.setActive(false);overlay.hidden=false;controlsBar.inert=true;settings.inert=true;canvas.inert=true;input?.release();panel.focus({preventScroll:true});}
-  function close(){menuOpen=false;infoOpen=false;panel.setAttribute('aria-label','Study or game controls');overlay.hidden=true;controlsBar.inert=false;settings.inert=false;canvas.inert=false;clearStudyPresentation(panel);panel.replaceChildren();if(priorFocus instanceof HTMLElement&&priorFocus.isConnected&&!priorFocus.closest('[hidden]'))priorFocus.focus({preventScroll:true});else canvas.focus({preventScroll:true});drawHud();}
+  function close(){menuOpen=false;infoOpen=false;panel.classList.remove('ba-world-panel');panel.setAttribute('aria-label','Study or game controls');overlay.hidden=true;controlsBar.inert=false;settings.inert=false;canvas.inert=false;clearStudyPresentation(panel);panel.replaceChildren();if(priorFocus instanceof HTMLElement&&priorFocus.isConnected&&!priorFocus.closest('[hidden]'))priorFocus.focus({preventScroll:true});else canvas.focus({preventScroll:true});drawHud();}
   function notice(title,text,actionsList){
     clearStudyPresentation(panel);panel.replaceChildren(element('h2','',title),element('p','',text));for(const [label,fn] of actionsList)panel.append(button(label,fn));open();
   }
@@ -85,7 +86,7 @@ export function renderSession(ctx){
   function resumeMenu(){paused=false;close();canvas.focus({preventScroll:true});drawHud();}
   function showMenu(){
     if(blocking())return;
-    paused=true;menuOpen=true;
+    paused=true;menuOpen=true;panel.classList.add('ba-world-panel');
     clearStudyPresentation(panel);const menuHeader=element('header','ba-info-header'),heading=element('h2','','Game paused'),resume=button('Resume',resumeMenu);resume.classList.add('ba-ux-primary');menuHeader.append(heading,resume);panel.replaceChildren(menuHeader,element('p','ba-ux-muted','Arena paused. The optional StudyVerse timer may continue.'));panel.setAttribute('aria-label','Arena settings');open();panel.scrollTop=0;
     const options=element('div','ba-ux-menu-options');
     const field=element('label','ba-ux-field','Graphics quality'),quality=element('select');quality.setAttribute('aria-label','Graphics quality');
@@ -100,7 +101,7 @@ export function renderSession(ctx){
     const footer=element('div','ba-ux-menu-footer'),exitButton=button('Exit session',exit);footer.append(exitButton);
     const details=renderArenaDetails(skills.view());panel.append(options,renderControlSettings(controlSettings),details,footer);resume.focus({preventScroll:true});
   }
-  function showInfo(){if(blocking()||!canUse())return;paused=true;infoOpen=true;clearStudyPresentation(panel);const header=element('header','ba-info-header'),done=button('Close',resumeMenu);done.classList.add('ba-ux-primary');header.append(element('h2','','Arena information'),done);panel.replaceChildren(header,renderArenaGuide(HERO_SKILLS,skills.view(),latest));panel.setAttribute('aria-label','Arena information');open();panel.scrollTop=0;done.focus({preventScroll:true});}
+  function showInfo(){if(blocking()||!canUse())return;paused=true;infoOpen=true;panel.classList.add('ba-world-panel');clearStudyPresentation(panel);const header=element('header','ba-info-header'),done=button('Close',resumeMenu);done.classList.add('ba-ux-primary');header.append(element('h2','','Arena information'),done);panel.replaceChildren(header,renderArenaGuide(HERO_SKILLS,skills.view(),latest));panel.setAttribute('aria-label','Arena information');open();panel.scrollTop=0;done.focus({preventScroll:true});}
   const cameraButton=button('Camera',()=>{if(cameraOpen){closeCamera(true);return;}if(blocking()||!canUse())return;cameraOpen=true;cameraButton.setAttribute('aria-expanded','true');input?.release();cameraPanel.open();drawHud();});iconButton(cameraButton,'camera','Camera configuration');cameraButton.setAttribute('aria-expanded','false');
   const pause=iconButton(button('Menu',showMenu),'menu','Game menu');pause.setAttribute('aria-keyshortcuts','P');const info=iconButton(button('Information',showInfo),'info','Arena information');settings.append(cameraButton,pause,info);
   function menuKey(e){
