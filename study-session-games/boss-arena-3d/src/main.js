@@ -57,14 +57,16 @@ export function renderSession(ctx){
     drawHud();
   }
   function studyHit(){
-    if(!encounter.hit(skills.hitScale()))return false;
+    const shielded=skills.absorbGuardianHit();
+    if(!encounter.hit(skills.hitScale(),{shielded}))return false;
+    audio.cue(shielded?'aegis':'pulse');
     const phase=encounter.view().phase;
     if(phase==='question')studyFlow.question();
     if(phase==='victory'){skills.resetTransient();victoryTime=t;}
     return phase==='arena';
   }
   const skills=createArenaSkills({player,boss,heal:amount=>encounter.heal(amount),damage:amount=>{encounter.drain(0,amount);return encounter.view().phase==='arena';}});
-  const motion=createArenaMotion({player,boss,onHit:()=>{audio.cue('pulse');return studyHit();},onDamage:skills.receive,guardianReady:skills.canGuardian,guardianUsed:skills.markGuardian,getPacing:skills.motionPacing,getPlayerPacing:skills.playerPacing,getFamiliarTarget:skills.familiarTarget,onFamiliar:id=>{if(skills.dispelFamiliar(id))audio.cue('pulse');}});
+  const motion=createArenaMotion({player,boss,onHit:studyHit,onDamage:skills.receive,guardianReady:skills.canGuardian,guardianUsed:skills.markGuardian,getPacing:skills.motionPacing,getPlayerPacing:skills.playerPacing,getFamiliarTarget:skills.familiarTarget,onFamiliar:id=>{if(skills.dispelFamiliar(id))audio.cue('pulse');}});
   function setArenaDifficulty(value){if(!Object.hasOwn(DIFFICULTIES,value))return;if(value!=='Relaxed')lastActiveDifficulty=value;skills.setDifficulty(value);encounter.setRelaxed(value==='Relaxed');drawHud();}
   function activate(id){if(!blocking()&&canUse()){if(skills.use(id,input?.read(0)))audio.cue(id==='barrier'?'aegis':id==='awakening'?'ascension':'skill');drawHud();}}
   const skillBar=createSkillBar(activate);rightDock.append(skillBar.root);skillBar.root.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});

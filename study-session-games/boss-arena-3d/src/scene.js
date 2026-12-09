@@ -187,16 +187,21 @@ export function createScene(canvas,onLost){
     if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const brightness=ga.kind==='smash_warning'?.6+ga.progress:1.5*(1-ga.progress);for(const side of [-1,1])draw('facet',transform(boss.x+side*1.1*Math.cos(boss.heading),2.55,boss.z-side*1.1*Math.sin(boss.heading),.24,.32,.24),[1,.44,.1],brightness);}
     if(world.phase===3){for(const side of [-1,1])draw('crystal',transform(boss.x+side*.75,4.2,boss.z,.19,.47,.19,world.reducedMotion?0:t*.2),'gold',.8);}
     if(world.awaken>0){for(const side of [-1,1]){const a=player.heading;const root=transform(player.x,1.4,player.z,1,1,1,a);for(let i=0;i<3;i++)part(root,'crystal','gold',side*(.55+i*.22),.25+i*.22,-.35,.10,.40,.10,0,0,-side*.55,.85);}}
-    // Draw the translucent shield last, after opaque scene objects. No floor effects.
-
-    if(world.shield>0)draw('ring',transform(boss.x,1.8,boss.z,2.2,.3,2.2),'purple',1.1);
+    const aegis=world.guardianAegis,showAegis=Boolean(aegis)&&settings.phase!=='victory';
+    // Charging crystals remain above the guardian, never on the floor.
+    if(showAegis&&!aegis.active){const count=world.reducedMotion?2:3;for(let i=0;i<count;i++){const a=i*2*Math.PI/count+(world.reducedMotion?0:t*.65),r=1.05;draw('crystal',transform(boss.x+Math.cos(a)*r,4.25,boss.z+Math.sin(a)*r,.10,.17+.14*aegis.progress,.10,a),'ivory',.20+.45*aegis.progress);}}
     for(const f of world.summons||[])renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit});
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),'purple',1.2);}
     for(const e of world.effects||[]){const life=Math.max(0,e.remaining/e.duration),color=e.kind==='heal'||e.kind==='barrier'?'cyan':'purple';draw('facet',transform(e.x,1.2+(1-life)*.6,e.z,.16,.25,.16),color,life);}
     if(!world.reducedMotion)for(let i=0;i<budget.particles;i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('ball',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
-    if(world.barrier>0){
+    // Translucent magical domes after the opaque scene. No ground expansion.
+    const domes=[];
+    if(showAegis&&aegis.active)domes.push({x:boss.x,y:2.15,z:boss.z,sx:2.0,sy:2.25,sz:1.9,color:'violet',glow:aegis.flash>0?.95:.36,alpha:aegis.flash>0?.50:.26});
+    if(world.barrier>0)domes.push({x:player.x,y:1.12,z:player.z,sx:1.05,sy:1.12,sz:1.05,color:'cyan',glow:world.blockedFlash>0?1.15:.42,alpha:world.blockedFlash>0?.58:.29});
+    if(domes.length){
+      const distance=d=>Math.hypot(d.x-eye[0],d.y-eye[1],d.z-eye[2]);domes.sort((a,b)=>distance(b)-distance(a));
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-      try{draw('ball',transform(player.x,1.12,player.z,1.05,1.12,1.05),'cyan',world.blockedFlash>0?1.15:.42,.12,0,world.blockedFlash>0?.58:.29);}
+      try{for(const d of domes)draw('ball',transform(d.x,d.y,d.z,d.sx,d.sy,d.sz),d.color,d.glow,.12,0,d.alpha);}
       finally{gl.depthMask(true);gl.disable(gl.BLEND);}
     }
   }

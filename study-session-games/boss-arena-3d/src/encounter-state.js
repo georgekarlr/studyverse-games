@@ -8,10 +8,11 @@ export function createEncounter(){
     eligible=next?.eligible===true;perfect=eligible&&next?.perfect===true;
     if(!eligible)guardian=Math.max(1,guardian);
   }
-  function hit(scale=1){
+  function hit(scale=1,{shielded=false}={}){
     if(phase!=='arena')return false;
     beat++;
-    guardian=Math.max(eligible?0:1,guardian-7*power*Math.max(.25,Math.min(2,Number.isFinite(scale)?scale:1)));
+    // Aegis prevents local vitality loss, but question charge remains available.
+    if(!shielded)guardian=Math.max(eligible?0:1,guardian-7*power*Math.max(.25,Math.min(2,Number.isFinite(scale)?scale:1)));
     if(eligible&&guardian===0){phase='victory';return true;}
     if(!eligible&&++charge===3){charge=0;phase='question';feedbackApplied=false;}
     return true;

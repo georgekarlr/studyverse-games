@@ -117,3 +117,10 @@
 .ba-camera-panel label>output{font-weight:650}
 @media(prefers-reduced-motion:reduce){.ba-root button.ba-round-control:active:not(:disabled){transform:none}}
 .ba-root.ba-reduced-motion button.ba-round-control:active:not(:disabled){transform:none}
+
+/* Tiny label-free guardian protection indicator, beside the study charge dots. */
+.ba-guardian-aegis{display:flex;align-items:center;gap:3px;color:#f5d58b}
+.ba-guardian-aegis.active{color:#d2b1ff}
+.ba-guardian-aegis .ba-icon{width:13px;height:13px}
+.ba-guardian-aegis-track{width:21px;height:3px;border-radius:5px;background:#465268;overflow:hidden;box-shadow:0 1px 2px #0008}
+.ba-guardian-aegis-fill{display:block;height:100%;width:var(--aegis-fill,0%);background:currentColor;border-radius:5px}

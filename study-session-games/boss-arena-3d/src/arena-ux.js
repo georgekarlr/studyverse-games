@@ -16,7 +16,8 @@ function meter(name,cls){
 export function createArenaHud(){
  const root=node('div','ba-ux-hud'),health=meter('Hero vitality','hero'),guardian=meter('Guardian vitality','guardian'),completion=meter('Study completion','completion');
  const right=node('div','ba-hud-right'),meta=node('div','ba-hud-meta'),charge=node('div','ba-ux-charge'),dots=Array.from({length:3},()=>node('span','ba-ux-dot'));
- charge.setAttribute('role','img');charge.append(...dots);meta.append(charge);right.append(guardian.root,completion.root,meta);
+ const aegis=node('div','ba-guardian-aegis'),aegisTrack=node('span','ba-guardian-aegis-track'),aegisFill=node('span','ba-guardian-aegis-fill');aegisTrack.append(aegisFill);aegis.append(arenaIcon('barrier'),aegisTrack);aegis.setAttribute('role','meter');aegis.setAttribute('aria-valuemin','0');aegis.setAttribute('aria-valuemax','100');aegis.hidden=true;
+ charge.setAttribute('role','img');charge.append(...dots);meta.append(aegis,charge);right.append(guardian.root,completion.root,meta);
  const live=node('p','ba-ux-sr');live.setAttribute('role','status');live.setAttribute('aria-live','polite');root.append(health.root,right,live);
  let previous='';
  return {root,statusSlot:meta,update(v,s,skills={}){
@@ -24,7 +25,9 @@ export function createArenaHud(){
   health.set(v.health,100,v.relaxed?'Relaxed mode':skills.barrier>0?'Aegis active':'');
   health.root.classList.toggle('low',v.health<=25&&!v.relaxed);health.root.classList.toggle('caution',v.health>25&&v.health<=50&&!v.relaxed);health.root.classList.toggle('protected',skills.barrier>0);
   guardian.set(v.guardian,v.maximum,v.eligible?'Study requirement complete':'Study shield active');
-  guardian.root.classList.toggle('protected',skills.shield>0);
+  const shield=skills.guardianAegis,showShield=Boolean(shield)&&v.phase!=='victory';
+  guardian.root.classList.toggle('protected',showShield&&shield.active);aegis.hidden=!showShield;
+  if(showShield){const percent=Math.round(Math.max(0,Math.min(1,shield.progress))*100);const label=shield.active?'Guardian Aegis active':'Guardian Aegis recharging';aegis.classList.toggle('active',shield.active);aegis.style.setProperty('--aegis-fill',percent+'%');aegis.setAttribute('aria-label',label);aegis.setAttribute('aria-valuenow',String(percent));aegis.setAttribute('aria-valuetext',Math.ceil(shield.remaining)+' seconds remaining');aegis.title=label+' · '+Math.ceil(shield.remaining)+'s';}
   // Completion bar is based on public host progress, not arena actions.
   // Keep the final sliver unfilled until the host confirms eligibility.
   const display=e?.eligible?total:Math.min(answered,total*.98);
@@ -60,8 +63,9 @@ export function renderArenaDetails(sk){
  const details=node('details','ba-arena-details'),summary=node('summary','','Arena details');details.append(summary);
  const familiars=sk.summons.filter(f=>f.state!=='disperse');
  details.append(node('p','','Familiars: '+(familiars.length?familiars.map(f=>f.kind+' '+f.health+'/'+f.maximum).join(' · '):'None')));
- const names={orb:'Magic orb',smash:'Magic pulse',step:'Celestial step',shield:'Guardian shield',summon:'Summon familiars'};
+ const names={orb:'Magic orb',smash:'Magic pulse',step:'Celestial step',summon:'Summon familiars'};
  const rows=node('dl','ba-detail-list');
+ if(sk.guardianAegis){const shield=sk.guardianAegis,row=node('div');row.append(node('dt','','Guardian Aegis'),node('dd','',(shield.active?'Active':'Recharging')+' · '+Math.ceil(shield.remaining)+'s'));rows.append(row);}
  for(const [id,left] of Object.entries(sk.guardianCooldowns)){const row=node('div');row.append(node('dt','',names[id]||id),node('dd','',left>0?Math.ceil(left)+'s':'Ready'));rows.append(row);}
  details.append(rows);return details;
 }
@@ -72,7 +76,7 @@ export function renderArenaGuide(skills,view,state){
  const section=(title,body)=>{const e=node('section','ba-info-section');e.append(node('h3','',title));if(body)e.append(node('p','',body));root.append(e);return e;};
  section('Objective','Complete the study session to remove the guardian’s study protection. Three qualifying arena actions open a question. Answer, review the feedback and continue. The trusted session decides when you can finish.');
  const hud=section('Read the HUD');
- for(const [cls,text] of [['hero','Green, upper left — your vitality. Amber and red indicate lower vitality; a cyan rim indicates Aegis protection.'],['guardian','Purple, upper right — guardian vitality. A bright rim indicates a temporary guardian shield.'],['completion','Gold, below guardian — study completion. The last part fills only when the session confirms eligibility, then the bar turns green.']]){
+ for(const [cls,text] of [['hero','Green, upper left — your vitality. Amber and red indicate lower vitality; a cyan rim indicates Aegis protection.'],['guardian','Purple, upper right — guardian vitality. The tiny shield indicator shows active Aegis or recharge.'],['completion','Gold, below guardian — study completion. The last part fills only when the session confirms eligibility, then the bar turns green.']]){
   const row=node('div','ba-info-legend');row.append(node('span','ba-info-swatch '+cls),node('span','',text));hud.append(row);
  }
  hud.append(node('p','','Three tiny dots indicate question charge. An exclamation mark indicates a magical preparation cue. The middle of the arena stays clear.'));
@@ -82,6 +86,7 @@ export function renderArenaGuide(skills,view,state){
   const row=node('div','ba-info-skill'),text=node('div','');const icon=node('span','ba-info-icon');icon.append(arenaIcon(s.id));text.append(node('strong','',s.name),node('p','',s.description+' Cooldown: '+s.cooldown+' seconds.'));row.append(icon,text);all.append(row);
  }
  all.append(node('p','','A large number on a circle is its remaining cooldown in seconds. A bright ring indicates readiness; a highlighted inner rim indicates an active ability. A dimmed Ascension icon and gold progress ring indicate charging. Energy comes from accepted study feedback.'));
+ section('Guardian Aegis','The guardian has a repeating magical protection cycle: 3 seconds active, then 2 seconds recharging. The violet dome indicates protection; golden floating crystals indicate recharge. Aegis prevents local guardian vitality loss while active, but qualifying arena actions still build study question charge. The cycle pauses when arena gameplay pauses.');
  section('Progress & difficulty','Hard is the starting difficulty. Hard and Legendary have stronger magical effects and less time between guardian abilities. Choose Normal or Relaxed in the menu for a gentler experience. Relaxed prevents vitality loss and offers Study Assist. Recovery preserves accepted study progress. In this guide, arena movement and ability timers pause; the StudyVerse session timer may continue.');
  section('Keyboard controls','WASD / arrows: move. Space / F: main action. Shift: Dash. 1: Blink. 2: Aegis Shield. 3: Heal. R: Ascension. Q / E: camera rotation. P: menu. Escape: close information or camera.');
  const now=section('Current session',state?.encounter?(state.encounter.mode==='mastery'?'Mastery':'Completion')+' · '+state.answeredCount+' / '+state.total+' studied':'Preparing session');
