@@ -11,6 +11,7 @@ import {createCelestialVisualMeshes,renderCastFocus,renderHeroMantle,decorateTem
 import {heroMaterials,renderHeroDetails,guardianMaterials,renderGuardianPhase} from './arena-character-style.js';
 import {createSanctumMeshes,buildSanctum,renderSanctumAtmosphere} from './arena-sanctum.js';
 import {renderRadiance} from './arena-radiance.js';
+import {heroMobilityPose,guardianMobilityPose} from './arena-mobility-visuals.js';
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -120,7 +121,8 @@ function createRenderer(canvas){
     const pose=locomotionPose(t,animation.moving,-1,gaitOptions),sway=pose.arm,bob=pose.bob+pose.breath*.2;
     const swing=animation.swing,cast=animation.castPose||playerCastPose(swing?.index,swing?.progress,gaitOptions),action=cast.energy;
     const ascended=animation.awaken>0,m=heroMaterials(ascended),color=ascended?'gold':PLAYER_COMBO[swing?.index]?.color||'cyan';
-    const root=transform(actor.x,bob+cast.lift,actor.z,1,1,1,actor.heading+cast.yaw+pose.twist,cast.lean,cast.roll);
+    const mobility=heroMobilityPose(animation);
+    const root=transform(actor.x,bob+cast.lift+mobility.lift,actor.z,1,1,1,actor.heading+cast.yaw+pose.twist,cast.lean+mobility.lean,cast.roll);
     // Stable contact shadow stays on the floor when the character animates.
     draw('floor',transform(actor.x,.015,actor.z,.53,1,.42,actor.heading),'dark');
     // Layered silhouette, articulated legs and arms with armor plates.
@@ -136,7 +138,7 @@ function createRenderer(canvas){
     for(const side of [-1,1]){
       const gait=locomotionPose(t,animation.moving,side,gaitOptions);
       const casting=side===1&&(swing||action>.02);
-      const shoulder=childJoint(root,{x:side*.37,y:1.49,ry:casting?cast.armYaw:0,rx:gait.arm*(1-action*.75)+(casting?cast.armPitch:cast.offArm),rz:side*.20+(casting?cast.armRoll:cast.roll*.5)});
+      const shoulder=childJoint(root,{x:side*.37,y:1.49,ry:casting?cast.armYaw:0,rx:gait.arm*(1-action*.75)+(casting?cast.armPitch:cast.offArm)+mobility.arm,rz:side*.20+(casting?cast.armRoll:cast.roll*.5)});
       const elbow=childJoint(shoulder,{y:-.34,rx:gait.elbow*(1-action*.5)+(casting?cast.elbow:0)});
       part(shoulder,'shoulder',m.helm,0,0,0,.21,.19,.24,0,0,0,0,.74);
       if(budget.detail)part(shoulder,'shoulder',ascended?'gold':'blue',side*.06,.035,.015,.145,.12,.17,0,0,side*.12,.04,.65);
@@ -147,7 +149,7 @@ function createRenderer(canvas){
       if(budget.detail)part(hand,'facet',m.trim,-side*.085,-.015,.035,.045,.065,.044,0,0,side*.22,.02,.65);
       if(swing&&casting)renderCastFocus(elbow,swing,cast,color,{part,detail:budget.detail,reducedMotion:animation.reducedMotion});
       const hip=childJoint(root,{x:side*.15,y:.82,rx:gait.hip*(1-action*.6)+side*cast.hip});
-      const knee=childJoint(hip,{y:-.39,rx:gait.knee*(1-action*.5)+cast.knee});
+      const knee=childJoint(hip,{y:-.39,rx:gait.knee*(1-action*.5)+cast.knee+mobility.knee});
       part(hip,'ball',m.soft,0,-.19,0,.13,.28,.14);
       part(knee,'ball','silver',0,0,.035,.155,.15,.14,0,0,0,0,.65);
       part(knee,'greave',m.plate,0,-.18,0,.12,.24,.12,0,0,0,0,.5);
@@ -159,9 +161,10 @@ function createRenderer(canvas){
     const scale=animation.victory?Math.max(.05,1-animation.victory):1,m=guardianMaterials(animation.phase||1);
     const action=animation.guardianAction||{kind:'idle',progress:0};
     const pose=locomotionPose(t,animation.bossMoving,-1,{guardian:true,reducedMotion:animation.reducedMotion,gaitPhase:animation.gaitPhase});
-    const lift=action.kind==='smash_warning'?-2.2*action.progress:action.kind==='smash_effect'?-2.2*(1-action.progress):action.kind==='orb_warning'?-1.2*action.progress:action.kind==='orb_release'?-1.2*(1-action.progress):action.kind==='dash_warning'||action.kind==='blink_warning'?-.65*action.progress:action.kind==='dash_travel'?-1.0:0;
-    const actionLean=action.kind==='orb_warning'?-.12*action.progress:action.kind==='orb_release'?.14*(1-action.progress):action.kind==='smash_warning'?-.10*action.progress:action.kind==='smash_effect'?.20*(1-action.progress):action.kind==='dash_warning'?-.12*action.progress:action.kind==='dash_travel'?.21:0;
-    const root=transform(actor.x,pose.bob+pose.breath,actor.z,scale,scale,scale,actor.heading,actionLean);
+    const lift=action.kind==='smash_warning'?-2.2*action.progress:action.kind==='smash_effect'?-2.2*(1-action.progress):action.kind==='orb_warning'?-1.2*action.progress:action.kind==='orb_release'?-1.2*(1-action.progress):action.kind==='dash_warning'||action.kind==='blink_warning'?-.65*action.progress:0;
+    const actionLean=action.kind==='orb_warning'?-.12*action.progress:action.kind==='orb_release'?.14*(1-action.progress):action.kind==='smash_warning'?-.10*action.progress:action.kind==='smash_effect'?.20*(1-action.progress):action.kind==='dash_warning'?-.12*action.progress:0;
+    const mobility=guardianMobilityPose(animation);
+    const root=transform(actor.x,pose.bob+pose.breath+mobility.lift*2,actor.z,scale,scale,scale,actor.heading,actionLean+mobility.lean);
     const pulse=animation.reducedMotion?.65:.6+.25*Math.sin(t*2.2);
     draw('floor',transform(actor.x,.012,actor.z,1.65*scale,1,1.2*scale,actor.heading),'dark');
     part(root,'ball','slate',0,2.04,0,.84,1.22,.63);
@@ -177,7 +180,7 @@ function createRenderer(canvas){
       part(root,'facet',m.core,side*.17,3.57,.46,.09,.065,.06,0,0,0,1.0);
       part(root,'spike','gold',side*.35,3.98,0,.16,.39,.15,0,0,-side*.35,0,.65);
       const gait=locomotionPose(t,animation.bossMoving,side,{guardian:true,reducedMotion:animation.reducedMotion,gaitPhase:animation.gaitPhase});
-      const arm=childJoint(root,{x:side*1.08,y:2.82,rx:lift+gait.arm,rz:side*.20});
+      const arm=childJoint(root,{x:side*1.08,y:2.82,rx:lift+gait.arm+mobility.arm,rz:side*.20});
       const elbow=childJoint(arm,{y:-.64,rx:action.kind==='idle'?gait.elbow:0});
       part(arm,'shoulder',m.plate,0,0,0,.52,.5,.49,0,0,0,0,.35);
       part(arm,'facet',m.core,side*.25,.32,0,.20,.42,.24,0,0,side*.25,.45);
@@ -186,7 +189,7 @@ function createRenderer(canvas){
       part(elbow,'facet',m.plate,0,-.39,.04,.41,.48,.38);
       part(elbow,'facet',m.core,0,-.51,.37,.18,.21,.12,0,0,0,.6);
       const leg=childJoint(root,{x:side*.48,y:1.6,rx:gait.hip});
-      const knee=childJoint(leg,{y:-.69,rx:gait.knee});
+      const knee=childJoint(leg,{y:-.69,rx:gait.knee+mobility.knee});
       part(leg,'facet',m.plate,0,-.39,0,.41,.48,.44,0,0,0,0,.35);
       part(knee,'facet','slate',0,-.49,.06,.39,.48,.44);
       part(knee,'ball','gold',0,-.70,.21,.46,.20,.60,0,0,0,0,.6);

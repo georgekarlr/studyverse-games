@@ -1,5 +1,6 @@
 // Bounded, presentation-only magic and phase accents. No simulation mutations.
 import {transform} from './math3d.js';
+import {renderMobilityEcho} from './arena-mobility-visuals.js';
 const unit=x=>Math.max(0,Math.min(1,x||0));
 const tint=kind=>kind==='heal'||kind==='barrier'||kind==='dash'||kind==='blink'?'cyan':kind==='awakening'||kind==='convergence'?'gold':kind==='shieldImpact'?'violet':'ice';
 export function renderRadiance({world,draw,detail}){
@@ -17,13 +18,13 @@ export function renderRadiance({world,draw,detail}){
  const ga=world.guardianAction;
  if(ga&&!world.victory){
   const preparing=ga.kind==='dash_warning'||ga.kind==='blink_warning',travelling=ga.kind==='dash_travel'||ga.kind==='blink_travel';
-  if(preparing||travelling){
-   const blink=ga.kind.startsWith('blink'),c=blink?'violet':'gold',q=unit(ga.progress),r=preparing?.60+.35*q:.82;
+  if(preparing){
+   const c=ga.kind==='blink_warning'?'violet':'gold',q=unit(ga.progress),r=.60+.35*q;
    draw('energyArc',transform(boss.x,2.65,boss.z,r,r,r,0,Math.PI/2,reducedMotion?0:q*.8),c,.65+.35*q,.25);
-   if(travelling&&ga.origin&&!reducedMotion){
-    draw('energyArc',transform(ga.origin.x,2.25,ga.origin.z,.80,.80,.80,0,Math.PI/2,0),c,(1-q)*.8,.25);
-    if(detail>0&&!blink)for(let i=1;i<=3;i++){const a=i*.20;draw('facet',transform(boss.x+(ga.origin.x-boss.x)*a,2.2,boss.z+(ga.origin.z-boss.z)*a,.09,.20,.09),c,(1-a)*.6,.25);}
-   }
+  }else if(travelling&&ga.origin){
+   const kind=ga.kind==='blink_travel'?'blink':'dash',q=unit(ga.progress);
+   renderMobilityEcho(draw,kind,ga.origin,1-q,2,reducedMotion,detail);
+   if(kind==='blink')renderMobilityEcho(draw,kind,boss,1-q*.78,2,reducedMotion,detail);
   }
  }
  const shield=world.guardianAegis;
@@ -47,7 +48,7 @@ export function renderRadiance({world,draw,detail}){
   if(life<=0)continue;
   const y=1.15+(reducedMotion?0:progress*.65);
   if(e.kind==='dash'||e.kind==='blink'){
-   draw('energyArc',transform(e.x,y,e.z,.35+.35*progress,.62,.38,0,0,reducedMotion?0:progress*1.1),c,life*.7,.15);
+   renderMobilityEcho(draw,e.kind,e,life,1,reducedMotion,detail);continue;
   }else if(e.kind==='heal'||e.kind==='barrier'||e.kind==='awakening'){
    const r=e.kind==='awakening'?.95:.65;
    draw('energyArc',transform(e.x,y,e.z,r,r,r,0,Math.PI/2,reducedMotion?0:t),c,life*.8,.2);
