@@ -45,8 +45,8 @@
 .ba-root .ba-skill-bar button.ba-skill.protected{background:radial-gradient(circle,#6dbbe6a0,#101e30e3)}
 .ba-orb-number{position:absolute;inset:0;display:grid;place-items:center;font-weight:750;font-size:clamp(19px,4.7cqw,31px);font-variant-numeric:tabular-nums;line-height:1;color:#f4f8ffcc;text-shadow:0 1px 4px #000c;pointer-events:none}
 .ba-root .ba-skill-bar button.ba-primary-action{grid-column:3;grid-row:2;width:var(--primary-size);height:var(--primary-size);min-height:58px;background:radial-gradient(circle at 40% 30%,#408fafd9,#143653ed 72%);border:2px solid #93d7fa;box-shadow:inset 0 0 0 4px #172e49aa,0 4px 12px #02061788;color:#e3f7ff}
-.ba-root .ba-primary-action.casting{border-color:#f2d895;color:#fff1c9}
-.ba-root .ba-primary-action.queued{box-shadow:inset 0 0 0 4px #172e49aa,0 0 9px #e9ce85a0}
+.ba-root .ba-skill-bar button.ba-primary-action.casting{border-color:#f2d895;color:#fff1c9}
+.ba-root .ba-skill-bar button.ba-primary-action.queued{box-shadow:inset 0 0 0 4px #172e49aa,0 0 9px #e9ce85a0}
 .ba-combo-pips{position:absolute;bottom:15%;left:18%;right:18%;display:flex;justify-content:center;gap:3px}
 .ba-combo-pip{width:5px;height:3px;border-radius:5px;background:#142d42}
 .ba-combo-pip.filled{background:#ffe0a0}
@@ -83,3 +83,5 @@
  .ba-root .ba-skill-bar button.ba-skill{width:clamp(44px,12cqh,58px);height:clamp(44px,12cqh,58px)}
  .ba-root .ba-skill-bar button.ba-primary-action{width:clamp(58px,17cqh,76px);height:clamp(58px,17cqh,76px)}
 }
+
+.ba-info-header{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:1;background:#112238;padding:3px 0 8px}.ba-info-header h2{font-size:18px}.ba-info-header button{flex:none}

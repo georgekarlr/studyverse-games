@@ -70,7 +70,7 @@ export function renderArenaGuide(skills,view,state){
  const section=(title,body)=>{const e=node('section','ba-info-section');e.append(node('h3','',title));if(body)e.append(node('p','',body));root.append(e);return e;};
  section('Objective','Complete the study session to remove the guardian’s study protection. Three qualifying arena actions open a question. Answer, review the feedback and continue. The trusted session decides when you can finish.');
  const hud=section('Read the HUD');
- for(const [cls,text] of [['hero','Green, upper left — your vitality.'],['guardian','Purple, upper right — guardian vitality.'],['completion','Gold, below guardian — study completion. The last part fills only when the session confirms eligibility.']]){
+ for(const [cls,text] of [['hero','Green, upper left — your vitality.'],['guardian','Purple, upper right — guardian vitality.'],['completion','Gold, below guardian — study completion. The last part fills only when the session confirms eligibility, then the bar turns green.']]){
   const row=node('div','ba-info-legend');row.append(node('span','ba-info-swatch '+cls),node('span','',text));hud.append(row);
  }
  hud.append(node('p','','Three tiny dots indicate question charge. An exclamation mark indicates a magical preparation cue. The middle of the arena stays clear.'));
@@ -80,7 +80,7 @@ export function renderArenaGuide(skills,view,state){
   const row=node('div','ba-info-skill'),text=node('div','');const icon=node('span','ba-info-icon');icon.append(arenaIcon(s.id));text.append(node('strong','',s.name),node('p','',s.description+' Cooldown: '+s.cooldown+' seconds.'));row.append(icon,text);all.append(row);
  }
  all.append(node('p','','A large number on a circle is its remaining cooldown in seconds. A bright outer ring indicates an active ability or readiness. The gold Ascension ring fills with energy earned from accepted study feedback.'));
- section('Progress & difficulty','Hard is the starting difficulty. Choose Normal, Relaxed or Legendary in the menu. Relaxed prevents vitality loss and offers Study Assist. Recovery preserves accepted study progress. In this guide, arena movement and ability timers pause; the StudyVerse session timer may continue.');
+ section('Progress & difficulty','Hard is the starting difficulty. Hard and Legendary have stronger magical effects and less time between guardian abilities. Choose Normal or Relaxed in the menu for a gentler experience. Relaxed prevents vitality loss and offers Study Assist. Recovery preserves accepted study progress. In this guide, arena movement and ability timers pause; the StudyVerse session timer may continue.');
  section('Keyboard controls','WASD / arrows: move. Space / F: main action. Shift: Dash. 1: Blink. 2: Aegis Shield. 3: Heal. R: Ascension. Q / E: camera rotation. P: menu. Escape: close information or camera.');
  const now=section('Current session',state?.encounter?(state.encounter.mode==='mastery'?'Mastery':'Completion')+' · '+state.answeredCount+' / '+state.total+' studied':'Preparing session');
  now.append(node('p','','Difficulty: '+view.difficulty+' · Phase '+view.phase+' · Ascension energy '+view.energy+'%'));

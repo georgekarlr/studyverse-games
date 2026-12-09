@@ -63,7 +63,7 @@ export function createSkillBar(activate){
  const live=document.createElement('span');live.className='ba-ux-sr';live.setAttribute('role','status');live.setAttribute('aria-live','polite');
  const bar=document.createElement('div');bar.className='ba-skill-bar';bar.setAttribute('aria-label','Special abilities');root.append(bar,live);
  const buttons=HERO_SKILLS.map(s=>{
-  const b=document.createElement('button');b.type='button';b.className='ba-skill ba-round-control';b.dataset.skill=s.id;
+  const b=document.createElement('button');b.type='button';b.className='ba-skill ba-round-control';b.dataset.skill=s.id;b.setAttribute('aria-keyshortcuts',s.key);
   const timer=document.createElement('span');timer.className='ba-orb-number';timer.setAttribute('aria-hidden','true');timer.hidden=true;
   b.append(arenaIcon(s.id),timer);b.onclick=()=>activate(s.id);bar.append(b);return {s,b,timer};
  });
