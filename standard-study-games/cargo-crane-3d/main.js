@@ -1,6 +1,7 @@
 // Supported Study Item Type: matching
 import { createSession } from './studyverse-session.js';
 import {createCargoScene} from './cargo-scene.js';
+import {gameplayKey,nativeActivation,restoreGameFocus} from './keyboard-controls.js';
 import { makeYard, newRun, sameCell, currentPairs, advanceCrane, brakeCrane, withinBay, tickTraffic, cargoAction, shipment } from './yard.js';
 
 async function start(){
@@ -35,6 +36,7 @@ async function start(){
   function reset(){if(!playable())return;stopHold();run=newRun(yard);target=null;announce('Yard reset. Deliver every cargo.');paint();}
   async function finish(){if(!playable())return;const answer=shipment(run);if(!answer)return;stopHold();paint();try{await session.submit(item,answer.pairs);announce(session.hosted?'Shipment submitted for StudyVerse checking.':'Sample shipment complete. No study grade recorded.');}catch(error){announce(error.message+' Use the StudyVerse session menu to retry.');}}
   function stopHold(){heldKeys.clear();pointers.clear();brakeCrane(run);}
+  function keyboardHelp(){return make('p','cc-help','Arrow keys / WASD move. Space grabs or releases; B brakes; I opens Manifest; M opens Map; R resets; Enter submits when all cargo is delivered; Esc closes information. Focused buttons retain normal Enter/Space activation.');}
   function manifest(){
     body.replaceChildren();
     body.append(make('p','cc-help','Match each cargo term to a delivery bay. Track any bay to highlight it; tracking does not check correctness.'));
@@ -44,7 +46,7 @@ async function start(){
     const pairs=currentPairs(run);
     for(const c of yard.cargo){const p=pairs.find(p=>p.left===c.id),destination=yard.bays.find(x=>x.id===p?.right);a.append(make('p','cc-entry','C'+c.number+' · '+c.label+(destination?' — Bay '+destination.number:run.holding===c.id?' — lifted':' — awaiting delivery')));}
     for(const x of yard.bays){const button=make('button','cc-entry','Bay '+x.number+' · '+x.label);button.type='button';button.setAttribute('aria-pressed',String(target===x.id));button.addEventListener('click',()=>{target=target===x.id?null:x.id;manifest();paint();const choices=body.querySelectorAll('button');choices[x.number-1]?.focus();});b.append(button);}
-    groups.append(a,b);body.append(groups);
+    groups.append(a,b);body.append(groups,keyboardHelp());
   }
   function map(){
     body.replaceChildren(make('p','cc-help','P = crane · F = forklift · B = bay · C = cargo · # = obstacle. The crossing lane is between cargo and bays.'));
@@ -53,11 +55,11 @@ async function start(){
       const p={x,y};row.push(sameCell(p,{x:Math.round(run.crane.x),y:Math.round(run.crane.y)})?'P':y===yard.lane&&x===Math.round(run.forkX)?'F':yard.blocks.some(b=>sameCell(b,p))?'#':yard.cargo.some(c=>sameCell(run.positions.get(c.id),p))?'C':yard.bays.some(b=>sameCell(b,p))?'B':y===yard.lane?'=':'.');
     }lines.push(row.join(' '));}
     body.append(make('pre','cc-map',lines.join('\n')));
-    body.append(make('p','cc-help','Hold arrows/WASD for smooth movement. Space grabs or releases, B brakes, I opens Manifest, M opens Map, R resets, Enter submits when all cargo is delivered. Exit returns to Study Standard.'));
+    body.append(keyboardHelp());
   }
-  function open(mode){if(run.submitted||dialog.open)return;stopHold();lastFocus=document.activeElement;dialog.querySelector('h2').textContent=mode==='map'?'Yard map':'Cargo manifest';if(mode==='map')map();else manifest();dialog.showModal();}
+  function open(mode){if(run.submitted||dialog.open)return;stopHold();lastFocus=document.activeElement;dialog.querySelector('h2').textContent=mode==='map'?'Yard map':'Cargo manifest';if(mode==='map')map();else manifest();dialog.showModal();$('[data-ui="close"]').focus({preventScroll:true});}
   function close(){if(dialog.open)dialog.close();}
-  dialog.addEventListener('close',()=>{if(lastFocus?.isConnected)lastFocus.focus();paint();});
+  dialog.addEventListener('close',()=>{restoreGameFocus(lastFocus,field);lastFocus=null;paint();});
   for(const [name,fn] of [['manifest',()=>open('manifest')],['map',()=>open('map')],['close',close],['resume',close],['grab',act],['reset',reset],['brake',stopHold],['exit',()=>{stopHold();session.exit().catch(error=>announce(error.message));}],['submit',finish]])$('[data-ui="'+name+'"]').addEventListener('click',fn);
   root.querySelectorAll('[data-move]').forEach(button=>{
     const vector=button.dataset.move.split(',').map(Number);
@@ -66,10 +68,21 @@ async function start(){
     button.addEventListener('click',e=>{if(e.detail===0)nudge(...vector);});
   });
   for(const type of ['pointerup','pointercancel'])window.addEventListener(type,event=>pointers.delete(event.pointerId));
-  const keys={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]};
-  const key=e=>e.key.length===1?e.key.toLowerCase():e.key;
-  function keydown(e){if(!playable()||e.ctrlKey||e.metaKey||e.altKey)return;const k=key(e);if(keys[k]){e.preventDefault();heldKeys.add(k);return;}if(e.repeat)return;if(k==='i'){e.preventDefault();open('manifest');}else if(k==='m'){e.preventDefault();open('map');}else if(k==='r'){e.preventDefault();reset();}else if(k==='b'){e.preventDefault();stopHold();}else if((k===' '||k==='Enter')&&document.activeElement?.tagName!=='BUTTON'){e.preventDefault();k===' '?act():finish();}}
-  function keyup(e){heldKeys.delete(key(e));}
+  const keys={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};
+  function keydown(e){
+    if(dialog.open){if(e.key==='Escape'){e.preventDefault();close();}return;}
+    if(!playable())return;
+    const k=gameplayKey(e);if(k===null)return;
+    if(Object.hasOwn(keys,k)){e.preventDefault();heldKeys.add(k);return;}
+    if(e.repeat||nativeActivation(e,k))return;
+    if(k==='i'){e.preventDefault();open('manifest');}
+    else if(k==='m'){e.preventDefault();open('map');}
+    else if(k==='r'){e.preventDefault();reset();}
+    else if(k==='b'){e.preventDefault();stopHold();}
+    else if(k===' '){e.preventDefault();act();}
+    else if(k==='enter'){e.preventDefault();if(!send.disabled)void finish();}
+  }
+  function keyup(e){if(typeof e.key==='string')heldKeys.delete(e.key.toLowerCase());}
   window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);
   window.addEventListener('blur',stopHold);window.addEventListener('pagehide',stopHold);document.addEventListener('visibilitychange',stopHold);
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(fit):null;
@@ -87,7 +100,7 @@ async function start(){
     if(!run.submitted)requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
-  announce('Open Manifest for all terms and bays. Move over cargo to grab it.');fit();
+  announce('Use arrows or WASD to move. Press I for Manifest and keyboard controls.');fit();field.focus({preventScroll:true});
 }
 
 start().catch(error=>{const status=document.querySelector('.cc-status');if(status)status.textContent=error.message;});
