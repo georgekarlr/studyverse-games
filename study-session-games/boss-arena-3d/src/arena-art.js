@@ -2,15 +2,17 @@
 import {playerCastPose} from './arena-combo.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function createPoseBlend(){
- let state=null,cast=null;
- return {reset(){state=null;cast=null;},update(world,dt){
+ let state=null,cast=null,heads=null;
+ return {reset(){state=null;cast=null;heads=null;},update(world,dt){
    const desired={moving:clamp(world.moving||0,0,1),bossMoving:clamp(world.bossMoving||0,0,1)};
    if(!state||world.reducedMotion)state=desired;
    else{const alpha=1-Math.exp(-12*clamp(dt||0,0,.1));for(const k of Object.keys(desired))state[k]+=(desired[k]-state[k])*alpha;}
    const next=playerCastPose(world.swing?.index,world.swing?.progress,{reducedMotion:world.reducedMotion});
    if(!cast||world.reducedMotion||!world.swing&&dt<=0)cast=next;
    else {const a=1-Math.exp(-30*clamp(dt,0,.05));for(const k of Object.keys(next))cast[k]+=(next[k]-cast[k])*a;}
-   return {...world,...state,castPose:{...cast}};
+   const nextHeads={player:world.player.heading,boss:world.boss.heading};
+   if(!heads||world.reducedMotion||dt<=0)heads=nextHeads;else{const a=1-Math.exp(-18*clamp(dt,0,.05));for(const k of Object.keys(nextHeads)){const delta=Math.atan2(Math.sin(nextHeads[k]-heads[k]),Math.cos(nextHeads[k]-heads[k]));heads[k]+=delta*a;}}
+   return {...world,...state,player:{...world.player,heading:heads.player},boss:{...world.boss,heading:heads.boss},castPose:{...cast}};
  }};
 }
 export function getVisualBudget(quality){
