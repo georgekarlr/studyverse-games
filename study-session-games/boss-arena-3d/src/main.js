@@ -5,7 +5,7 @@ import {createArenaHud} from './arena-ux.js';
 import {createArenaCamera,createCameraPanel} from './arena-camera.js';
 import {createArenaAudio} from './arena-audio.js';
 import {createArenaAnnouncements,renderCompletionSummary} from './arena-presentation.js';
-import {createArenaSkills,createSkillBar,DIFFICULTIES} from './arena-skills.js';
+import {createArenaSkills,createSkillBar,DIFFICULTIES,HERO_SKILLS} from './arena-skills.js';
 import {createEncounter} from './encounter-state.js';
 import {createControls} from './controls.js';
 import {createScene} from './scene.js';
@@ -62,8 +62,8 @@ export function renderSession(ctx){
     return phase==='arena';
   }
   const skills=createArenaSkills({player,boss,heal:amount=>encounter.heal(amount),damage:amount=>{encounter.drain(0,amount);return encounter.view().phase==='arena';}});
-  const motion=createArenaMotion({player,boss,onHit:()=>{audio.cue('pulse');return studyHit();},onDamage:skills.receive,guardianReady:skills.canGuardian,guardianUsed:skills.markGuardian,getPacing:skills.motionPacing,getFamiliarTarget:skills.familiarTarget,onFamiliar:id=>{if(skills.dispelFamiliar(id))audio.cue('pulse');}});
-  function activate(id){if(!blocking()&&canUse()){if(skills.use(id,input?.read(0)))audio.cue('skill');drawHud();}}
+  const motion=createArenaMotion({player,boss,onHit:()=>{audio.cue('pulse');return studyHit();},onDamage:skills.receive,guardianReady:skills.canGuardian,guardianUsed:skills.markGuardian,getPacing:skills.motionPacing,getPlayerPacing:skills.playerPacing,getFamiliarTarget:skills.familiarTarget,onFamiliar:id=>{if(skills.dispelFamiliar(id))audio.cue('pulse');}});
+  function activate(id){if(!blocking()&&canUse()){if(skills.use(id,input?.read(0)))audio.cue(id==='barrier'?'aegis':id==='awakening'?'ascension':'skill');drawHud();}}
   const skillBar=createSkillBar(activate);rightDock.append(skillBar.root);skillBar.root.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
   function attack(){if(!blocking()&&canUse())motion.attack();}
   function accessibleStudy(){if(blocking()||!canUse()||!encounter.view().relaxed)return;if(!studyHit())motion.resetActions();}
@@ -90,9 +90,10 @@ export function renderSession(ctx){
     toggle('Reduced motion',reducedMotion,value=>{reducedMotion=value;root.classList.toggle('ba-reduced-motion',value);});
     const sound=audio.view();toggle('Mute sound',sound.muted,value=>audio.setMuted(value));toggle('Ambient sound',sound.ambience,value=>audio.setAmbience(value));
     const volumeField=element('label','ba-ux-field','Sound volume'),volume=element('input');volume.type='range';volume.min='0';volume.max='100';volume.step='5';volume.value=String(Math.round(sound.volume*100));volume.setAttribute('aria-label','Sound volume');volume.oninput=()=>audio.setVolume(Number(volume.value)/100);volumeField.append(volume);options.append(volumeField);
-    const help=element('section','ba-ux-help');help.append(element('strong','','Controls'),element('p','','WASD / arrows or joystick — Move\nSpace / F — Attack\nShift — Dash · 1 — Blink · 2 — Barrier · 3 — Heal · R — Awaken\nQ / E or drag — Camera\nP — Pause / Resume'));
+    const abilityHelp=element('section','ba-ux-help');abilityHelp.append(element('strong','','Abilities'));for(const s of HERO_SKILLS)abilityHelp.append(element('p','',s.name+' ('+s.key+') — '+s.description+' Cooldown: '+s.cooldown+'s.'));abilityHelp.append(element('p','','Ascension energy comes from study feedback. Ability timers pause during study and camera configuration.'));
+    const help=element('section','ba-ux-help');help.append(element('strong','','Controls'),element('p','','WASD / arrows or joystick — Move\nSpace / F — Attack\nShift — Dash · 1 — Blink · 2 — Aegis Shield · 3 — Heal · R — Ascension\nQ / E or drag — Camera\nP — Pause / Resume'));
     const footer=element('div','ba-ux-menu-footer'),resume=button('Resume',resumeMenu),exitButton=button('Exit session',exit);resume.classList.add('ba-ux-primary');footer.append(exitButton,resume);
-    panel.append(options,help,footer);resume.focus({preventScroll:true});
+    panel.append(options,help,abilityHelp,footer);resume.focus({preventScroll:true});
   }
   const cameraButton=button('Camera',()=>{if(cameraOpen){closeCamera(true);return;}if(blocking()||!canUse())return;cameraOpen=true;cameraButton.setAttribute('aria-expanded','true');input?.release();cameraPanel.open();drawHud();});cameraButton.setAttribute('aria-label','Camera configuration');cameraButton.setAttribute('aria-expanded','false');
   const pause=button('Menu',showMenu);pause.setAttribute('aria-label','Game menu');pause.setAttribute('aria-keyshortcuts','P');settings.append(cameraButton,pause);
@@ -107,7 +108,7 @@ export function renderSession(ctx){
     const v=encounter.view();
     hud.update(v,latest);const sk=skills.view();skillBar.update(sk,blocking()||!canUse());
     const ga=motion.view().guardianAction,action=ga.kind;const chain=ga.total>1?' · '+ga.index+'/'+ga.total:'';const warning=action==='smash_warning'?'Guardian preparing a pulse'+chain:action==='orb_warning'?'Guardian charging an orb'+chain:action==='orb_release'||action==='smash_effect'?'Guardian recovering'+chain:sk.specialWarning?'Guardian preparing '+sk.specialWarning.id:'';
-    const info='Phase '+sk.phase+' · '+sk.difficulty+' · Awakening '+sk.energy+'% · Familiars '+sk.summons.filter(f=>f.state!=='disperse').length+(warning?' · '+warning:'');if(skillInfo.textContent!==info)skillInfo.textContent=info;
+    const info='Phase '+sk.phase+' · '+sk.difficulty+' · Familiars '+sk.summons.filter(f=>f.state!=='disperse').length+(warning?' · '+warning:'');if(skillInfo.textContent!==info)skillInfo.textContent=info;
     const familiarText=sk.summons.filter(f=>f.state!=='disperse').map(f=>f.kind+' '+f.health+'/'+f.maximum).join(' · ');if(familiarStatus.textContent!==familiarText)familiarStatus.textContent=familiarText;familiarStatus.hidden=!familiarText;
     const timers=Object.entries(sk.guardianCooldowns).map(([name,left])=>name+' '+(left>0?Math.ceil(left)+'s':'ready')).join(' · ');if(guardianTimers.textContent!==timers)guardianTimers.textContent=timers;
     perfectButton.hidden=!v.perfect;studyButton.hidden=!v.relaxed;attackButton.disabled=blocking()||!canUse();

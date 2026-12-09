@@ -18,7 +18,7 @@ const FRAGMENT=`#version 300 es
 precision highp float;
 in vec3 world,n,local;
 uniform vec3 eye,color;
-uniform float glow,metal,ground;
+uniform float glow,metal,ground,opacity;
 out vec4 frag;
 void main(){
  vec3 normal=normalize(n),light=normalize(vec3(-.5,1.,.65)),v=normalize(eye-world);
@@ -33,7 +33,7 @@ void main(){
  vec3 lit=base*(.32+.72*d)+vec3(.38,.57,1.)*rim*.23+vec3(1.,.86,.58)*spec*(.12+metal*.65)+color*glow;
  float fog=1.-exp(-length(eye-world)*.018);
  lit+=base*vec3(.08,.12,.18)*max(0.,normal.y);
- frag=vec4(mix(lit,vec3(.045,.075,.13),fog),1.);
+ frag=vec4(mix(lit,vec3(.045,.075,.13),fog),opacity<1.?opacity*(.22+.78*rim):1.);
 }`;
 const palette={stone:[.19,.25,.32],slate:[.10,.15,.22],gold:[.78,.49,.17],silver:[.52,.65,.79],blue:[.06,.28,.75],cloth:[.08,.11,.28],cyan:[.15,.75,1],purple:[.60,.18,.92],dark:[.05,.08,.13],green:[.09,.28,.23]};
 function program(gl){
@@ -44,7 +44,7 @@ function program(gl){
 export function createScene(canvas,onLost){
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
   if(!gl)throw Error('This game needs WebGL 2. Try Study Standard on this device.');
-  const p=program(gl),uniforms=Object.fromEntries(['model','vp','eye','color','glow','metal','ground'].map(k=>[k,gl.getUniformLocation(p,k)]));
+  const p=program(gl),uniforms=Object.fromEntries(['model','vp','eye','color','glow','metal','ground','opacity'].map(k=>[k,gl.getUniformLocation(p,k)]));
   function mesh(data){
     const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
     gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data.vertices,gl.STATIC_DRAW);
@@ -58,9 +58,9 @@ export function createScene(canvas,onLost){
   let lost=false;const lose=e=>{e.preventDefault();lost=true;onLost('Graphics context lost. Finish or restart with Study Standard.');};canvas.addEventListener('webglcontextlost',lose);
   gl.enable(gl.DEPTH_TEST);
   let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend();let budget=getVisualBudget(quality);
-  function draw(shape,base,color,glow=0,metal=.2,ground=0){
+  function draw(shape,base,color,glow=0,metal=.2,ground=0,opacity=1){
     const m=shapes[shape];gl.uniformMatrix4fv(uniforms.model,false,base);gl.uniform3fv(uniforms.color,palette[color]||color);
-    gl.uniform1f(uniforms.glow,glow);gl.uniform1f(uniforms.metal,metal);gl.uniform1f(uniforms.ground,ground);
+    gl.uniform1f(uniforms.glow,glow);gl.uniform1f(uniforms.metal,metal);gl.uniform1f(uniforms.ground,ground);gl.uniform1f(uniforms.opacity,opacity);
     gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0);
   }
   function part(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){draw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
@@ -83,14 +83,14 @@ export function createScene(canvas,onLost){
     const gaitOptions={reducedMotion:animation.reducedMotion,gaitPhase:animation.heroGaitPhase};
     const pose=locomotionPose(t,animation.moving,-1,gaitOptions),sway=pose.arm,bob=pose.bob+pose.breath*.2;
     const swing=animation.swing,cast=playerCastPose(swing?.index,swing?.progress,gaitOptions),action=cast.energy;
-    const color=PLAYER_COMBO[swing?.index]?.color||'cyan';
+    const ascended=animation.awaken>0,color=ascended?'gold':PLAYER_COMBO[swing?.index]?.color||'cyan';
     const root=transform(actor.x,bob+cast.lift,actor.z,1,1,1,actor.heading+cast.yaw,cast.lean,cast.roll);
     part(root,'floor','dark',0,.015,0,.53,1,.42);
     // Layered silhouette, articulated legs and arms with armor plates.
     part(root,'ball','cloth',0,1.03,0,.29,.55,.20);
-    part(root,'chest','blue',0,1.36,.015,.37,.36,.25,0,0,0,0,.62);
+    part(root,'chest',ascended?'gold':'blue',0,1.36,.015,.37,.36,.25,0,0,0,ascended?.22:0,.62);
     part(root,'ball','gold',0,1.34,.22,.25,.22,.08,0,0,0,.03,.75);
-    part(root,'facet','cyan',0,1.42,.30,.085,.12,.045,0,0,0,.9,.5);
+    part(root,'facet',ascended?'gold':'cyan',0,1.42,.30,.085,.12,.045,0,0,0,ascended?1.4:.9,.5);
     part(root,'helmet','silver',0,1.83,0,.235,.27,.225,0,0,0,0,.8);
     part(root,'ball','dark',0,1.83,.17,.205,.09,.08);
     part(root,'ball','cyan',0,1.84,.237,.18,.031,.028,0,0,0,.9);
@@ -177,12 +177,19 @@ export function createScene(canvas,onLost){
     for(const p of world.projectiles||[]){draw('ball',transform(p.x,1.15,p.z,.38,.38,.38),[1,.34,.07],1.5);draw('ball',transform(p.x,1.15,p.z,.19,.19,.19),[1,.85,.30],1.8);}
     if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const brightness=ga.kind==='smash_warning'?.6+ga.progress:1.5*(1-ga.progress);for(const side of [-1,1])draw('facet',transform(boss.x+side*1.1*Math.cos(boss.heading),2.55,boss.z-side*1.1*Math.sin(boss.heading),.24,.32,.24),[1,.44,.1],brightness);}
     if(world.phase===3){for(const side of [-1,1])draw('crystal',transform(boss.x+side*.75,4.2,boss.z,.19,.47,.19,world.reducedMotion?0:t*.2),'gold',.8);}
-    if(world.barrier>0||world.awaken>0){draw('ring',transform(player.x,.5,player.z,1.3,.24,1.3),'cyan',1.1);if(world.awaken>0&&!world.reducedMotion)draw('ring',transform(player.x,2.1,player.z,.85,.13,.85,t*.4),'gold',.75);}
+    if(world.awaken>0){for(const side of [-1,1]){const a=player.heading;const root=transform(player.x,1.4,player.z,1,1,1,a);for(let i=0;i<3;i++)part(root,'crystal','gold',side*(.55+i*.22),.25+i*.22,-.35,.10,.40,.10,0,0,-side*.55,.85);}}
+    // Draw the translucent shield last, after opaque scene objects. No floor effects.
+
     if(world.shield>0)draw('ring',transform(boss.x,1.8,boss.z,2.2,.3,2.2),'purple',1.1);
     for(const f of world.summons||[])renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit});
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),'purple',1.2);}
     for(const e of world.effects||[]){const life=Math.max(0,e.remaining/e.duration),color=e.kind==='heal'||e.kind==='barrier'?'cyan':'purple';draw('facet',transform(e.x,1.2+(1-life)*.6,e.z,.16,.25,.16),color,life);}
     if(!world.reducedMotion)for(let i=0;i<budget.particles;i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('ball',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
+    if(world.barrier>0){
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+      try{draw('ball',transform(player.x,1.12,player.z,1.05,1.12,1.05),'cyan',world.blockedFlash>0?1.15:.42,.12,0,world.blockedFlash>0?.58:.29);}
+      finally{gl.depthMask(true);gl.disable(gl.BLEND);}
+    }
   }
   return {render,dispose(){canvas.removeEventListener('webglcontextlost',lose);for(const m of Object.values(shapes)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.vbo);gl.deleteBuffer(m.ibo);}gl.deleteProgram(p);}};
 }
