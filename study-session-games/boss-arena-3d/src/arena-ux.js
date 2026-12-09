@@ -19,10 +19,12 @@ export function createArenaHud(){
  charge.setAttribute('role','img');charge.append(...dots);meta.append(charge);right.append(guardian.root,completion.root,meta);
  const live=node('p','ba-ux-sr');live.setAttribute('role','status');live.setAttribute('aria-live','polite');root.append(health.root,right,live);
  let previous='';
- return {root,statusSlot:meta,update(v,s){
+ return {root,statusSlot:meta,update(v,s,skills={}){
   const e=s?.encounter,available=Boolean(e),total=Math.max(1,s?.total||1),answered=Math.max(0,Math.min(total,s?.answeredCount||0));
-  health.set(v.health,100,v.relaxed?'Relaxed mode':'');
+  health.set(v.health,100,v.relaxed?'Relaxed mode':skills.barrier>0?'Aegis active':'');
+  health.root.classList.toggle('low',v.health<=25&&!v.relaxed);health.root.classList.toggle('caution',v.health>25&&v.health<=50&&!v.relaxed);health.root.classList.toggle('protected',skills.barrier>0);
   guardian.set(v.guardian,v.maximum,v.eligible?'Study requirement complete':'Study shield active');
+  guardian.root.classList.toggle('protected',skills.shield>0);
   // Completion bar is based on public host progress, not arena actions.
   // Keep the final sliver unfilled until the host confirms eligibility.
   const display=e?.eligible?total:Math.min(answered,total*.98);
@@ -51,7 +53,7 @@ export function createEncounterStatus(){
   updateText(context,'Phase '+sk.phase+' · '+sk.difficulty+' · '+count+' familiars');
   const sequence=ga.total>1?' '+ga.index+'/'+ga.total:'';
   const text=ga.kind==='smash_warning'?'Magic pulse preparing'+sequence:ga.kind==='orb_warning'?'Magic orb charging'+sequence:ga.kind==='orb_release'||ga.kind==='smash_effect'?'Guardian recovering'+sequence:sk.specialWarning?'Guardian: '+sk.specialWarning.id:'';
-  updateText(warning,text);const preparing=Boolean(sk.specialWarning)||ga.kind==='smash_warning'||ga.kind==='orb_warning';signal.hidden=!preparing;signal.title=text;
+  updateText(warning,text);const preparing=Boolean(sk.specialWarning)||ga.kind==='smash_warning'||ga.kind==='orb_warning';signal.hidden=!preparing;signal.title=text;root.classList.toggle('preparing',preparing);
  }};
 }
 export function renderArenaDetails(sk){
@@ -70,7 +72,7 @@ export function renderArenaGuide(skills,view,state){
  const section=(title,body)=>{const e=node('section','ba-info-section');e.append(node('h3','',title));if(body)e.append(node('p','',body));root.append(e);return e;};
  section('Objective','Complete the study session to remove the guardian’s study protection. Three qualifying arena actions open a question. Answer, review the feedback and continue. The trusted session decides when you can finish.');
  const hud=section('Read the HUD');
- for(const [cls,text] of [['hero','Green, upper left — your vitality.'],['guardian','Purple, upper right — guardian vitality.'],['completion','Gold, below guardian — study completion. The last part fills only when the session confirms eligibility, then the bar turns green.']]){
+ for(const [cls,text] of [['hero','Green, upper left — your vitality. Amber and red indicate lower vitality; a cyan rim indicates Aegis protection.'],['guardian','Purple, upper right — guardian vitality. A bright rim indicates a temporary guardian shield.'],['completion','Gold, below guardian — study completion. The last part fills only when the session confirms eligibility, then the bar turns green.']]){
   const row=node('div','ba-info-legend');row.append(node('span','ba-info-swatch '+cls),node('span','',text));hud.append(row);
  }
  hud.append(node('p','','Three tiny dots indicate question charge. An exclamation mark indicates a magical preparation cue. The middle of the arena stays clear.'));
@@ -79,7 +81,7 @@ export function renderArenaGuide(skills,view,state){
  for(const s of skills){
   const row=node('div','ba-info-skill'),text=node('div','');const icon=node('span','ba-info-icon');icon.append(arenaIcon(s.id));text.append(node('strong','',s.name),node('p','',s.description+' Cooldown: '+s.cooldown+' seconds.'));row.append(icon,text);all.append(row);
  }
- all.append(node('p','','A large number on a circle is its remaining cooldown in seconds. A bright outer ring indicates an active ability or readiness. The gold Ascension ring fills with energy earned from accepted study feedback.'));
+ all.append(node('p','','A large number on a circle is its remaining cooldown in seconds. A bright ring indicates readiness; a highlighted inner rim indicates an active ability. A dimmed Ascension icon and gold progress ring indicate charging. Energy comes from accepted study feedback.'));
  section('Progress & difficulty','Hard is the starting difficulty. Hard and Legendary have stronger magical effects and less time between guardian abilities. Choose Normal or Relaxed in the menu for a gentler experience. Relaxed prevents vitality loss and offers Study Assist. Recovery preserves accepted study progress. In this guide, arena movement and ability timers pause; the StudyVerse session timer may continue.');
  section('Keyboard controls','WASD / arrows: move. Space / F: main action. Shift: Dash. 1: Blink. 2: Aegis Shield. 3: Heal. R: Ascension. Q / E: camera rotation. P: menu. Escape: close information or camera.');
  const now=section('Current session',state?.encounter?(state.encounter.mode==='mastery'?'Mastery':'Completion')+' · '+state.answeredCount+' / '+state.total+' studied':'Preparing session');

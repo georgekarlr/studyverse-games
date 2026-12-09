@@ -24,7 +24,7 @@ export function cameraPlacement(settings,anchor,boss,portrait){
   return {eye:[target.x+Math.sin(settings.orbit)*distance,1.55+Math.tan(settings.tilt)*distance,target.z+Math.cos(settings.orbit)*distance],target};
 }
 export function createCameraPanel(camera,onClose){
-  const root=document.createElement('section');root.className='ba-camera-panel';root.hidden=true;root.setAttribute('aria-label','Camera configuration');root.setAttribute('role','region');
+  const root=document.createElement('section');root.className='ba-camera-panel';root.hidden=true;root.setAttribute('aria-label','Camera configuration');root.setAttribute('role','region');root.tabIndex=-1;
   const header=document.createElement('header'),heading=document.createElement('strong'),close=document.createElement('button');
   heading.textContent='Camera';close.type='button';close.textContent='Done';close.onclick=onClose;header.append(heading,close);root.append(header);
   const mode=document.createElement('select');mode.setAttribute('aria-label','Camera mode');
@@ -37,6 +37,6 @@ export function createCameraPanel(camera,onClose){
     field.append(caption,value,slider);root.append(field);fields.push({key,value,slider,unit});
   }
   const hint=document.createElement('p');hint.textContent='Arena paused while adjusting. Study timer may continue. Q / E and drag rotate during play.';root.append(hint);
-  function sync(){const v=camera.view();mode.value=v.mode;for(const {key,value,slider,unit} of fields){slider.value=String(Math.round(v[key]));value.textContent=Math.round(v[key])+unit;}}
-  return {root,open(){sync();root.hidden=false;mode.focus({preventScroll:true});},close(){root.hidden=true;},sync};
+  function sync(){const v=camera.view();mode.value=v.mode;for(const {key,value,slider,unit} of fields){slider.value=String(Math.round(v[key]));value.textContent=Math.round(v[key])+unit;slider.setAttribute('aria-valuetext',value.textContent);slider.style.setProperty('--slider-progress',((Number(slider.value)-Number(slider.min))/(Number(slider.max)-Number(slider.min))*100)+'%');}}
+  return {root,open(){sync();root.hidden=false;root.scrollTop=0;mode.focus({preventScroll:true});},close(){root.hidden=true;},sync};
 }

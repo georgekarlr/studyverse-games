@@ -84,3 +84,36 @@
 }
 
 .ba-info-header{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:1;background:#112238;padding:3px 0 8px}.ba-info-header h2{font-size:18px}.ba-info-header button{flex:none}
+
+/* Readable feedback at the existing edges, without restoring HUD labels. */
+.ba-ux-meter.hero.caution .ba-ux-fill{background:linear-gradient(90deg,#ac7a32,#f8cf78)}
+.ba-ux-meter.hero.low .ba-ux-fill{background:linear-gradient(90deg,#bb4858,#f2a1a2)}
+.ba-ux-meter.hero.protected .ba-ux-track{border-color:#b1efff;box-shadow:0 0 5px #81dfff99}
+.ba-ux-meter.guardian.protected .ba-ux-track{border-color:#e0c7ff;box-shadow:0 0 5px #c6a7ff99}
+.ba-encounter-status.preparing .ba-encounter-signal{box-shadow:0 0 4px #ffe4a477}
+.ba-root .ba-stick.engaged{border-color:#b7dbff;box-shadow:inset 0 0 0 6px #9dc9fc12,0 0 8px #7eb9e740}
+.ba-root .ba-stick.engaged .ba-thumb{background:radial-gradient(circle at 35% 25%,#c4e0f6dd,#527da5dd)}
+.ba-root .ba-skill-bar button.ba-skill{background:radial-gradient(circle at 35% 22%,color-mix(in srgb,var(--tone) 24%,#172941) 0%,#142339e8 62%,#0a1528e8 100%);box-shadow:inset 0 0 0 3px #cce5ff0b,0 3px 9px #02061766}
+.ba-root .ba-skill-bar button.ba-skill.ready{box-shadow:inset 0 0 0 3px #ffffff0b,0 0 6px color-mix(in srgb,var(--tone) 32%,transparent)}
+.ba-root .ba-skill-bar button.ba-skill.cooling{background:radial-gradient(circle at 40% 25%,#26364bcb,#0c1828e3)}
+.ba-root .ba-skill-bar button.ba-skill.cooling .ba-icon{opacity:.23}
+.ba-root .ba-skill-bar button.ba-skill.locked:not(.cooling) .ba-icon{opacity:.48}
+.ba-root .ba-skill-bar button.ba-skill.active{border-color:var(--tone);box-shadow:inset 0 0 10px color-mix(in srgb,var(--tone) 32%,transparent),0 0 7px var(--tone);opacity:1}
+.ba-orb-activity{position:absolute;inset:7px;border-radius:50%;background:conic-gradient(var(--tone) var(--active-angle,0deg),transparent 0);mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));pointer-events:none}
+.ba-root .ba-skill-bar .ba-orb-number{color:#f7fbffdf;text-shadow:0 1px 3px #030814,0 0 6px #030814b0;z-index:1}
+.ba-root .ba-round-control:focus-visible{outline-offset:3px}
+.ba-root .ba-left-dock .ba-settings button:disabled{opacity:.5}
+.ba-root .ba-panel .ba-info-header{margin-top:-3px;padding:5px 0 10px;border-bottom:1px solid #7894b338}
+.ba-root .ba-info-header button{min-width:80px}
+.ba-difficulty-setting{display:grid;gap:4px;padding:9px;background:#182943;border:1px solid #849ac052;border-radius:12px}
+.ba-difficulty-setting .ba-ux-field{padding:0;background:none;border:0;flex-wrap:wrap}
+.ba-difficulty-setting .ba-ux-field select{flex:1 1 155px;max-width:100%;min-height:44px}
+.ba-difficulty-setting p{margin:2px 0 0}
+.ba-root .ba-ux-menu-options .ba-ux-toggle{min-height:48px}
+.ba-root .ba-ux-menu-footer{justify-content:flex-start;padding-top:6px}
+.ba-camera-panel{top:max(8px,env(safe-area-inset-top,0px));right:max(8px,env(safe-area-inset-right,0px));gap:9px}
+.ba-camera-panel header{position:sticky;top:0;background:#101e31;z-index:1;padding-bottom:5px}
+.ba-camera-panel input[type=range]{min-height:44px;touch-action:pan-y}
+.ba-camera-panel label>output{font-weight:650}
+@media(prefers-reduced-motion:reduce){.ba-root button.ba-round-control:active:not(:disabled){transform:none}}
+.ba-root.ba-reduced-motion button.ba-round-control:active:not(:disabled){transform:none}

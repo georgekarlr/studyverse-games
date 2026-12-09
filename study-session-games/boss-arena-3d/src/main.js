@@ -3,7 +3,7 @@ import './study-standard.css';
 import './arena-ux.css';
 import {createArenaHud,createEncounterStatus,renderArenaDetails,renderArenaGuide} from './arena-ux.js';
 import {iconButton} from './arena-icons.js';
-import {DEFAULT_ARENA_DIFFICULTY} from './arena-difficulty.js';
+import {DEFAULT_ARENA_DIFFICULTY,DIFFICULTY_DESCRIPTIONS} from './arena-difficulty.js';
 import {createArenaCamera,createCameraPanel} from './arena-camera.js';
 import {createArenaAudio} from './arena-audio.js';
 import {createArenaAnnouncements,renderCompletionSummary} from './arena-presentation.js';
@@ -82,18 +82,18 @@ export function renderSession(ctx){
   function showMenu(){
     if(blocking())return;
     paused=true;menuOpen=true;
-    notice('Game paused','Take your time. Arena movement is paused; the optional StudyVerse timer remains active.',[]);
+    clearStudyPresentation(panel);const menuHeader=element('header','ba-info-header'),heading=element('h2','','Game paused'),resume=button('Resume',resumeMenu);resume.classList.add('ba-ux-primary');menuHeader.append(heading,resume);panel.replaceChildren(menuHeader,element('p','ba-ux-muted','Arena paused. The optional StudyVerse timer may continue.'));panel.setAttribute('aria-label','Arena settings');open();panel.scrollTop=0;
     const options=element('div','ba-ux-menu-options');
     const field=element('label','ba-ux-field','Graphics quality'),quality=element('select');quality.setAttribute('aria-label','Graphics quality');
     for(const name of ['Low','Medium','High','Ultra']){const option=element('option','',name);option.value=name;quality.append(option);}
     quality.value=encounter.view().quality;quality.onchange=()=>encounter.setQuality(quality.value);field.append(quality);options.append(field);
     function toggle(name,value,change){const row=element('label','ba-ux-toggle'),text=element('span','',name),control=element('input');control.type='checkbox';control.checked=value;control.addEventListener('change',()=>change(control.checked));row.append(text,control);options.append(row);return control;}
-    const difficultyField=element('label','ba-ux-field','Difficulty'),difficulty=element('select');difficulty.setAttribute('aria-label','Difficulty');for(const name of Object.keys(DIFFICULTIES)){const option=element('option','',name);option.value=name;difficulty.append(option);}difficulty.value=skills.view().difficulty;difficulty.onchange=()=>{setArenaDifficulty(difficulty.value);relaxedControl.checked=encounter.view().relaxed;};difficultyField.append(difficulty);options.append(difficultyField);
-    const relaxedControl=toggle('Relaxed mode',encounter.view().relaxed,value=>{setArenaDifficulty(value?'Relaxed':lastActiveDifficulty);difficulty.value=skills.view().difficulty;});
+    const difficultyGroup=element('section','ba-difficulty-setting'),difficultyField=element('label','ba-ux-field','Difficulty'),difficulty=element('select'),difficultyHint=element('p','ba-ux-muted');difficulty.setAttribute('aria-label','Difficulty');for(const name of Object.keys(DIFFICULTIES)){const option=element('option','',name+(name===DEFAULT_ARENA_DIFFICULTY?' (default)':''));option.value=name;difficulty.append(option);}difficulty.value=skills.view().difficulty;const describeDifficulty=()=>{difficultyHint.textContent=DIFFICULTY_DESCRIPTIONS[difficulty.value];};describeDifficulty();difficulty.onchange=()=>{setArenaDifficulty(difficulty.value);relaxedControl.checked=encounter.view().relaxed;describeDifficulty();};difficultyField.append(difficulty);difficultyGroup.append(difficultyField,difficultyHint);options.prepend(difficultyGroup);
+    const relaxedControl=toggle('Relaxed mode',encounter.view().relaxed,value=>{setArenaDifficulty(value?'Relaxed':lastActiveDifficulty);difficulty.value=skills.view().difficulty;describeDifficulty();});
     toggle('Reduced motion',reducedMotion,value=>{reducedMotion=value;root.classList.toggle('ba-reduced-motion',value);});
     const sound=audio.view();toggle('Mute sound',sound.muted,value=>audio.setMuted(value));toggle('Ambient sound',sound.ambience,value=>audio.setAmbience(value));
     const volumeField=element('label','ba-ux-field','Sound volume'),volume=element('input');volume.type='range';volume.min='0';volume.max='100';volume.step='5';volume.value=String(Math.round(sound.volume*100));volume.setAttribute('aria-label','Sound volume');volume.oninput=()=>audio.setVolume(Number(volume.value)/100);volumeField.append(volume);options.append(volumeField);
-    const footer=element('div','ba-ux-menu-footer'),resume=button('Resume',resumeMenu),exitButton=button('Exit session',exit);resume.classList.add('ba-ux-primary');footer.append(exitButton,resume);
+    const footer=element('div','ba-ux-menu-footer'),exitButton=button('Exit session',exit);footer.append(exitButton);
     const details=renderArenaDetails(skills.view());panel.append(options,details,footer);resume.focus({preventScroll:true});
   }
   function showInfo(){if(blocking()||!canUse())return;paused=true;infoOpen=true;clearStudyPresentation(panel);const header=element('header','ba-info-header'),done=button('Close',resumeMenu);done.classList.add('ba-ux-primary');header.append(element('h2','','Arena information'),done);panel.replaceChildren(header,renderArenaGuide(HERO_SKILLS,skills.view(),latest));panel.setAttribute('aria-label','Arena information');open();panel.scrollTop=0;done.focus({preventScroll:true});}
@@ -101,7 +101,7 @@ export function renderSession(ctx){
   const pause=iconButton(button('Menu',showMenu),'menu','Game menu');pause.setAttribute('aria-keyshortcuts','P');const info=iconButton(button('Information',showInfo),'info','Arena information');settings.append(cameraButton,pause,info);
   function menuKey(e){
     if(cameraOpen&&e.key==='Escape'){e.preventDefault();closeCamera(true);return;}
-    if(infoOpen&&e.key==='Escape'&&!latest?.encounter?.paused){e.preventDefault();resumeMenu();return;}
+    if((infoOpen||menuOpen)&&e.key==='Escape'&&!latest?.encounter?.paused){e.preventDefault();resumeMenu();return;}
     if(e.defaultPrevented||e.repeat||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.key.toLowerCase()!=='p'||(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,[contenteditable=true]')))return;
     if(menuOpen&&!latest?.encounter?.paused){e.preventDefault();resumeMenu();}
     else if(!blocking()){e.preventDefault();showMenu();}
@@ -109,7 +109,7 @@ export function renderSession(ctx){
   root.classList.toggle('ba-reduced-motion',reducedMotion);root.addEventListener('keydown',menuKey);
   function drawHud(){
     const v=encounter.view();
-    hud.update(v,latest);const sk=skills.view();skillBar.update(sk,blocking()||!canUse());
+    const sk=skills.view(),blocked=blocking()||!canUse();hud.update(v,latest,sk);skillBar.update(sk,blocked);pause.disabled=blocked;info.disabled=blocked;cameraButton.disabled=blocked&&!cameraOpen;
     encounterStatus.update(sk,motion.view().guardianAction);
     perfectButton.hidden=!v.perfect;studyButton.hidden=!v.relaxed;actions.hidden=perfectButton.hidden&&studyButton.hidden;attackButton.disabled=blocking()||!canUse();
     const playerAction=motion.view(),combo=playerAction.combo;pips.forEach((pip,i)=>pip.classList.toggle('filled',i<combo));attackButton.classList.toggle('queued',playerAction.comboQueued);attackButton.classList.toggle('casting',combo>0);const label=combo?'Attack combo: '+playerAction.swing.name+' '+combo+' of '+playerAction.comboTotal:'Attack combo';if(attackButton.getAttribute('aria-label')!==label)attackButton.setAttribute('aria-label',label);

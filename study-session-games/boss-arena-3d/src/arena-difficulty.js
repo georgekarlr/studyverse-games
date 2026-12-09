@@ -7,8 +7,9 @@ export const DIFFICULTIES=Object.freeze({
  Hard:preset(1.4,3,.8,4.6,.48,3,.65,.48,7.2),
  Legendary:preset(1.65,4,.65,5.2,.38,4,.58,.42,8.4)
 });
-export function guardianPacing(difficulty='Normal',phase=1){
- const p=DIFFICULTIES[difficulty]||DIFFICULTIES.Normal;
+export const DIFFICULTY_DESCRIPTIONS=Object.freeze({Relaxed:'No vitality loss. Study Assist is available.',Normal:'Standard arena pacing and familiar activity.',Hard:'Higher challenge and more active familiars. Default for new sessions.',Legendary:'Highest challenge and familiar activity.'});
+export function guardianPacing(difficulty=DEFAULT_ARENA_DIFFICULTY,phase=1){
+ const p=DIFFICULTIES[difficulty]||DIFFICULTIES[DEFAULT_ARENA_DIFFICULTY];
  const stage=Number.isFinite(phase)?Math.max(0,Math.min(2,Math.floor(phase)-1)):0;
  const boost=difficulty==='Relaxed'?0:stage;
  return {...p,pace:p.pace+boost*.3,orbSpeed:p.orbSpeed+boost*.3,rest:Math.max(.30,p.rest-boost*.04)};
