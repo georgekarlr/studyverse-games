@@ -66,3 +66,7 @@
 /* Mastery remains gold but has a distinctive segmented inlay, not extra labels. */
 .ba-celestial-materials .ba-ux-meter.completion.mastery:not(.complete) .ba-ux-fill{background:repeating-linear-gradient(90deg,#e6b95e 0 7px,#ffe4a1 7px 9px,#977341 9px 10px)}
 .ba-celestial-materials .ba-ux-charge.near-ready .ba-ux-dot.filled{box-shadow:0 0 7px #f6d38c;filter:brightness(1.15)}
+
+.ba-celestial-materials .ba-ux-charge .ba-ux-dot{width:7px;height:7px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);border-radius:0}
+.ba-celestial-materials .ba-ux-charge .ba-ux-dot.filled{background:linear-gradient(135deg,#fff0b8,#d4a252 70%,#98652e)}
+.ba-celestial-materials .ba-ux-charge.shielded .ba-ux-dot.filled{background:linear-gradient(135deg,#f7dfac,#b88d50 70%,#785832)}

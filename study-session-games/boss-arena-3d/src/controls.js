@@ -18,14 +18,14 @@ export function createControls(root,stick,thumb,canvas,actions,viewCamera=create
     thumb.style.transform='translate('+x*radius*.55+'px,'+z*radius*.55+'px)';
   }
   function resetStick(){const id=pointer.id;pointer.id=null;pointer.x=0;pointer.z=0;thumb.style.transform='';stick.classList.remove('engaged');if(id!==null){try{if(stick.hasPointerCapture(id))stick.releasePointerCapture(id);}catch{}}}
-  on(stick,'pointerdown',e=>{if(!canPlay()||pointer.id!==null)return;focusCanvas();pointer.id=e.pointerId;stick.classList.add('engaged');capture(stick,e.pointerId);move(e);e.preventDefault();});
+  on(stick,'pointerdown',e=>{if(!canPlay()||pointer.id!==null||(e.pointerType==='mouse'&&e.button!==0))return;focusCanvas();pointer.id=e.pointerId;stick.classList.add('engaged');capture(stick,e.pointerId);move(e);e.preventDefault();});
   on(stick,'pointermove',e=>{if(pointer.id===e.pointerId)move(e);});
   for(const evt of ['pointerup','pointercancel','lostpointercapture'])on(stick,evt,e=>{if(pointer.id===e.pointerId)resetStick();});
-  on(canvas,'pointerdown',e=>{if(!canPlay()||camera.id!==null)return;focusCanvas();camera.id=e.pointerId;camera.x=e.clientX;camera.y=e.clientY;capture(canvas,e.pointerId);});
+  on(canvas,'pointerdown',e=>{if(!canPlay()||camera.id!==null||(e.pointerType==='mouse'&&e.button!==0))return;focusCanvas();camera.id=e.pointerId;camera.x=e.clientX;camera.y=e.clientY;capture(canvas,e.pointerId);});
   on(canvas,'pointermove',e=>{if(camera.id!==e.pointerId)return;if(canPlay())viewCamera.rotate(-(e.clientX-camera.x)*.52,(e.clientY-camera.y)*.17);camera.x=e.clientX;camera.y=e.clientY;});
   for(const evt of ['pointerup','pointercancel','lostpointercapture'])on(canvas,evt,e=>{if(camera.id===e.pointerId)camera.id=null;});
   function release(){keys.clear();resetStick();const id=camera.id;camera.id=null;if(id!==null){try{if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}catch{}}}
-  on(window,'blur',release);on(document,'visibilitychange',release);
+  on(window,'blur',release);on(window,'pagehide',release);on(document,'visibilitychange',release);
   on(root,'focusin',e=>{if(editable(e.target))release();});
   on(root,'focusout',e=>{if(!e.relatedTarget||!root.contains(e.relatedTarget))release();});
   on(window,'keydown',e=>{

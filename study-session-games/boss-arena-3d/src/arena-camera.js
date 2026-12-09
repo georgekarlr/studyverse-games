@@ -4,14 +4,15 @@ const finite=(value,fallback)=>typeof value==='number'&&Number.isFinite(value)?v
 const wrap=value=>((value+180)%360+360)%360-180;
 const RAD=Math.PI/180;
 const modes=['follow','free','frame','auto','guardian'];
+const defaults=Object.freeze({mode:'follow',yaw:0,angle:26,distance:100,sensitivity:100});
 export function createArenaCamera(){
-  let state={mode:'follow',yaw:0,angle:26,distance:100,sensitivity:100};
+  let state={...defaults};
   function set(patch={}){
     state={mode:modes.includes(patch.mode)?patch.mode:state.mode,yaw:wrap(finite(patch.yaw,state.yaw)),angle:clamp(finite(patch.angle,state.angle),15,65),distance:clamp(finite(patch.distance,state.distance),75,180),sensitivity:clamp(finite(patch.sensitivity,state.sensitivity),25,175)};
     return view();
   }
   function view(){return {...state,orbit:state.yaw*RAD,tilt:state.angle*RAD};}
-  return {view,set,rotate(degrees,elevation=0){const scale=state.sensitivity/100;return set({yaw:state.yaw+finite(degrees,0)*scale,angle:state.angle+finite(elevation,0)*scale});}};
+  return {view,set,reset:()=>set(defaults),rotate(degrees,elevation=0){const scale=state.sensitivity/100;return set({yaw:state.yaw+finite(degrees,0)*scale,angle:state.angle+finite(elevation,0)*scale});}};
 }
 export function cameraRelativeMovement(x,z,orbit){
   const n=Math.max(1,Math.hypot(x,z));x/=n;z/=n;
@@ -39,6 +40,7 @@ export function createCameraPanel(camera,onClose){
     caption.textContent=name;slider.type='range';slider.min=String(min);slider.max=String(max);slider.step=String(step);slider.setAttribute('aria-label','Camera '+name.toLowerCase());slider.oninput=()=>{camera.set({[key]:Number(slider.value)});sync();};
     field.append(caption,value,slider);root.append(field);fields.push({key,value,slider,unit});
   }
+  const reset=document.createElement('button');reset.type='button';reset.textContent='Reset camera';reset.onclick=()=>{camera.reset();sync();};root.append(reset);
   const hint=document.createElement('p');hint.textContent='Arena paused while adjusting. Study timer may continue. Automatic framing adjusts as the characters move; Guardian focus follows the guardian while retaining player context. Q / E and drag rotate during play.';root.append(hint);
   function sync(){const v=camera.view();mode.value=v.mode;for(const {key,value,slider,unit} of fields){slider.value=String(Math.round(v[key]));value.textContent=Math.round(v[key])+unit;slider.setAttribute('aria-valuetext',value.textContent);slider.style.setProperty('--slider-progress',((Number(slider.value)-Number(slider.min))/(Number(slider.max)-Number(slider.min))*100)+'%');}}
   return {root,open(){sync();root.hidden=false;root.scrollTop=0;mode.focus({preventScroll:true});},close(){root.hidden=true;},sync};

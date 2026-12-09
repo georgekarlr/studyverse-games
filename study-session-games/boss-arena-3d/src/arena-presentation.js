@@ -24,6 +24,6 @@ export function createFinishHandoff({getState,send}){
 
 // One short presentation cue at a time, measured in active arena seconds.
 export function createArenaCue(){
- let text='',until=0;
- return {show(message,now,duration=1.8){text=message;until=now+duration;},view(now){return now<until?text:'';},clear(){text='';until=0;}};
+ let text='',until=0,priority=0;
+ return {show(message,now,duration=1.8,importance=1){if(now<until&&importance<priority)return;const same=text===message&&now<until;text=message;priority=importance;if(!same)until=now+duration;},view(now){return now<until?text:'';},clear(){text='';until=0;priority=0;}};
 }
