@@ -1,5 +1,7 @@
 import {createArenaHud,createCameraAnchor} from '../src/arena-ux.js';
 import {createArenaCamera,createCameraPanel} from '../src/arena-camera.js';
+import {createScene} from '../src/scene.js';
+import {PLAYER_COMBO} from '../src/arena-combo.js';
 export function runArenaUxChecks(){
   let checks=0;const check=(v,m)=>{if(!v)throw Error(m);checks++;};
   const stage=document.createElement('div');stage.className='ba-root';stage.style.cssText='width:360px;height:640px;';document.body.append(stage);
@@ -17,6 +19,20 @@ export function runArenaUxChecks(){
     const cam=createCameraAnchor();check(cam.update({x:0,z:0},0,false).x===0,'Camera initializes');
     const p=cam.update({x:2,z:0},.05,false);check(p.x>0&&p.x<2,'Camera follows smoothly');check(cam.update({x:4,z:1},.05,true).x===4,'Reduced motion removes camera lag');cam.reset();check(cam.update({x:1,z:2},0,false).z===2,'Internal anchor initialization');
     const settings=createArenaCamera();let closes=0;const panel=createCameraPanel(settings,()=>{closes++;panel.close();});stage.append(panel.root);panel.open();const distance=panel.root.querySelector('[aria-label="Camera distance"]');distance.value='150';distance.dispatchEvent(new Event('input'));check(settings.view().distance===150,'Camera distance updates');panel.root.querySelector('button').click();check(closes===1&&panel.root.hidden,'Camera panel closes');panel.open();check(distance.value==='150','Camera adjustment retained on reopen');panel.root.remove();
+    const canvas=document.createElement('canvas');canvas.style.cssText='width:360px;height:640px';stage.append(canvas);
+    const renderer=createScene(canvas,message=>{throw Error(message);});
+    try{
+      const gl=canvas.getContext('webgl2'),signatures=new Set();
+      const camera=createArenaCamera().view();
+      for(let i=0;i<PLAYER_COMBO.length;i++){
+        const stageData=PLAYER_COMBO[i];
+        renderer.render({player:{x:0,z:2.8,heading:Math.PI},boss:{x:0,z:0,heading:0},t:0,camera,moving:0,bossMoving:0,reducedMotion:true,swing:{index:i,progress:stageData.mark/stageData.duration}},{quality:'Low',eligible:false});
+        const data=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,data);
+        let hash=2166136261;for(let j=0;j<data.length;j+=4)hash=Math.imul(hash^data[j]^data[j+1]<<8^data[j+2]<<16,16777619);
+        check(gl.getError()===gl.NO_ERROR,'WebGL draws combo stage '+(i+1));signatures.add(hash>>>0);
+      }
+      check(signatures.size===5,'Five rendered fantasy poses have distinct pixels');
+    }finally{renderer.dispose();canvas.remove();}
   }finally{stage.remove();}
   return {checks};
 }
