@@ -38,7 +38,7 @@ export function renderSession(ctx){
   let scene=null,input=null,unsubscribe=null,frame=0,disposed=false,latest=null,t=0,prev=0,lastRender=-Infinity;
   let paused=false,failed=false,graphicsLost=false,victoryTime=0,lastAnnouncedPhase=0,lastAegisActive=true,lastActiveDifficulty=DEFAULT_ARENA_DIFFICULTY;
   const finishHandoff=createFinishHandoff({getState:()=>latest,send:revision=>ctx.requestFinish(revision)});
-  const exitHandoff=createFinishHandoff({getState:()=>latest,send:revision=>ctx.requestExit(revision),requiresEligibility:false});
+  const exitHandoff=createFinishHandoff({getState:()=>latest,send:revision=>typeof ctx.requestDefeatExit==='function'?ctx.requestDefeatExit(revision):ctx.requestExit(revision),requiresEligibility:false});
   let priorFocus=null,menuOpen=false,infoOpen=false,contextHints=true,detailedHud=false,started=false,reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
   const camera=createArenaCamera();let cameraOpen=false;
   const cameraPanel=createCameraPanel(camera,()=>closeCamera(true));root.append(cameraPanel.root);
@@ -141,7 +141,7 @@ export function renderSession(ctx){
     perfectButton.disabled=blocked;studyButton.disabled=blocked;
     defeatExitButton.hidden=!defeat||!exitState.attempted||exitState.pending;defeatExitButton.disabled=Boolean(latest?.encounter?.paused);
     actions.hidden=perfectButton.hidden&&studyButton.hidden&&reviewButton.hidden&&defeatExitButton.hidden;attackButton.disabled=blocked;
-    const finishText=defeat?'Vitality depleted. '+(exitState.pending?'Waiting for StudyVerse exit confirmation.':'Use Exit session if confirmation was canceled.'):victory&&handoff.attempted?(handoff.pending?'Waiting for StudyVerse confirmation.':'Continue to the official StudyVerse results.'):'';if(finishNotice.textContent!==finishText)finishNotice.textContent=finishText;
+    const finishText=defeat?'Vitality depleted. '+(exitState.pending?'Waiting for StudyVerse exit confirmation.':'Use Exit session if the confirmation did not open.'):victory&&handoff.attempted?(handoff.pending?'Waiting for StudyVerse confirmation.':'Continue to the official StudyVerse results.'):'';if(finishNotice.textContent!==finishText)finishNotice.textContent=finishText;
     const playerAction=motion.view(),combo=playerAction.combo;pips.forEach((pip,i)=>pip.classList.toggle('filled',i<combo));attackButton.classList.toggle('queued',playerAction.comboQueued);attackButton.classList.toggle('casting',combo>0);const label=combo?'Attack combo: '+playerAction.swing.name+' '+combo+' of '+playerAction.comboTotal:'Attack combo';if(attackButton.getAttribute('aria-label')!==label)attackButton.setAttribute('aria-label',label);
   }
   function loop(now){
