@@ -26,7 +26,7 @@
 .ba-ux-dock{display:grid;justify-items:end;gap:6px;min-width:0;pointer-events:none;flex:none}
 .ba-root .ba-ux-dock .ba-actions{display:flex;justify-content:flex-end;gap:5px;pointer-events:none;width:auto}
 .ba-ability-controls{display:grid;justify-items:end;pointer-events:none}
-.ba-root .ba-skill-bar{display:grid;grid-template-columns:var(--orb-size) var(--orb-size) var(--primary-size);grid-template-rows:var(--orb-size) var(--primary-size);align-items:end;justify-items:center;gap:var(--orb-gap);pointer-events:none}
+.ba-root .ba-skill-bar{--skill-base:clamp(50px,8.4cqw,76px);--orb-size:max(44px,min(calc(var(--skill-base) * var(--skill-scale,1)),calc(var(--primary-size) - 3px),calc((100cqw - 130px - var(--primary-size))/2)));display:grid;grid-template-columns:var(--orb-size) var(--orb-size) var(--primary-size);grid-template-rows:var(--orb-size) var(--primary-size);align-items:end;justify-items:center;gap:var(--orb-gap);pointer-events:none}
 .ba-icon{width:56%;height:56%;display:block;flex:none;filter:drop-shadow(0 1px 2px #0009)}
 .ba-root button.ba-round-control{position:relative;display:grid;place-items:center;isolation:isolate;flex:none;min-width:0;width:44px;height:44px;min-height:44px;aspect-ratio:1;padding:0;border-radius:50%;border:1px solid #a5bfdf99;background:radial-gradient(circle at 38% 28%,#314b6bdc,#101d30e0 70%);color:#e3efff;box-shadow:inset 0 0 0 3px #ffffff09,0 3px 9px #0006;pointer-events:auto;touch-action:manipulation}
 .ba-root button.ba-round-control:active:not(:disabled){filter:brightness(1.25);transform:scale(.96)}
@@ -78,9 +78,7 @@
 @container arena (min-width:481px) and (max-height:470px){
  .ba-root .ba-stick{width:84px}
  .ba-root .ba-left-dock .ba-settings{flex-wrap:nowrap}
- .ba-root .ba-skill-bar{grid-template-columns:clamp(50px,14cqh,66px) clamp(50px,14cqh,66px) clamp(58px,17cqh,76px);grid-template-rows:clamp(50px,14cqh,66px) clamp(58px,17cqh,76px)}
- .ba-root .ba-skill-bar button.ba-skill{width:clamp(50px,14cqh,66px);height:clamp(50px,14cqh,66px)}
- .ba-root .ba-skill-bar button.ba-primary-action{width:clamp(58px,17cqh,76px);height:clamp(58px,17cqh,76px)}
+ .ba-root .ba-skill-bar{--skill-base:clamp(50px,14cqh,66px);--primary-size:clamp(58px,17cqh,76px)}
 }
 
 .ba-info-header{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:1;background:#112238;padding:3px 0 8px}.ba-info-header h2{font-size:18px}.ba-info-header button{flex:none}
@@ -124,3 +122,23 @@
 .ba-guardian-aegis .ba-icon{width:13px;height:13px}
 .ba-guardian-aegis-track{width:21px;height:3px;border-radius:5px;background:#465268;overflow:hidden;box-shadow:0 1px 2px #0008}
 .ba-guardian-aegis-fill{display:block;height:100%;width:var(--aegis-fill,0%);background:currentColor;border-radius:5px}
+
+/* Session-local controller preferences. Insets are capped in short frames. */
+.ba-root .ba-controls{opacity:var(--control-opacity,1)}
+.ba-root .ba-left-dock{margin-bottom:min(var(--joystick-lift,0px),5cqh)}
+.ba-root .ba-ux-dock{margin-bottom:min(var(--ability-lift,0px),5cqh)}
+.ba-root.ba-left-handed .ba-controls{flex-direction:row-reverse}
+.ba-root.ba-left-handed .ba-left-dock{justify-items:end}
+.ba-root.ba-left-handed .ba-left-dock .ba-settings{justify-content:flex-end}
+.ba-root.ba-left-handed .ba-ux-dock,.ba-root.ba-left-handed .ba-ability-controls{justify-items:start}
+.ba-root.ba-left-handed .ba-skill-bar{direction:rtl}
+.ba-root.ba-left-handed .ba-skill-bar button{direction:ltr}
+.ba-root.ba-left-handed .ba-ux-dock .ba-actions{justify-content:flex-start}
+.ba-control-setting-rows{display:grid;gap:9px;padding-top:8px}
+.ba-control-range{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;color:#e5edf8}
+.ba-control-range output{font-variant-numeric:tabular-nums;color:#b5dafa;font-weight:600}
+.ba-control-range input{grid-column:1/-1;width:100%;min-height:44px;accent-color:#7dd3fc;touch-action:pan-y}
+.ba-control-settings .ba-ux-field{flex-wrap:wrap}
+.ba-root .ba-overlay:not([hidden]){animation:ba-overlay-enter .16s ease-out}
+@keyframes ba-overlay-enter{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ba-root .ba-overlay:not([hidden]){animation:none}}

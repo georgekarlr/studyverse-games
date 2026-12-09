@@ -8,7 +8,7 @@ export function createPoseBlend(){
    if(!state||world.reducedMotion)state=desired;
    else{const alpha=1-Math.exp(-12*clamp(dt||0,0,.1));for(const k of Object.keys(desired))state[k]+=(desired[k]-state[k])*alpha;}
    const next=playerCastPose(world.swing?.index,world.swing?.progress,{reducedMotion:world.reducedMotion});
-   if(!cast||world.reducedMotion||dt<=0)cast=next;
+   if(!cast||world.reducedMotion||!world.swing&&dt<=0)cast=next;
    else {const a=1-Math.exp(-30*clamp(dt,0,.05));for(const k of Object.keys(next))cast[k]+=(next[k]-cast[k])*a;}
    return {...world,...state,castPose:{...cast}};
  }};
@@ -21,4 +21,21 @@ export function renderSize(width,height,dpr,quality){
  const w=Math.max(1,Math.round(width*Math.min(2,Math.max(1,dpr||1))*scale)),h=Math.max(1,Math.round(height*Math.min(2,Math.max(1,dpr||1))*scale));
  const cap=Math.min(1,Math.sqrt(2500000/(w*h)));
  return {w:Math.max(1,Math.floor(w*cap)),h:Math.max(1,Math.floor(h*cap))};
+}
+
+// C06: optional frame-time adaptation. No timers, device fingerprinting or gameplay changes.
+export function createAdaptiveQuality(){
+ const levels=['Low','Medium','High'];let index=1,seconds=0,frames=0,stable=0;
+ return {observe(dt,active){
+  if(!active){seconds=0;frames=0;stable=0;return levels[index];}
+  if(!Number.isFinite(dt)||dt<=0||dt>.25)return levels[index];
+  seconds+=dt;frames++;
+  if(seconds>=2){const mean=seconds/Math.max(1,frames);
+   if(mean>.028){index=Math.max(0,index-1);stable=0;}
+   else if(mean<.019){stable+=seconds;if(stable>=4){index=Math.min(levels.length-1,index+1);stable=0;}}
+   else stable=0;
+   seconds=0;frames=0;
+  }
+  return levels[index];
+ },view:()=>levels[index],reset(){index=1;seconds=0;frames=0;stable=0;}};
 }

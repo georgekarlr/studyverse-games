@@ -33,7 +33,7 @@ export function renderSanctumAtmosphere({draw,t,detail,reducedMotion}){
  if(detail<1)return;
  // Narrow falling light-water columns on distant islands.
  for(let i=0;i<4;i++){
-  const a=i*2*Math.PI/4+.38,r=23+(i%3)*5,x=Math.sin(a)*r,z=Math.cos(a)*r;
+  const index=i*2,a=index*2*Math.PI/8+.38,r=22+(index%3)*5,x=Math.sin(a)*r+1.1*Math.sin(a),z=Math.cos(a)*r+1.1*Math.cos(a);
   draw('column',transform(x,-4.4,z,.13,3.6,.13),'water',.20,.15);
   if(detail>1&&!reducedMotion){const y=-1.4-((t*.75+i*.8)%5.7);draw('facet',transform(x,y,z,.11,.32,.11),'ice',.38,.1);}
  }

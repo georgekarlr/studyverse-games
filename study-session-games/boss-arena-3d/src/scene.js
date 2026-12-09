@@ -1,7 +1,7 @@
 import {multiply,transform,viewProjection,sphere,pillar,ring,disc} from './math3d.js';
 import {sceneryObstructsView} from './arena-motion.js';
 import {createCameraAnchor} from './arena-ux.js';
-import {cameraPlacement} from './arena-camera.js';
+import {cameraPlacement,createCameraFraming} from './arena-camera.js';
 import {createPoseBlend,getVisualBudget,renderSize} from './arena-art.js';
 import {locomotionPose,childJoint} from './arena-rig.js';
 import {PLAYER_COMBO,playerCastPose} from './arena-combo.js';
@@ -24,7 +24,7 @@ uniform vec3 eye,color;
 uniform float glow,metal,ground,opacity;
 out vec4 frag;
 void main(){
- if(ground<-.5){vec3 dir=normalize(local);float h=clamp(dir.y*.85+.18,0.,1.);vec3 sky=mix(vec3(.115,.16,.26),vec3(.025,.035,.09),h);float band=exp(-pow((dir.y-.12+sin(dir.x*6.)*.13)*6.,2.));sky+=vec3(.08,.045,.12)*band;vec3 cell=floor(dir*145.);float star=step(.996,fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453));sky+=vec3(.42,.48,.62)*star*smoothstep(.0,.5,dir.y);frag=vec4(sky,1.);return;}
+ if(ground<-.5){vec3 dir=normalize(local);float h=clamp(dir.y*.85+.18,0.,1.);vec3 sky=mix(vec3(.115,.16,.26),vec3(.025,.035,.09),h);float ribbon=(dir.y-.12+sin(dir.x*6.)*.13)*6.;float band=exp(-ribbon*ribbon);sky+=vec3(.08,.045,.12)*band;vec3 cell=floor(dir*145.);float star=step(.996,fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453));sky+=vec3(.42,.48,.62)*star*smoothstep(.0,.5,dir.y);frag=vec4(sky,1.);return;}
  vec3 normal=normalize(n),light=normalize(vec3(-.5,1.,.65)),v=normalize(eye-world);
  float d=max(0.,dot(normal,light)),spec=pow(max(0.,dot(normal,normalize(light+v))),mix(16.,72.,metal));
  float rim=pow(1.-max(0.,dot(normal,v)),3.);
@@ -62,7 +62,7 @@ export function createScene(canvas,onLost){
   for(const [id,data] of Object.entries({...createAuthoredMeshes(),...createCelestialVisualMeshes(),...createSanctumMeshes()}))shapes[id]=mesh(data);
   let lost=false;const lose=e=>{e.preventDefault();lost=true;onLost('Graphics context lost. Finish or restart with Study Standard.');};canvas.addEventListener('webglcontextlost',lose);
   gl.enable(gl.DEPTH_TEST);
-  let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend();let budget=getVisualBudget(quality);
+  let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(),framing=createCameraFraming();let budget=getVisualBudget(quality);
   function draw(shape,base,color,glow=0,metal=.2,ground=0,opacity=1){
     const m=shapes[shape];gl.uniformMatrix4fv(uniforms.model,false,base);gl.uniform3fv(uniforms.color,palette[color]||color);
     gl.uniform1f(uniforms.glow,glow);gl.uniform1f(uniforms.metal,metal);gl.uniform1f(uniforms.ground,ground);gl.uniform1f(uniforms.opacity,opacity);
@@ -175,8 +175,9 @@ export function createScene(canvas,onLost){
     world=poses.update(world,world.t-lastTime);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     const {player,boss,t,camera}=world;
-    const anchor=cameraAnchor.update(player,t-lastTime,world.reducedMotion);lastTime=t;
-    const placement=cameraPlacement(camera,anchor,boss,canvas.clientWidth<canvas.clientHeight);eye=placement.eye;const target=placement.target;
+    const elapsed=t-lastTime,anchor=cameraAnchor.update(player,elapsed,world.reducedMotion);lastTime=t;
+    framing.prepare(elapsed,world.reducedMotion);
+    const placement=cameraPlacement(camera,anchor,boss,canvas.clientWidth<canvas.clientHeight,framing);eye=placement.eye;const target=placement.target;
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
     gl.depthMask(false);try{draw('ball',transform(eye[0],eye[1],eye[2],58,58,58),'dark',0,0,-1);}finally{gl.depthMask(true);}

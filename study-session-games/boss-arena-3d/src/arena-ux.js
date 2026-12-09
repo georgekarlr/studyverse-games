@@ -80,7 +80,7 @@ export function renderArenaGuide(skills,view,state){
   const row=node('div','ba-info-legend');row.append(node('span','ba-info-swatch '+cls),node('span','',text));hud.append(row);
  }
  hud.append(node('p','','Three tiny dots indicate question charge. An exclamation mark indicates a magical preparation cue. The middle of the arena stays clear.'));
- const controls=section('Controls','Use the left joystick to move; drag the arena to rotate the view. The camera icon opens view configuration. The large star circle is the main action; the smaller circles are special abilities.');
+ const controls=section('Controls','Use the joystick (left by default) to move; drag the arena to rotate the view. The camera icon opens view configuration, including automatic framing. The large star circle is the main action; the smaller circles are special abilities. In Menu → Controller layout, change skill size, transparency, joystick sensitivity, side and vertical offsets.');
  const all=section('Abilities');
  for(const s of skills){
   const row=node('div','ba-info-skill'),text=node('div','');const icon=node('span','ba-info-icon');icon.append(arenaIcon(s.id));text.append(node('strong','',s.name),node('p','',s.description+' Cooldown: '+s.cooldown+' seconds.'));row.append(icon,text);all.append(row);
@@ -88,6 +88,7 @@ export function renderArenaGuide(skills,view,state){
  all.append(node('p','','A large number on a circle is its remaining cooldown in seconds. A bright ring indicates readiness; a highlighted inner rim indicates an active ability. A dimmed Ascension icon and gold progress ring indicate charging. Energy comes from accepted study feedback.'));
  section('Guardian Aegis','The guardian has a repeating magical protection cycle: 3 seconds active, then 2 seconds recharging. The violet dome indicates protection; golden floating crystals indicate recharge. Aegis prevents local guardian vitality loss while active, but qualifying arena actions still build study question charge. The cycle pauses when arena gameplay pauses.');
  section('Progress & difficulty','Hard is the starting difficulty. Hard and Legendary have stronger magical effects and less time between guardian abilities. Choose Normal or Relaxed in the menu for a gentler experience. Relaxed prevents vitality loss and offers Study Assist. Recovery preserves accepted study progress. In this guide, arena movement and ability timers pause; the StudyVerse session timer may continue.');
+ section('Graphics & sound','Auto graphics adapts between Low, Medium and High according to frame performance. Manual Low, Medium, High and Ultra remain available. Reduced motion limits decorative motion. Ambient sound uses original synthesized music; mute or adjust it in the menu.');
  section('Keyboard controls','WASD / arrows: move. Space / F: main action. Shift: Dash. 1: Blink. 2: Aegis Shield. 3: Heal. R: Ascension. Q / E: camera rotation. P: menu. Escape: close information or camera.');
  const now=section('Current session',state?.encounter?(state.encounter.mode==='mastery'?'Mastery':'Completion')+' · '+state.answeredCount+' / '+state.total+' studied':'Preparing session');
  now.append(node('p','','Difficulty: '+view.difficulty+' · Phase '+view.phase+' · Ascension energy '+view.energy+'%'));
