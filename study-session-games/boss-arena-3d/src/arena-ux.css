@@ -144,3 +144,13 @@
 
 /* Only an explicit retry remains after visual victory; no guest results panel. */
 .ba-root .ba-actions .ba-finish-retry{pointer-events:auto;min-height:44px;max-width:100%;padding:8px 14px;border:1px solid #c5ab7e;background:linear-gradient(150deg,#3c5367,#21364c 60%,#142333);color:#fff1d7;border-radius:10px;box-shadow:0 2px 7px #0008}
+
+/* Bound position edits to the available frame; keep compact screens unchanged. */
+.ba-root .ba-left-dock{margin-inline-start:max(0px,min(var(--joystick-inset,0px),calc((100cqw - 340px)/4)))}
+.ba-root .ba-ux-dock{margin-inline-end:max(0px,min(var(--ability-inset,0px),calc((100cqw - 340px)/4)))}
+.ba-root.ba-left-handed .ba-left-dock{margin-inline-start:0;margin-inline-end:max(0px,min(var(--joystick-inset,0px),calc((100cqw - 340px)/4)))}
+.ba-root.ba-left-handed .ba-ux-dock{margin-inline-end:0;margin-inline-start:max(0px,min(var(--ability-inset,0px),calc((100cqw - 340px)/4)))}
+.ba-root .ba-event-cue{position:absolute;top:max(34px,calc(env(safe-area-inset-top,0px) + 28px));left:50%;transform:translateX(-50%);max-width:70%;padding:4px 10px;border-radius:12px;font-size:clamp(10px,2.6cqw,13px);font-weight:600;text-align:center;color:#ffedb6;background:#132238d9;border:1px solid #bfa36870;pointer-events:none;z-index:2}
+.ba-root .ba-graphics-notice{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:86%;width:max-content;padding:12px;border-radius:12px;background:#17273aee;border:1px solid #c5ab7e;color:#f8ebce;font-size:13px;text-align:center;z-index:4}
+.ba-root .ba-graphics-notice button{min-height:44px;margin-top:6px;padding:6px 12px;border:1px solid #c5ab7e;border-radius:9px;background:#233c55;color:#fff1d7}
+.ba-root .ba-event-cue[hidden],.ba-root .ba-graphics-notice[hidden]{display:none!important}

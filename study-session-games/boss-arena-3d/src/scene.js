@@ -100,7 +100,7 @@ function createRenderer(canvas){
   }
   buildSanctum((shape,color,x,y,z,...args)=>{const nearArch=Math.hypot(x,z)<19&&['sanctumArch','column','plinth'].includes(shape);obstruction=nearArch?{x,z,radius:shape==='sanctumArch'?3.2:.85}:null;prop(shape,color,x,y,z,...args);obstruction=null;});
   // Static, unobstructed scenery with identical material shares one instanced draw.
-  const groups=new Map(),singles=[],batches=[];
+  const groups=new Map(),singles=[],batches=[],occluded=new WeakMap();
   for(const s of scenery){if(s.obstruction){singles.push(s);continue;}const key=[s.shape,s.color,s.glow,s.metal,s.ground,s.detail].join('|');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(s);}
   for(const list of groups.values()){
     if(list.length<2){singles.push(list[0]);continue;}
@@ -209,7 +209,8 @@ function createRenderer(canvas){
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);boundVao=null;materialKey='';gl.uniform1i(uniforms.instanced,0);gl.uniform1f(uniforms.phaseTint,world.phase>=3?1:world.phase===2?.45:0);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
     gl.depthMask(false);try{draw('ball',transform(eye[0],eye[1],eye[2],58,58,58),'dark',0,0,-1);}finally{gl.depthMask(true);}
     gl.uniform1i(uniforms.instanced,1);for(const b of batches){if(b.s.detail>budget.detail)continue;material(b.s.color,b.s.glow,b.s.metal,b.s.ground,1);bind(b.vao);gl.drawElementsInstanced(gl.TRIANGLES,b.m.count,gl.UNSIGNED_SHORT,0,b.count);}gl.uniform1i(uniforms.instanced,0);
-    for(const s of singles){if(s.detail>budget.detail)continue;if(s.obstruction&&(sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},player,s.obstruction.radius||1.25)||sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},target,s.obstruction.radius||1.25)))continue;draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);}
+    const frameOcclusion=new Map(),viewEye={x:eye[0],z:eye[2]};
+    for(const s of singles){if(s.detail>budget.detail)continue;if(s.obstruction){const o=s.obstruction;if(!frameOcclusion.has(o)){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);frameOcclusion.set(o,hide);}if(frameOcclusion.get(o))continue;}draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);}
     renderSanctumAtmosphere({draw,t,detail:budget.detail,reducedMotion:world.reducedMotion,phase:world.phase});
     guardian(boss,t,!settings.eligible,world);
     hero(player,t,world);

@@ -62,3 +62,7 @@
 .ba-celestial-materials .ba-world-panel select,.ba-celestial-materials .ba-camera-panel select{border-color:#998565;background:#142437;color:#f1e7d5}
 .ba-celestial-materials .ba-world-panel input[type=range],.ba-celestial-materials .ba-world-panel input[type=checkbox],.ba-celestial-materials .ba-camera-panel input[type=range]{accent-color:#d7bb84}
 .ba-celestial-materials .ba-world-panel button:focus-visible,.ba-celestial-materials .ba-camera-panel button:focus-visible{outline:2px solid #c4eaff;outline-offset:2px}
+
+/* Mastery remains gold but has a distinctive segmented inlay, not extra labels. */
+.ba-celestial-materials .ba-ux-meter.completion.mastery:not(.complete) .ba-ux-fill{background:repeating-linear-gradient(90deg,#e6b95e 0 7px,#ffe4a1 7px 9px,#977341 9px 10px)}
+.ba-celestial-materials .ba-ux-charge.near-ready .ba-ux-dot.filled{box-shadow:0 0 7px #f6d38c;filter:brightness(1.15)}

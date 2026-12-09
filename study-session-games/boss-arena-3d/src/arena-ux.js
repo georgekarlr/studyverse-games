@@ -14,7 +14,7 @@ function meter(name,cls){
  }};
 }
 export function createArenaHud(){
- const root=node('div','ba-ux-hud'),health=meter('Hero vitality','hero'),guardian=meter('Guardian vitality','guardian'),completion=meter('Study completion','completion');
+ const root=node('div','ba-ux-hud'),health=meter('Hero vitality','hero'),guardian=meter('Guardian vitality','guardian'),completion=meter('Study requirement progress','completion');
  const right=node('div','ba-hud-right'),meta=node('div','ba-hud-meta'),charge=node('div','ba-ux-charge'),dots=Array.from({length:3},()=>node('span','ba-ux-dot'));
  const aegis=node('div','ba-guardian-aegis'),aegisTrack=node('span','ba-guardian-aegis-track'),aegisFill=node('span','ba-guardian-aegis-fill');aegisTrack.append(aegisFill);aegis.append(arenaIcon('barrier'),aegisTrack);aegis.setAttribute('role','meter');aegis.setAttribute('aria-valuemin','0');aegis.setAttribute('aria-valuemax','100');aegis.hidden=true;
  charge.setAttribute('role','img');charge.append(...dots);meta.append(aegis,charge);right.append(guardian.root,completion.root,meta);
@@ -30,10 +30,12 @@ export function createArenaHud(){
   if(showShield){const percent=Math.round(Math.max(0,Math.min(1,shield.progress))*100);const label=shield.active?'Guardian Aegis active':'Guardian Aegis recharging';aegis.classList.toggle('active',shield.active);aegis.style.setProperty('--aegis-fill',percent+'%');aegis.setAttribute('aria-label',label);aegis.setAttribute('aria-valuenow',String(percent));aegis.setAttribute('aria-valuetext',Math.ceil(shield.remaining)+' seconds remaining');aegis.title=label+' · '+Math.ceil(shield.remaining)+'s';}
   // Completion bar is based on public host progress, not arena actions.
   // Keep the final sliver unfilled until the host confirms eligibility.
-  const display=e?.eligible?total:Math.min(answered,total*.98);
-  const details=!available?'Connecting':(e.mode==='mastery'?'Mastery: '+e.mastered+' of '+e.gradedTotal+' mastered. ':'Completion. ')+answered+' of '+total+' studied'+(e.eligible?'. Requirement complete':'');
-  completion.set(display,total,details);completion.root.classList.toggle('complete',Boolean(e?.eligible));
-  charge.setAttribute('aria-label','Question charge '+v.charge+' of 3');dots.forEach((d,i)=>d.classList.toggle('filled',i<v.charge));charge.hidden=v.eligible;
+  const mastery=e?.mode==='mastery',graded=Math.max(0,e?.gradedTotal||0),mastered=Math.min(graded,Math.max(0,e?.mastered||0));
+  const ratio=mastery&&graded>0?mastered/graded:answered/total;
+  const display=e?.eligible?100:Math.min(98,ratio*100);
+  const details=!available?'Connecting':(mastery?'Mastery: '+mastered+' of '+graded+' mastered. ':'Completion. ')+answered+' of '+total+' studied'+(e.eligible?'. Requirement complete':'');
+  completion.set(display,100,details);completion.root.classList.toggle('mastery',mastery);completion.root.classList.toggle('complete',Boolean(e?.eligible));
+  charge.setAttribute('aria-label','Question charge '+v.charge+' of 3');dots.forEach((d,i)=>d.classList.toggle('filled',i<v.charge));charge.hidden=v.eligible;charge.classList.toggle('near-ready',v.charge===2&&!v.eligible);
   const text=!available?'Preparing study session':v.phase==='question'?'Answer the study question':v.phase==='feedback'?'Review your response':v.phase==='recover'?'Recover and continue':v.phase==='victory'?'Study requirement resolved':v.eligible?'Study requirement complete':'Build question charge';
   if(previous!==text){previous=text;updateText(live,text);}
  }};
@@ -55,7 +57,7 @@ export function createEncounterStatus(){
   const count=sk.summons.filter(f=>f.state!=='disperse').length;
   updateText(context,'Phase '+sk.phase+' · '+sk.difficulty+' · '+count+' familiars');
   const sequence=ga.total>1?' '+ga.index+'/'+ga.total:'';
-  const text=ga.kind==='smash_warning'?'Magic pulse preparing'+sequence:ga.kind==='orb_warning'?'Magic orb charging'+sequence:ga.kind==='orb_release'||ga.kind==='smash_effect'?'Guardian recovering'+sequence:sk.specialWarning?'Guardian: '+sk.specialWarning.id:'';
+  const text=ga.kind==='smash_warning'?'Magic pulse preparing'+sequence:ga.kind==='orb_warning'?'Magic orb charging'+sequence:ga.kind==='orb_release'||ga.kind==='smash_effect'?'Guardian recovering'+sequence:sk.specialWarning?'Guardian: '+(sk.specialWarning.id==='convergence'?'Celestial convergence':sk.specialWarning.id):'';
   updateText(warning,text);const preparing=Boolean(sk.specialWarning)||ga.kind==='smash_warning'||ga.kind==='orb_warning';signal.hidden=!preparing;signal.title=text;root.classList.toggle('preparing',preparing);
  }};
 }
@@ -63,7 +65,7 @@ export function renderArenaDetails(sk){
  const details=node('details','ba-arena-details'),summary=node('summary','','Arena details');details.append(summary);
  const familiars=sk.summons.filter(f=>f.state!=='disperse');
  details.append(node('p','','Familiars: '+(familiars.length?familiars.map(f=>f.kind+' '+f.health+'/'+f.maximum).join(' · '):'None')));
- const names={orb:'Magic orb',smash:'Magic pulse',step:'Celestial step',summon:'Summon familiars'};
+ const names={orb:'Magic orb',smash:'Magic pulse',step:'Celestial step',summon:'Summon familiars',convergence:'Celestial convergence'};
  const rows=node('dl','ba-detail-list');
  if(sk.guardianAegis){const shield=sk.guardianAegis,row=node('div');row.append(node('dt','','Guardian Aegis'),node('dd','',(shield.active?'Active':'Recharging')+' · '+Math.ceil(shield.remaining)+'s'));rows.append(row);}
  for(const [id,left] of Object.entries(sk.guardianCooldowns)){const row=node('div');row.append(node('dt','',names[id]||id),node('dd','',left>0?Math.ceil(left)+'s':'Ready'));rows.append(row);}
@@ -76,20 +78,20 @@ export function renderArenaGuide(skills,view,state){
  const section=(title,body)=>{const e=node('section','ba-info-section');e.append(node('h3','',title));if(body)e.append(node('p','',body));root.append(e);return e;};
  section('Objective','Complete the study session to remove the guardian’s study protection. Three qualifying arena actions open a question. Answer, review the feedback and continue. The trusted session decides when you can finish. After the guardian’s victory animation, StudyVerse opens its own finish confirmation and official results. If you cancel or the request is not accepted, use Continue to results to retry.');
  const hud=section('Read the HUD');
- for(const [cls,text] of [['hero','Green, upper left — your vitality. Amber and red indicate lower vitality; a cyan rim indicates Aegis protection.'],['guardian','Purple, upper right — guardian vitality. The tiny shield indicator shows active Aegis or recharge.'],['completion','Gold, below guardian — study completion. The last part fills only when the session confirms eligibility, then the bar turns green.']]){
+ for(const [cls,text] of [['hero','Green, upper left — your vitality. Amber and red indicate lower vitality; a cyan rim indicates Aegis protection.'],['guardian','Purple, upper right — guardian vitality. The tiny shield indicator shows active Aegis or recharge.'],['completion','Gold, below guardian — study progress. Completion follows studied items; the patterned Mastery bar follows mastered graded items (studied items when there are no graded questions). The last part fills only when StudyVerse confirms eligibility.']]){
   const row=node('div','ba-info-legend');row.append(node('span','ba-info-swatch '+cls),node('span','',text));hud.append(row);
  }
  hud.append(node('p','','Three tiny dots indicate question charge. An exclamation mark indicates a magical preparation cue. The middle of the arena stays clear.'));
- const controls=section('Controls','Use the joystick (left by default) to move; drag the arena to rotate the view. The camera icon opens view configuration, including automatic framing. The large star circle is the main action; the smaller circles are special abilities. In Menu → Controller layout, change skill size, transparency, joystick sensitivity, side and vertical offsets.');
+ const controls=section('Controls','Use the joystick (left by default) to move; drag the arena to rotate the view. The camera icon opens view configuration, including automatic framing and Guardian focus. The large star circle is the main action; the smaller circles are special abilities. In Menu → Controller layout, change skill size, transparency, joystick sensitivity, side and bounded horizontal/vertical offsets.');
  const all=section('Abilities');
  for(const s of skills){
   const row=node('div','ba-info-skill'),text=node('div','');const icon=node('span','ba-info-icon');icon.append(arenaIcon(s.id));text.append(node('strong','',s.name),node('p','',s.description+' Cooldown: '+s.cooldown+' seconds.'));row.append(icon,text);all.append(row);
  }
- all.append(node('p','','A large number on a circle is its remaining cooldown in seconds. A bright ring indicates readiness; a highlighted inner rim indicates an active ability. A dimmed Ascension icon and gold progress ring indicate charging. Energy comes from accepted study feedback.'));
- section('Guardian forms','Phase I uses the original purple guardian. At the later vitality thresholds the guardian changes to an awakened silver-violet form, then golden Celestial Ascension. Its existing phase-dependent pacing and familiar behavior remain in effect.');
- section('Guardian Aegis','The guardian has a repeating magical protection cycle: 3 seconds active, then 2 seconds recharging. The violet dome indicates protection; golden floating crystals indicate recharge. Aegis prevents local guardian vitality loss while active, but qualifying arena actions still build study question charge. The cycle pauses when arena gameplay pauses.');
+ all.append(node('p','','A large number on a circle is its remaining cooldown in seconds. A bright ring indicates readiness; a highlighted inner rim indicates an active ability. A dimmed Ascension icon and gold progress ring indicate charging. Energy comes from accepted study feedback. A brief energy reward cue appears when returning to the arena.'));
+ section('Guardian forms','Phase I uses the original purple guardian. At the later vitality thresholds the guardian changes to an awakened silver-violet form, then golden Celestial Ascension. Phase II introduces familiar summoning. Phase III adds Celestial convergence and golden Solar Wisps within the existing familiar cap. A brief aerial transformation effect marks each new phase.');
+ section('Guardian Aegis','The guardian has a repeating magical protection cycle: 3 seconds active, then 2 seconds recharging. The violet dome indicates protection; golden floating crystals indicate recharge. Aerial ripples and soft audio cues mark transitions. Aegis prevents local guardian vitality loss while active, but qualifying arena actions still build study question charge. The cycle pauses when arena gameplay pauses.');
  section('Progress & difficulty','Hard is the starting difficulty. Hard and Legendary have stronger magical effects and less time between guardian abilities. Choose Normal or Relaxed in the menu for a gentler experience. Relaxed prevents vitality loss and offers Study Assist. Recovery preserves accepted study progress. In this guide, arena movement and ability timers pause; the StudyVerse session timer may continue.');
- section('Graphics & sound','Auto graphics adapts between Low, Medium and High according to frame performance. Manual Low, Medium, High and Ultra remain available. Reduced motion limits decorative motion. Ambient sound uses original synthesized music; mute or adjust it in the menu.');
+ section('Graphics & sound','Auto graphics adapts between Low, Medium and High according to frame performance. Manual Low, Medium, High and Ultra remain available. Reduced motion limits decorative motion. If graphics context is interrupted, gameplay pauses while the renderer attempts to restore its resources; StudyVerse progress is retained. Ambient sound uses original synthesized music; mute or adjust it in the menu.');
  section('Keyboard controls','WASD / arrows: move. Space / F: main action. Shift: Dash. 1: Blink. 2: Aegis Shield. 3: Heal. R: Ascension. Q / E: camera rotation. P: menu. Escape: close information or camera.');
  const now=section('Current session',state?.encounter?(state.encounter.mode==='mastery'?'Mastery':'Completion')+' · '+state.answeredCount+' / '+state.total+' studied':'Preparing session');
  now.append(node('p','','Difficulty: '+view.difficulty+' · Phase '+view.phase+' · Ascension energy '+view.energy+'%'));
