@@ -11,7 +11,7 @@ import {createCelestialVisualMeshes,renderCastFocus,renderHeroMantle,decorateTem
 import {heroMaterials,renderHeroDetails,guardianMaterials,renderGuardianPhase} from './arena-character-style.js';
 import {createSanctumMeshes,buildSanctum,renderSanctumAtmosphere} from './arena-sanctum.js';
 import {renderRadiance} from './arena-radiance.js';
-import {heroMobilityPose,guardianMobilityPose} from './arena-mobility-visuals.js';
+import {heroMobilityPose} from './arena-mobility-visuals.js';
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -159,12 +159,10 @@ function createRenderer(canvas){
   }
   function guardian(actor,t,protectedState,animation){
     const scale=animation.victory?Math.max(.05,1-animation.victory):1,m=guardianMaterials(animation.phase||1);
-    const action=animation.guardianAction||{kind:'idle',progress:0};
-    const pose=locomotionPose(t,animation.bossMoving,-1,{guardian:true,reducedMotion:animation.reducedMotion,gaitPhase:animation.gaitPhase});
-    const lift=action.kind==='smash_warning'?-2.2*action.progress:action.kind==='smash_effect'?-2.2*(1-action.progress):action.kind==='orb_warning'?-1.2*action.progress:action.kind==='orb_release'?-1.2*(1-action.progress):action.kind==='dash_warning'||action.kind==='blink_warning'?-.65*action.progress:0;
-    const actionLean=action.kind==='orb_warning'?-.12*action.progress:action.kind==='orb_release'?.14*(1-action.progress):action.kind==='smash_warning'?-.10*action.progress:action.kind==='smash_effect'?.20*(1-action.progress):action.kind==='dash_warning'?-.12*action.progress:0;
-    const mobility=guardianMobilityPose(animation);
-    const root=transform(actor.x,pose.bob+pose.breath+mobility.lift*2,actor.z,scale,scale,scale,actor.heading,actionLean+mobility.lean);
+    const action=animation.guardianPose||{arm:0,lean:0,knee:0,lift:0,stride:1,elbow:1};
+    const gaitAmount=animation.bossMoving*action.stride,gaitOptions={guardian:true,reducedMotion:animation.reducedMotion,gaitPhase:animation.gaitPhase};
+    const pose=locomotionPose(t,gaitAmount,-1,gaitOptions);
+    const root=transform(actor.x,pose.bob+pose.breath+action.lift,actor.z,scale,scale,scale,actor.heading,action.lean);
     const pulse=animation.reducedMotion?.65:.6+.25*Math.sin(t*2.2);
     draw('floor',transform(actor.x,.012,actor.z,1.65*scale,1,1.2*scale,actor.heading),'dark');
     part(root,'ball','slate',0,2.04,0,.84,1.22,.63);
@@ -179,9 +177,9 @@ function createRenderer(canvas){
     for(const side of [-1,1]){
       part(root,'facet',m.core,side*.17,3.57,.46,.09,.065,.06,0,0,0,1.0);
       part(root,'spike','gold',side*.35,3.98,0,.16,.39,.15,0,0,-side*.35,0,.65);
-      const gait=locomotionPose(t,animation.bossMoving,side,{guardian:true,reducedMotion:animation.reducedMotion,gaitPhase:animation.gaitPhase});
-      const arm=childJoint(root,{x:side*1.08,y:2.82,rx:lift+gait.arm+mobility.arm,rz:side*.20});
-      const elbow=childJoint(arm,{y:-.64,rx:action.kind==='idle'?gait.elbow:0});
+      const gait=locomotionPose(t,gaitAmount,side,gaitOptions);
+      const arm=childJoint(root,{x:side*1.08,y:2.82,rx:action.arm+gait.arm,rz:side*.20});
+      const elbow=childJoint(arm,{y:-.64,rx:gait.elbow*action.elbow});
       part(arm,'shoulder',m.plate,0,0,0,.52,.5,.49,0,0,0,0,.35);
       part(arm,'facet',m.core,side*.25,.32,0,.20,.42,.24,0,0,side*.25,.45);
       part(arm,'ball','slate',0,-.56,0,.28,.53,.28);
@@ -189,7 +187,7 @@ function createRenderer(canvas){
       part(elbow,'facet',m.plate,0,-.39,.04,.41,.48,.38);
       part(elbow,'facet',m.core,0,-.51,.37,.18,.21,.12,0,0,0,.6);
       const leg=childJoint(root,{x:side*.48,y:1.6,rx:gait.hip});
-      const knee=childJoint(leg,{y:-.69,rx:gait.knee+mobility.knee});
+      const knee=childJoint(leg,{y:-.69,rx:gait.knee+action.knee});
       part(leg,'facet',m.plate,0,-.39,0,.41,.48,.44,0,0,0,0,.35);
       part(knee,'facet','slate',0,-.49,.06,.39,.48,.44);
       part(knee,'ball','gold',0,-.70,.21,.46,.20,.60,0,0,0,0,.6);

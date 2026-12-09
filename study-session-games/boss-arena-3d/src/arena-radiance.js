@@ -47,8 +47,8 @@ export function renderRadiance({world,draw,detail}){
   const life=unit(e.remaining/e.duration),progress=1-life,c=tint(e.kind);
   if(life<=0)continue;
   const y=1.15+(reducedMotion?0:progress*.65);
-  if(e.kind==='dash'||e.kind==='blink'){
-   renderMobilityEcho(draw,e.kind,e,life,1,reducedMotion,detail);continue;
+  if(e.kind==='dash'||e.kind==='blink'||e.kind==='step'){
+   renderMobilityEcho(draw,e.kind==='step'?'blink':e.kind,e,life,e.kind==='step'?2:1,reducedMotion,detail);continue;
   }else if(e.kind==='heal'||e.kind==='barrier'||e.kind==='awakening'){
    const r=e.kind==='awakening'?.95:.65;
    draw('energyArc',transform(e.x,y,e.z,r,r,r,0,Math.PI/2,reducedMotion?0:t),c,life*.8,.2);

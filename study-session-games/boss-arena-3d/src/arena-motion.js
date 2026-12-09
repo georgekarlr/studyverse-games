@@ -40,10 +40,10 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
     const range=distance(player,boss);
     boss.heading=heading(boss,player);
     if(range<=2.8)return;
-    const amount=Math.min(range-2.8,dt*getPacing().pace);
+    const pace=getPacing().pace,amount=Math.min(range-2.8,dt*pace),before={x:boss.x,z:boss.z};
     boss.x+=Math.sin(boss.heading)*amount;
     boss.z+=Math.cos(boss.heading)*amount;
-    bound(boss,8.8);bossMoving=amount>0?1:0;gaitPhase=(gaitPhase+amount*.42)%1;
+    bound(boss,8.8);const travelled=distance(before,boss);bossMoving=dt>0?unit(travelled/(dt*pace)):0;gaitPhase=(gaitPhase+travelled*.42)%1;
   }
   function view(){return {moving,bossMoving,gaitPhase,heroGaitPhase,combo:swing?swing.index+1:0,comboTotal:COMBO.length,comboQueued:queued,
     swing:swing?{index:swing.index,name:swing.name,progress:unit(swing.elapsed/swing.duration)}:null,
@@ -83,7 +83,9 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
       }
     }else if(guardian.kind==='dash_travel'||guardian.kind==='blink_travel'){
       const {key,pacing,origin,target}=guardian,position=guardianTravel(origin,target,key,guardian.elapsed/guardian.duration),amount=distance(boss,position);
-      boss.x=position.x;boss.z=position.z;bossMoving=key==='dash'&&amount>0?1:0;gaitPhase=(gaitPhase+amount*.42)%1;
+      boss.x=position.x;boss.z=position.z;bossMoving=key==='dash'&&dt>0?unit(amount/(dt*pacing.pace)):0;
+      // Teleportation has no walking distance; dash keeps a separate mobility pose.
+      if(key==='dash')gaitPhase=(gaitPhase+amount*.42)%1;
       if(guardian.elapsed>=guardian.duration){
         // A linked single pulse uses the ordinary visible preparation and recovery.
         // Its separate mobility cooldown covers the full sequence; it is not a new chain.

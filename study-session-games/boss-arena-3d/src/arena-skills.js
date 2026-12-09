@@ -52,8 +52,9 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
      for(let i=0;i<choices.length;i++){const id=choices[(cycle+i)%choices.length];if(!guardian.ready(id)||((id==='summon'||id==='convergence')&&familiars.count()>=config().cap))continue;cycle=(cycle+i+1)%choices.length;pending={id,left:1,x:boss.x,z:boss.z};elapsed=0;break;}
    }
    if(pending&&(pending.left-=dt)<=0){
-     const p=pending;pending=null;markGuardian(p.id);effect(p.id,p,1);
-     if(p.id==='step'){const a=elapsed+cycle*2;boss.x+=Math.sin(a)*1.5;boss.z+=Math.cos(a)*1.5;bound(boss,8.8);effect('step',boss,.6);}
+     const p=pending;pending=null;markGuardian(p.id);
+     if(p.id==='step'){const origin={x:boss.x,z:boss.z},a=elapsed+cycle*2;boss.x+=Math.sin(a)*1.5;boss.z+=Math.cos(a)*1.5;bound(boss,8.8);effect('step',origin,.35);effect('step',boss,.45);}
+     else effect(p.id,p,1);
      if(p.id==='summon')familiars.spawn(config().cap,{phase});
      if(p.id==='convergence')familiars.spawn(config().cap,{phase:3,one:true});
    }

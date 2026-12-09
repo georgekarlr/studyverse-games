@@ -1,9 +1,26 @@
 // Rendering-only interpolation and detail budgets. No gameplay mutations.
 import {playerCastPose} from './arena-combo.js';
+import {guardianMobilityPose} from './arena-mobility-visuals.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Continuous presentation targets for the articulated guardian rig.
+function guardianPoseTarget(world){
+ const action=world.guardianAction||{kind:'idle',progress:0};
+ const p=clamp(Number.isFinite(action.progress)?action.progress:0,0,1),s=p*p*(3-2*p),rest=1-s;
+ const pose=guardianMobilityPose(world);
+ let arm=0,lean=0,stride=1,elbow=1;
+ switch(action.kind){
+  case 'smash_warning':arm=-2.2*s;lean=-.10*s;stride=1-s;elbow=1-s;break;
+  case 'smash_effect':arm=-2.2*rest;lean=.20*rest;stride=s;elbow=s;break;
+  case 'orb_warning':arm=-1.2*s;lean=-.12*s;stride=1-s;elbow=1-s;break;
+  case 'orb_release':arm=-1.2*rest;lean=.14*rest;stride=s;elbow=s;break;
+  case 'dash_warning':case 'blink_warning':arm=-.65*s;lean=-.12*s;stride=1-s;elbow=1-s;break;
+  case 'dash_travel':case 'blink_travel':stride=0;elbow=0;break;
+ }
+ return {arm:arm+pose.arm,lean:lean+pose.lean,knee:pose.knee,lift:pose.lift*2,stride,elbow};
+}
 export function createPoseBlend(){
- let state=null,cast=null,heads=null;
- return {reset(){state=null;cast=null;heads=null;},update(world,dt){
+ let state=null,cast=null,heads=null,guardianPose=null;
+ return {reset(){state=null;cast=null;heads=null;guardianPose=null;},update(world,dt){
    const desired={moving:clamp(world.moving||0,0,1),bossMoving:clamp(world.bossMoving||0,0,1)};
    if(!state||world.reducedMotion)state=desired;
    else{const alpha=1-Math.exp(-12*clamp(dt||0,0,.1));for(const k of Object.keys(desired))state[k]+=(desired[k]-state[k])*alpha;}
@@ -11,8 +28,11 @@ export function createPoseBlend(){
    if(!cast||world.reducedMotion||!world.swing&&dt<=0)cast=next;
    else {const a=1-Math.exp(-30*clamp(dt,0,.05));for(const k of Object.keys(next))cast[k]+=(next[k]-cast[k])*a;}
    const nextHeads={player:world.player.heading,boss:world.boss.heading};
-   if(!heads||world.reducedMotion||dt<=0)heads=nextHeads;else{const a=1-Math.exp(-18*clamp(dt,0,.05));for(const k of Object.keys(nextHeads)){const delta=Math.atan2(Math.sin(nextHeads[k]-heads[k]),Math.cos(nextHeads[k]-heads[k]));heads[k]+=delta*a;}}
-   return {...world,...state,player:{...world.player,heading:heads.player},boss:{...world.boss,heading:heads.boss},castPose:{...cast}};
+   if(!heads||world.reducedMotion)heads=nextHeads;else if(dt>0){const a=1-Math.exp(-18*clamp(dt,0,.05));for(const k of Object.keys(nextHeads)){const delta=Math.atan2(Math.sin(nextHeads[k]-heads[k]),Math.cos(nextHeads[k]-heads[k]));heads[k]+=delta*a;}}
+   const nextGuardian=guardianPoseTarget(world);
+   if(!guardianPose||world.reducedMotion)guardianPose=nextGuardian;
+   else if(dt>0){const a=1-Math.exp(-18*clamp(dt,0,.1));for(const k of Object.keys(nextGuardian))guardianPose[k]+=(nextGuardian[k]-guardianPose[k])*a;}
+   return {...world,...state,player:{...world.player,heading:heads.player},boss:{...world.boss,heading:heads.boss},castPose:{...cast},guardianPose:{...guardianPose}};
  }};
 }
 export function getVisualBudget(quality){
