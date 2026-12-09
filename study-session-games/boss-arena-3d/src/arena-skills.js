@@ -6,7 +6,7 @@ export const HERO_SKILLS=[
  {id:'heal',name:'Heal',key:'3',cooldown:20,glyph:'+'},
  {id:'awakening',name:'Awaken',key:'R',cooldown:60,glyph:'☀'}
 ];
-export const GUARDIAN_SKILLS={orb:5,smash:8,step:12,shield:18,summon:25,storm:35};
+export const GUARDIAN_SKILLS={orb:5,smash:8,step:12,shield:18,summon:25};
 export const DIFFICULTIES={Relaxed:{scale:0,cap:1,interval:1.4},Normal:{scale:1,cap:2,interval:1},Hard:{scale:1.25,cap:3,interval:.85},Legendary:{scale:1.5,cap:4,interval:.7}};
 const bound=(p,r)=>{const n=Math.hypot(p.x,p.z);if(n>r){p.x*=r/n;p.z*=r/n;}};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -41,7 +41,7 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
    effects=effects.filter(e=>(e.remaining-=dt)>0);
    elapsed+=dt;
    if(!pending&&elapsed>=4&&basicAction==='idle'){
-     const choices=phase===1?['shield','step']:phase===2?['summon','shield','step']:['summon','storm','shield','step'];
+     const choices=phase===1?['shield','step']:phase===2?['summon','shield','step']:['summon','shield','step'];
      for(let i=0;i<choices.length;i++){const id=choices[(cycle+i)%choices.length];if(!guardian.ready(id)||(id==='summon'&&summons.length>=config().cap))continue;cycle=(cycle+i+1)%choices.length;pending={id,left:1,x:boss.x,z:boss.z};elapsed=0;break;}
    }
    if(pending&&(pending.left-=dt)<=0){
@@ -49,7 +49,6 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
      if(p.id==='shield')shield=3;
      if(p.id==='step'){const a=elapsed+cycle*2;boss.x+=Math.sin(a)*1.5;boss.z+=Math.cos(a)*1.5;bound(boss,8.8);effect('step',boss,.6);}
      if(p.id==='summon'){for(let i=summons.length;i<config().cap;i++){const a=i*2.4;summons.push({kind:['Crystal Minion','Astral Wisp','Stone Familiar'][i%3],x:boss.x+Math.sin(a)*2,z:boss.z+Math.cos(a)*2,age:0});bound(summons.at(-1),9.6);}}
-     if(p.id==='storm'){effect('storm',p,2);if(distance(player,p)<1.8&&receive(6)===false){resetTransient();return;}}
    }
    for(const f of summons){
      f.age+=dt;

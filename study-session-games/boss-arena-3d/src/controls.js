@@ -1,6 +1,6 @@
-export function createControls(root,stick,thumb,canvas,actions){
+import {createArenaCamera,cameraRelativeMovement} from './arena-camera.js';
+export function createControls(root,stick,thumb,canvas,actions,viewCamera=createArenaCamera()){
   const keys=new Set(),listeners=[],pointer={id:null,x:0,z:0},camera={id:null,x:0,y:0};
-  let orbit=0,tilt=.20;
   const physicalKeys={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright',KeyQ:'q',KeyE:'e',KeyF:'f',Space:' ',ShiftLeft:'shift',ShiftRight:'shift',Digit1:'1',Digit2:'2',Digit3:'3',KeyR:'r'};
   const movementKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e']);
   const keyFor=e=>physicalKeys[e.code]??String(e.key||'').toLowerCase();
@@ -21,7 +21,7 @@ export function createControls(root,stick,thumb,canvas,actions){
   on(stick,'pointermove',e=>{if(pointer.id===e.pointerId)move(e);});
   for(const evt of ['pointerup','pointercancel','lostpointercapture'])on(stick,evt,e=>{if(pointer.id===e.pointerId)resetStick();});
   on(canvas,'pointerdown',e=>{if(camera.id!==null)return;focusCanvas();camera.id=e.pointerId;camera.x=e.clientX;camera.y=e.clientY;capture(canvas,e.pointerId);});
-  on(canvas,'pointermove',e=>{if(camera.id!==e.pointerId)return;orbit-= (e.clientX-camera.x)*.009;tilt=Math.max(-.15,Math.min(.65,tilt+(e.clientY-camera.y)*.003));camera.x=e.clientX;camera.y=e.clientY;});
+  on(canvas,'pointermove',e=>{if(camera.id!==e.pointerId)return;if(canPlay())viewCamera.rotate(-(e.clientX-camera.x)*.52,(e.clientY-camera.y)*.17);camera.x=e.clientX;camera.y=e.clientY;});
   for(const evt of ['pointerup','pointercancel','lostpointercapture'])on(canvas,evt,e=>{if(camera.id===e.pointerId)camera.id=null;});
   function release(){keys.clear();resetStick();camera.id=null;}
   on(window,'blur',release);on(document,'visibilitychange',release);
@@ -46,12 +46,12 @@ export function createControls(root,stick,thumb,canvas,actions){
   });
   on(window,'keyup',e=>keys.delete(keyFor(e)));
   function read(dt){
-    if(!canPlay()){release();return {x:0,z:0,orbit,tilt};}
-    if(keys.has('q'))orbit+=dt*1.6;if(keys.has('e'))orbit-=dt*1.6;
+    if(!canPlay()){release();return {x:0,z:0,...viewCamera.view()};}
+    if(keys.has('q'))viewCamera.rotate(dt*92);if(keys.has('e'))viewCamera.rotate(-dt*92);
+    const settings=viewCamera.view();
     let x=pointer.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
     let z=pointer.z+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
-    const n=Math.max(1,Math.hypot(x,z));x/=n;z/=n;
-    return {x:x*Math.cos(orbit)+z*Math.sin(orbit),z:-x*Math.sin(orbit)+z*Math.cos(orbit),orbit,tilt};
+    return {...cameraRelativeMovement(x,z,settings.orbit),...settings};
   }
-  return {read,release,resetCamera(){orbit=0;tilt=.20;},dispose(){release();for(const off of listeners.splice(0))off();}};
+  return {read,release,dispose(){release();for(const off of listeners.splice(0))off();}};
 }

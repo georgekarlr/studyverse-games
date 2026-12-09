@@ -1,6 +1,7 @@
 import {multiply,transform,viewProjection,sphere,pillar,ring,disc} from './math3d.js';
 import {sceneryObstructsView} from './arena-motion.js';
 import {createCameraAnchor} from './arena-ux.js';
+import {cameraPlacement} from './arena-camera.js';
 import {createPoseBlend,getVisualBudget,renderSize} from './arena-art.js';
 import {locomotionPose,childJoint} from './arena-rig.js';
 import {createAuthoredMeshes} from './arena-assets.js';
@@ -157,11 +158,9 @@ export function createScene(canvas,onLost){
     const {w,h}=renderSize(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,quality);
     world=poses.update(world,world.t-lastTime);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-    const {player,boss,t,orbit,tilt}=world;
-    const distance=canvas.clientWidth<canvas.clientHeight?8.8:7.3;
+    const {player,boss,t,camera}=world;
     const anchor=cameraAnchor.update(player,t-lastTime,world.reducedMotion);lastTime=t;
-    eye=[anchor.x+Math.sin(orbit)*distance,4.5+tilt*3,anchor.z+Math.cos(orbit)*distance];
-    const target={x:anchor.x+(boss.x-anchor.x)*.12,z:anchor.z+(boss.z-anchor.z)*.12};
+    const placement=cameraPlacement(camera,anchor,boss,canvas.clientWidth<canvas.clientHeight);eye=placement.eye;const target=placement.target;
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
     for(const s of scenery){if(s.detail>budget.detail)continue;if(s.obstruction&&(sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},player,1.25)||sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},target,1.25)))continue;draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);}
@@ -170,17 +169,17 @@ export function createScene(canvas,onLost){
     if(world.swing){const a=player.heading+(world.swing.index===1?-1:1)*(-1.4+2.8*world.swing.progress);for(let i=0;i<5;i++){const angle=a-i*.13;draw('ball',transform(player.x+Math.sin(angle)*1.55,1.25+Math.sin(world.swing.progress*Math.PI)*.4,player.z+Math.cos(angle)*1.55,.12,.12,.12),'cyan',1.1,.3);}}
     const ga=world.guardianAction;
     if(ga?.kind==='orb_warning'){draw('ball',transform(boss.x+Math.sin(boss.heading)*1.05,2.6,boss.z+Math.cos(boss.heading)*1.05,.22+ga.progress*.22,.32,.22+ga.progress*.22),[1,.38,.08],1.6);
-      if(ga.target)draw('ring',transform(ga.target.x,.10,ga.target.z,.72,.14,.72),ga.locked?[1,.32,.08]:[1,.75,.24],.75+ga.progress*.6);
+      if(ga.target)draw('facet',transform(ga.target.x,1.9,ga.target.z,.12,.22,.12),ga.locked?[1,.32,.08]:[1,.75,.24],1.1);
     }
     for(const p of world.projectiles||[]){draw('ball',transform(p.x,1.15,p.z,.38,.38,.38),[1,.34,.07],1.5);draw('ball',transform(p.x,1.15,p.z,.19,.19,.19),[1,.85,.30],1.8);}
-    if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const radius=ga.kind==='smash_warning'?3.15:3.15+ga.progress*.7;draw('ring',transform(boss.x,.10,boss.z,radius,.18,radius),[1,.44,.1],.8+ga.progress*.5);}
-    if(world.phase===3){draw('ring',transform(boss.x,.13,boss.z,2.8,.18,2.8),'purple',.7);if(!world.reducedMotion)draw('ring',transform(boss.x,4.25,boss.z,1.5,.15,1.5,t*.2),'gold',.6);}
+    if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const brightness=ga.kind==='smash_warning'?.6+ga.progress:1.5*(1-ga.progress);for(const side of [-1,1])draw('facet',transform(boss.x+side*1.1*Math.cos(boss.heading),2.55,boss.z-side*1.1*Math.sin(boss.heading),.24,.32,.24),[1,.44,.1],brightness);}
+    if(world.phase===3){for(const side of [-1,1])draw('crystal',transform(boss.x+side*.75,4.2,boss.z,.19,.47,.19,world.reducedMotion?0:t*.2),'gold',.8);}
     if(world.barrier>0||world.awaken>0){draw('ring',transform(player.x,.5,player.z,1.3,.24,1.3),'cyan',1.1);if(world.awaken>0&&!world.reducedMotion)draw('ring',transform(player.x,2.1,player.z,.85,.13,.85,t*.4),'gold',.75);}
     if(world.shield>0)draw('ring',transform(boss.x,1.8,boss.z,2.2,.3,2.2),'purple',1.1);
-    for(const f of world.summons||[]){const y=(f.kind==='Astral Wisp'?1.15:.65)+Math.sin(f.age*3)*.12;const color=f.kind==='Astral Wisp'?'cyan':f.kind==='Stone Familiar'?'stone':'purple';draw(f.kind==='Astral Wisp'?'ball':'facet',transform(f.x,y,f.z,.36,.48,.36,t),color,.7);draw('ball',transform(f.x,y+.22,f.z,.17,.17,.17),'cyan',1.2);draw('ring',transform(f.x,.09,f.z,.8,.15,.8),f.warning>0?[1,.75,.24]:'purple',f.warning>0?1:.5);}
-    if(world.specialWarning){const w=world.specialWarning;draw('ring',transform(w.x,.12,w.z,1.8,.18,1.8),'purple',1);}
-    for(const e of world.effects||[]){const r=1+(1-e.remaining/e.duration)*1.5;draw('ring',transform(e.x,.12,e.z,r,.2,r),e.kind==='heal'?'cyan':'purple',Math.max(.2,e.remaining/e.duration));}
+    for(const f of world.summons||[]){const y=(f.kind==='Astral Wisp'?1.15:.65)+Math.sin(f.age*3)*.12;const color=f.kind==='Astral Wisp'?'cyan':f.kind==='Stone Familiar'?'stone':'purple';draw(f.kind==='Astral Wisp'?'ball':'facet',transform(f.x,y,f.z,.36,.48,.36,t),color,.7);draw('ball',transform(f.x,y+.22,f.z,.17,.17,.17),'cyan',1.2);if(f.warning>0)draw('facet',transform(f.x,y+.8,f.z,.10,.18,.10),[1,.75,.24],1.1);}
+    if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),'purple',1.2);}
+    for(const e of world.effects||[]){const life=Math.max(0,e.remaining/e.duration),color=e.kind==='heal'||e.kind==='barrier'?'cyan':'purple';draw('facet',transform(e.x,1.2+(1-life)*.6,e.z,.16,.25,.16),color,life);}
     if(!world.reducedMotion)for(let i=0;i<budget.particles;i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('ball',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
   }
-  return {render,resetCamera(){cameraAnchor.reset();poses.reset();},dispose(){canvas.removeEventListener('webglcontextlost',lose);for(const m of Object.values(shapes)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.vbo);gl.deleteBuffer(m.ibo);}gl.deleteProgram(p);}};
+  return {render,dispose(){canvas.removeEventListener('webglcontextlost',lose);for(const m of Object.values(shapes)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.vbo);gl.deleteBuffer(m.ibo);}gl.deleteProgram(p);}};
 }
