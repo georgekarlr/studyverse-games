@@ -1,4 +1,5 @@
 // Abstract fantasy encounter state. Study outcomes are supplied only by the host.
+export const QUESTION_CHARGE_REQUIRED=5;
 export function createEncounter(){
   let health=100,guardian=180,power=1,charge=0,phase='arena',feedbackApplied=false,beat=0,quality='High',relaxed=false;
   let eligible=false,perfect=false;
@@ -11,10 +12,12 @@ export function createEncounter(){
   function hit(scale=1,{shielded=false}={}){
     if(phase!=='arena')return false;
     beat++;
-    // Aegis prevents local vitality loss, but question charge remains available.
-    if(!shielded)guardian=Math.max(eligible?0:1,guardian-7*power*Math.max(.25,Math.min(2,Number.isFinite(scale)?scale:1)));
+    // Aegis absorbs the action without vitality loss or question charge.
+    // Return success so the existing blocked-impact presentation can play.
+    if(shielded)return true;
+    guardian=Math.max(eligible?0:1,guardian-7*power*Math.max(.25,Math.min(2,Number.isFinite(scale)?scale:1)));
     if(eligible&&guardian===0){phase='victory';return true;}
-    if(!eligible&&++charge===3){charge=0;phase='question';feedbackApplied=false;}
+    if(!eligible&&++charge>=QUESTION_CHARGE_REQUIRED){charge=0;phase='question';feedbackApplied=false;}
     return true;
   }
   function outcome(result){
