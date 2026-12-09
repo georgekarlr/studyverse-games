@@ -1,112 +1,85 @@
-/* Polished arena presentation; separate from the Standard study panel. */
-.ba-ux-hud{position:absolute;top:clamp(52px,8vh,72px);left:12px;right:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;pointer-events:none;user-select:none}
-.ba-ux-meter,.ba-ux-objective{background:linear-gradient(160deg,rgba(15,29,49,.94),rgba(8,17,32,.91));border:1px solid #89a7ca38;border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px #0004,inset 0 1px 0 #ffffff0d;min-width:0}
-.ba-ux-meter-top,.ba-ux-objective-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px;font-size:12px}
-.ba-ux-meter-top strong{font-size:12px;font-weight:650;letter-spacing:.015em}
-.ba-ux-meter-top span{font-variant-numeric:tabular-nums;color:#dbeafe}
-.ba-ux-track{height:7px;background:#64748b38;border-radius:12px;overflow:hidden;margin:7px 0}
-.ba-ux-fill{display:block;height:100%;background:linear-gradient(90deg,#287bb8,#7ee5f8);border-radius:12px;transition:width 160ms ease-out}
-.ba-ux-meter.guardian .ba-ux-fill{background:linear-gradient(90deg,#7864de,#d9a9f9)}
-.ba-ux-muted,.ba-ux-progress{font-size:11px;line-height:1.4;color:#b4c6da}
-.ba-ux-objective{grid-column:1/-1;justify-self:center;width:min(100%,380px);display:grid;gap:6px;text-align:center;padding:8px 14px}
-.ba-ux-mode{font-size:10px;letter-spacing:.13em;color:#a5b4fc;font-weight:750}
-.ba-ux-objective-title{font-size:13px;line-height:1.3;font-weight:650}
-.ba-ux-charge{display:flex;justify-content:center;align-items:center;gap:6px}
-.ba-ux-charge[hidden]{display:none}
-.ba-ux-dot{width:18px;height:6px;border-radius:5px;background:#526b86}
-.ba-ux-dot.filled{background:#7dd3fc;box-shadow:0 0 8px #38bdf855}
-.ba-ux-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
-.ba-root .ba-settings{top:auto;right:12px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 90px);gap:6px}
-.ba-root .ba-settings button{background:#101e31e8;border:1px solid #8aa9ca55;font-size:12px}
-.ba-root .ba-actions{grid-template-columns:minmax(90px,auto)}
-.ba-root .ba-actions button{border-radius:14px}
-.ba-root .ba-stick{background:radial-gradient(circle,#263f5a9e 0%,#0b1827b5 75%);box-shadow:inset 0 0 0 6px #ffffff08}
-.ba-root .ba-keyboard-hint{right:0;bottom:calc(100% + 50px);max-width:100%}
+/* Compact MOBA-inspired arena chrome; the Standard study panel is separate. */
+.ba-root{container-type:size;container-name:arena;--orb-size:clamp(44px,7.2cqw,68px);--primary-size:clamp(58px,10cqw,90px);--orb-gap:clamp(4px,1cqw,9px)}
+.ba-ux-sr{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important}
+.ba-root [hidden]{display:none!important}
+.ba-root .ba-ux-hud{position:absolute;top:clamp(42px,7cqh,60px);left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:10px;pointer-events:none;user-select:none}
+.ba-ux-meter{width:100%;min-width:0;filter:drop-shadow(0 1px 2px #000b)}
+.ba-ux-meter.hero{width:clamp(78px,26cqw,220px);max-width:100%;justify-self:start}
+.ba-hud-right{width:clamp(92px,28cqw,230px);max-width:100%;justify-self:end;display:grid;gap:4px}
+.ba-ux-track{height:7px;background:#07101ccc;border:1px solid #b4cbd77a;border-radius:6px;overflow:hidden}
+.ba-ux-fill{display:block;height:100%;background:linear-gradient(90deg,#299c70,#9de9b2);border-radius:5px;transition:width .14s linear}
+.ba-ux-meter.guardian .ba-ux-fill{background:linear-gradient(90deg,#a65ada,#f1a4db)}
+.ba-ux-meter.completion .ba-ux-track{height:5px;border-color:#dcc58d8a}
+.ba-ux-meter.completion .ba-ux-fill{background:linear-gradient(90deg,#b48a36,#ffe3a1)}
+.ba-ux-meter.completion.complete .ba-ux-fill{background:#d5f8b0}
+.ba-hud-meta{display:flex;justify-content:flex-end;align-items:center;gap:6px;min-height:10px}
+.ba-ux-charge{display:flex;align-items:center;gap:3px}
+.ba-ux-dot{width:9px;height:3px;border-radius:5px;background:#43566c;box-shadow:0 1px 2px #0008}
+.ba-ux-dot.filled{background:#95e9ff;box-shadow:0 0 5px #38bdf888}
+.ba-encounter-status{display:flex;align-items:center;justify-content:flex-end}
+.ba-encounter-signal{width:13px;height:13px;line-height:12px;border-radius:50%;border:1px solid #f8d185;color:#ffe2a0;background:#1c1a25b5;font-weight:750;font-size:10px;text-align:center}
+.ba-root .ba-controls{position:absolute;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));display:flex;align-items:flex-end;justify-content:space-between;gap:8px;pointer-events:none}
+.ba-left-dock{display:grid;justify-items:start;gap:7px;min-width:0;pointer-events:none}
+.ba-root .ba-left-dock .ba-settings{position:static;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:4px;max-width:100%;pointer-events:none}
+.ba-root .ba-stick{width:clamp(82px,17cqw,128px);border:1px solid #9ab8d8a0;background:radial-gradient(circle,#263f5a82 0%,#0b182785 65%,#0b1827b5 100%);box-shadow:inset 0 0 0 6px #ffffff08,0 3px 12px #02061755;pointer-events:auto}
+.ba-root .ba-thumb{border:1px solid #b5cdefb0;background:radial-gradient(circle at 35% 25%,#a0c8ecbb,#365677c9);box-shadow:0 2px 7px #0007}
+.ba-ux-dock{display:grid;justify-items:end;gap:6px;min-width:0;pointer-events:none;flex:none}
+.ba-root .ba-ux-dock .ba-actions{display:flex;justify-content:flex-end;gap:5px;pointer-events:none;width:auto}
+.ba-ability-controls{display:grid;justify-items:end;pointer-events:none}
+.ba-root .ba-skill-bar{display:grid;grid-template-columns:var(--orb-size) var(--orb-size) var(--primary-size);grid-template-rows:var(--orb-size) var(--primary-size);align-items:end;justify-items:center;gap:var(--orb-gap);pointer-events:none}
+.ba-icon{width:56%;height:56%;display:block;flex:none;filter:drop-shadow(0 1px 2px #0009)}
+.ba-root button.ba-round-control{position:relative;display:grid;place-items:center;isolation:isolate;flex:none;min-width:0;width:44px;height:44px;min-height:44px;aspect-ratio:1;padding:0;border-radius:50%;border:1px solid #a5bfdf99;background:radial-gradient(circle at 38% 28%,#314b6bdc,#101d30e0 70%);color:#e3efff;box-shadow:inset 0 0 0 3px #ffffff09,0 3px 9px #0006;pointer-events:auto;touch-action:manipulation}
+.ba-root button.ba-round-control:active:not(:disabled){filter:brightness(1.25);transform:scale(.96)}
+.ba-root button.ba-round-control:disabled{opacity:.76;cursor:default}
+.ba-root .ba-skill-bar button.ba-skill{width:var(--orb-size);height:var(--orb-size);min-height:44px;--tone:#7dc9f6;--ring-angle:360deg;color:var(--tone);border-color:#6c8aa6aa;background:radial-gradient(circle at 38% 25%,#284866d9,#101e30e3 76%);overflow:hidden}
+.ba-root .ba-skill-bar button[data-skill=blink]{--tone:#acb8ff;grid-column:1;grid-row:1}
+.ba-root .ba-skill-bar button[data-skill=dash]{--tone:#7dd3fc;grid-column:1;grid-row:2}
+.ba-root .ba-skill-bar button[data-skill=barrier]{--tone:#94e9fa;grid-column:2;grid-row:1}
+.ba-root .ba-skill-bar button[data-skill=heal]{--tone:#a9efb7;grid-column:2;grid-row:2}
+.ba-root .ba-skill-bar button[data-skill=awakening]{--tone:#f8d68a;grid-column:3;grid-row:1}
+.ba-root .ba-skill-bar button.ba-skill::before{content:'';position:absolute;inset:2px;border-radius:50%;background:conic-gradient(var(--tone) var(--ring-angle),#15223599 0);mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));pointer-events:none;opacity:.85}
+.ba-root .ba-skill-bar button.ba-skill.ready{border-color:var(--tone)}
+.ba-root .ba-skill-bar button.ba-skill.locked{opacity:.62}
+.ba-root .ba-skill-bar button.ba-skill.cooling .ba-icon{opacity:.28}
+.ba-root .ba-skill-bar button.ba-skill.active{border-color:var(--tone);box-shadow:inset 0 0 12px #7dd3fc35,0 0 8px var(--tone);opacity:1}
+.ba-root .ba-skill-bar button.ba-skill.protected{background:radial-gradient(circle,#6dbbe6a0,#101e30e3)}
+.ba-orb-number{position:absolute;inset:0;display:grid;place-items:center;font-weight:750;font-size:clamp(19px,4.7cqw,31px);font-variant-numeric:tabular-nums;line-height:1;color:#f4f8ffcc;text-shadow:0 1px 4px #000c;pointer-events:none}
+.ba-root .ba-skill-bar button.ba-primary-action{grid-column:3;grid-row:2;width:var(--primary-size);height:var(--primary-size);min-height:58px;background:radial-gradient(circle at 40% 30%,#408fafd9,#143653ed 72%);border:2px solid #93d7fa;box-shadow:inset 0 0 0 4px #172e49aa,0 4px 12px #02061788;color:#e3f7ff}
+.ba-root .ba-primary-action.casting{border-color:#f2d895;color:#fff1c9}
+.ba-root .ba-primary-action.queued{box-shadow:inset 0 0 0 4px #172e49aa,0 0 9px #e9ce85a0}
+.ba-combo-pips{position:absolute;bottom:15%;left:18%;right:18%;display:flex;justify-content:center;gap:3px}
+.ba-combo-pip{width:5px;height:3px;border-radius:5px;background:#142d42}
+.ba-combo-pip.filled{background:#ffe0a0}
+.ba-root .ba-left-dock button[data-control=info]{color:#d7e8fd}
+.ba-root .ba-actions button[data-control=finish]{color:#f6d58d}
+.ba-root .ba-actions button[data-control=study]{color:#9de9b2}
+.ba-ux-muted{font-size:12px;line-height:1.4;color:#b4c6da}
 .ba-ux-menu-options{display:grid;gap:10px}
 .ba-ux-field,.ba-ux-toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid #89a7ca38;background:#0e1c30;border-radius:12px;font-size:14px}
 .ba-ux-toggle input{width:20px;height:20px;accent-color:#6366f1}
-.ba-ux-help{border-top:1px solid #89a7ca38;padding-top:12px;display:grid;gap:8px;font-size:13px;color:#b4c6da}
+.ba-ux-field input[type=range]{width:min(48%,180px);accent-color:#6366f1}
 .ba-ux-menu-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
 .ba-root button.ba-ux-primary{background:linear-gradient(135deg,#4f46e5,#6366f1,#0284c7);border-color:#8ab4f455}
 .ba-root.ba-reduced-motion *{transition:none!important;animation:none!important}
-@media(prefers-reduced-motion:reduce){.ba-root .ba-ux-fill{transition:none}}
-@media(max-width:480px){.ba-ux-hud{left:7px;right:7px;gap:6px;top:52px}.ba-ux-meter{padding:7px 8px}.ba-ux-meter-top strong{font-size:11px}.ba-ux-meter-top span,.ba-ux-muted{font-size:10px}.ba-ux-objective{width:min(100%,280px);padding:6px 9px}.ba-root .ba-settings{right:7px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 95px)}}
-@media(max-height:470px) and (orientation:landscape){.ba-ux-hud{top:48px;left:8px;right:8px;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);gap:6px}.ba-ux-objective{grid-column:2;grid-row:1;padding:7px}.ba-ux-meter.guardian{grid-column:3;grid-row:1}.ba-ux-meter{padding:7px}.ba-root .ba-settings{bottom:100px}.ba-root .ba-keyboard-hint{display:none}}
-
-/* Keep all right-side controls in a single measured layout, including when Study assist or Perfect finish appears. */
-.ba-root .ba-ux-dock{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0;max-width:calc(100% - 96px);pointer-events:none}
-.ba-root .ba-ux-dock .ba-settings{position:static;max-width:100%;display:flex;justify-content:flex-end;pointer-events:auto}
-.ba-root .ba-ux-dock .ba-keyboard-hint{position:static;max-width:100%;margin:0}
-.ba-root .ba-ux-dock .ba-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;max-width:100%;pointer-events:auto}
-.ba-root .ba-ux-dock .ba-actions button{min-width:90px}
-.ba-ux-objective>[hidden]{display:none!important}
-@media(max-width:480px){.ba-root .ba-ux-dock .ba-actions button{min-width:74px;padding:8px}.ba-root .ba-ux-dock .ba-settings button{padding:8px;font-size:11px}}
-
-.ba-root .ba-skill-bar{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:4px;pointer-events:auto;max-width:100%}.ba-root button.ba-skill{position:relative;display:grid;justify-items:center;gap:2px;min-width:0;padding:4px;border-radius:9px;background:#14243de8;border:1px solid #8b9de075;font-size:11px;overflow:hidden}.ba-skill>span:first-child{font-size:17px;color:#c4b5fd}.ba-skill small{font-size:10px;color:#b9d8ff}.ba-skill:after{content:'';position:absolute;bottom:0;left:0;height:3px;width:calc(var(--recovery,1)*100%);background:#7dd3fc}.ba-skill-info{font-size:10px;color:#dbeafe;background:#0e1c30d9;padding:4px 7px;border-radius:6px;text-align:right;max-width:100%}@media(max-width:480px){.ba-root .ba-skill-bar{grid-template-columns:repeat(3,minmax(44px,1fr))}.ba-root button.ba-skill{font-size:10px}}
-
-.ba-guardian-timers{font-variant-numeric:tabular-nums;max-width:280px;line-height:1.35}.ba-root button.ba-skill:disabled{opacity:.7}.ba-root .ba-skill-bar button[data-skill=awakening]{border-color:#c4b5fd}
-@media(max-height:470px) and (orientation:landscape){.ba-guardian-timers{display:none}.ba-root .ba-skill-bar{grid-template-columns:repeat(5,minmax(40px,1fr))}.ba-root .ba-skill-bar button{min-height:40px}}
-
-/* Brief phase labels and optional UI transitions, without obscuring study controls. */
-.ba-phase-banner{position:absolute;top:34%;left:50%;transform:translateX(-50%);z-index:2;pointer-events:none;max-width:85%;padding:8px 16px;border-radius:24px;background:#101b30e8;border:1px solid #a5b4fc88;color:#e0e7ff;font-size:clamp(12px,2.6vw,16px);font-weight:650;text-align:center;box-shadow:0 8px 24px #02061755}.ba-phase-banner[hidden]{display:none}.ba-root .ba-overlay:not([hidden]) .ba-panel{animation:ba-panel-enter .18s ease-out}@keyframes ba-panel-enter{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}.ba-completion{display:grid;gap:14px}.ba-completion-facts{display:grid;gap:6px;margin:0}.ba-completion-facts>div{display:flex;justify-content:space-between;gap:12px;background:#101e31;border:1px solid #89a7ca38;border-radius:10px;padding:11px}.ba-completion-facts dt{color:#b4c6da}.ba-completion-facts dd{margin:0;font-weight:650}.ba-ux-field input[type=range]{width:min(48%,180px);accent-color:#6366f1}.ba-root.ba-reduced-motion .ba-phase-banner{box-shadow:none}
+@media(prefers-reduced-motion:reduce){.ba-root .ba-ux-fill{transition:none}.ba-root button.ba-round-control:active:not(:disabled){transform:none}}
+.ba-root .ba-overlay:not([hidden]) .ba-panel{animation:ba-panel-enter .18s ease-out}
+@keyframes ba-panel-enter{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.ba-root .ba-overlay:not([hidden]) .ba-panel{animation:none}}
-
-/* Session camera settings use the existing arena palette. */
+.ba-completion{display:grid;gap:14px}.ba-completion-facts{display:grid;gap:6px;margin:0}.ba-completion-facts>div{display:flex;justify-content:space-between;gap:12px;background:#101e31;border:1px solid #89a7ca38;border-radius:10px;padding:11px}.ba-completion-facts dt{color:#b4c6da}.ba-completion-facts dd{margin:0;font-weight:650}
 .ba-camera-panel{position:absolute;z-index:5;top:8px;right:8px;width:min(290px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:auto;overscroll-behavior:contain;padding:12px;display:grid;gap:8px;border:1px solid #8aa9ca88;border-radius:12px;background:#101e31f5;color:#eef4ff;box-shadow:0 8px 30px #0006;font-size:12px;pointer-events:auto}
-.ba-camera-panel[hidden]{display:none}.ba-camera-panel header{display:flex;justify-content:space-between;align-items:center;gap:8px}.ba-camera-panel label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center}.ba-camera-panel input[type=range],.ba-camera-panel select{grid-column:1/-1;width:100%;min-width:0;accent-color:#7dd3fc}.ba-camera-panel output{font-variant-numeric:tabular-nums;color:#b9d8ff}.ba-camera-panel p{margin:0;font-size:11px;color:#b4c6da;line-height:1.35}.ba-camera-panel button{min-height:44px}.ba-camera-panel input[type=range]{min-height:28px}
-
-/* Readable active abilities and study charge, in the existing dock. */
-.ba-ability-controls{display:grid;gap:4px;max-width:100%;justify-items:end;pointer-events:none}.ba-ability-status{display:grid;gap:3px;width:100%;min-width:0;max-width:300px;font-size:11px;text-align:right;color:#dbeafe}.ba-ability-charge,.ba-ability-active,.ba-ability-notice{padding:4px 7px;border:1px solid #8b9de04d;border-radius:7px;background:#101e31e8;line-height:1.25}.ba-ability-charge{display:grid;gap:3px}.ba-ability-track{height:4px;background:#38485f;border-radius:4px;overflow:hidden}.ba-ability-track>span{display:block;height:100%;background:#c4b5fd}.ba-ability-charge.ready{border-color:#f6ca70;color:#ffe6a6}.ba-ability-charge.ready .ba-ability-track>span{background:#f6ca70}.ba-ability-active{color:#9be7ff}.ba-ability-notice{color:#fbe3a1}.ba-ability-active[hidden],.ba-ability-notice[hidden]{display:none}.ba-root .ba-skill-bar .ba-skill.active{border-color:#7dd3fc;background:#174462;opacity:1}.ba-root .ba-skill-bar .ba-skill[data-skill=awakening].active{border-color:#f6ca70;background:#514026}.ba-root .ba-skill-bar .ba-skill small{line-height:1.2}.ba-root .ba-skill-bar{width:100%;grid-template-columns:repeat(5,minmax(52px,1fr))}.ba-root .ba-skill-bar button{min-height:44px}.ba-root .ba-skill-bar button>span:nth-child(2){overflow-wrap:anywhere}
-@media(max-width:480px){.ba-root .ba-skill-bar{grid-template-columns:repeat(3,minmax(48px,1fr))}.ba-ability-status{font-size:10px}}
-@media(max-height:470px) and (orientation:landscape){.ba-root .ba-skill-bar{grid-template-columns:repeat(5,minmax(44px,1fr))}.ba-ability-status{font-size:10px}.ba-ability-notice{position:absolute;top:0;right:0;max-width:180px}}
-
-/* B06: responsive to the game frame, not the surrounding browser viewport. */
-.ba-root{container-type:size;container-name:arena}
-.ba-root .ba-ux-hud{top:clamp(48px,8cqh,64px);gap:5px;left:8px;right:8px}
-.ba-root .ba-ux-meter{padding:6px 9px;border-radius:10px}
-.ba-root .ba-ux-meter-top{gap:2px;font-size:11px}
-.ba-root .ba-ux-track{margin:4px 0;height:6px}
-.ba-root .ba-ux-objective{padding:5px 9px;gap:3px;border-radius:10px;width:min(100%,380px)}
-.ba-root .ba-ux-objective-title{font-size:12px}
-.ba-encounter-status{grid-column:1/-1;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px 8px;justify-self:center;max-width:100%;padding:4px 8px;background:#101e31e8;border:1px solid #89a7ca38;border-radius:8px;font-size:11px;color:#dbeafe;text-align:center;line-height:1.3}
-.ba-encounter-warning{color:#ffe3a0;font-weight:650}.ba-encounter-warning[hidden]{display:none}
-.ba-root .ba-controls{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));gap:8px;display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);align-items:end}
-.ba-left-dock{display:grid;justify-items:start;gap:7px;min-width:0;pointer-events:none}
-.ba-root .ba-left-dock .ba-settings{position:static;display:grid;grid-template-columns:repeat(2,minmax(44px,1fr));gap:4px;max-width:100%;pointer-events:auto}
-.ba-root .ba-left-dock .ba-settings button{min-height:44px;padding:5px 7px;font-size:11px}
-.ba-root .ba-stick{width:clamp(84px,18cqw,128px)}
-.ba-root .ba-ux-dock{max-width:100%;min-width:0;gap:5px;justify-self:end;width:min(100%,410px)}
-.ba-root .ba-ux-dock .ba-actions{display:flex;width:100%;gap:5px}
-.ba-root .ba-ux-dock .ba-actions button{min-width:0;flex:1 1 auto;min-height:44px;padding:6px 8px;font-size:11px}
-.ba-root .ba-ux-dock .ba-primary-action{flex:2 1 auto;min-height:48px;font-size:13px}
-.ba-root .ba-ability-controls{width:100%;gap:4px}
-.ba-root .ba-ability-status{max-width:none;grid-template-columns:minmax(0,1fr);gap:3px}
-.ba-root .ba-ability-charge{grid-template-columns:minmax(0,1fr) 44%;align-items:center;text-align:left;gap:5px}
-.ba-root .ba-ability-active{font-size:10px;padding:3px 6px}
-.ba-root .ba-ability-notice{position:static;max-width:none;font-size:10px;padding:3px 6px}
-.ba-root .ba-skill-bar{grid-template-columns:repeat(5,minmax(44px,1fr));gap:4px}
-.ba-root .ba-skill-bar button.ba-skill{min-height:44px;padding:4px 2px;gap:1px;line-height:1.15;font-size:11px}
-.ba-root .ba-skill-bar button.ba-skill>span:first-child{font-size:14px}
-.ba-arena-details{border:1px solid #89a7ca38;background:#0e1c30;border-radius:12px;padding:10px 12px;font-size:13px}
-.ba-arena-details summary{cursor:pointer;min-height:32px;line-height:32px;font-weight:650}
-.ba-arena-details p{color:#b4c6da}.ba-detail-list{margin:6px 0 0;display:grid;gap:4px}.ba-detail-list>div{display:flex;justify-content:space-between;gap:8px}.ba-detail-list dt,.ba-detail-list dd{margin:0}
-@container arena (max-width:520px){
- .ba-root .ba-ux-hud{grid-template-columns:minmax(0,1fr) minmax(0,1fr);top:48px}
- .ba-root .ba-ux-objective{grid-column:1/-1;grid-row:auto}
- .ba-root .ba-ux-meter.guardian{grid-column:auto;grid-row:auto}
- .ba-root .ba-controls{grid-template-columns:90px minmax(0,1fr);gap:5px;left:6px;right:6px}
- .ba-root .ba-left-dock .ba-settings{grid-template-columns:1fr;width:100%}
- .ba-root .ba-skill-bar{grid-template-columns:repeat(3,minmax(44px,1fr))}
- .ba-root .ba-skill-bar button.ba-skill{font-size:10px}
- .ba-root .ba-ux-dock .ba-actions button{flex:1 1 auto}
+.ba-camera-panel header{display:flex;justify-content:space-between;align-items:center;gap:8px}.ba-camera-panel label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center}.ba-camera-panel input[type=range],.ba-camera-panel select{grid-column:1/-1;width:100%;min-width:0;accent-color:#7dd3fc}.ba-camera-panel output{font-variant-numeric:tabular-nums;color:#b9d8ff}.ba-camera-panel p{margin:0;font-size:11px;color:#b4c6da;line-height:1.35}.ba-camera-panel button{min-height:44px}.ba-camera-panel input[type=range]{min-height:28px}
+.ba-arena-details{border:1px solid #89a7ca38;background:#0e1c30;border-radius:12px;padding:10px 12px;font-size:13px}.ba-arena-details summary{cursor:pointer;min-height:32px;line-height:32px;font-weight:650}.ba-arena-details p{color:#b4c6da}.ba-detail-list{margin:6px 0 0;display:grid;gap:4px}.ba-detail-list>div{display:flex;justify-content:space-between;gap:8px}.ba-detail-list dt,.ba-detail-list dd{margin:0}
+.ba-info-guide{display:grid;gap:10px;font-size:13px;color:#dce7f6}.ba-info-section{display:grid;gap:7px;padding:10px 12px;background:#0e1c30;border:1px solid #89a7ca38;border-radius:10px}.ba-info-section h3{margin:0;font-size:14px;color:#f5f7ff}.ba-info-section p{margin:0;line-height:1.45}.ba-info-legend{display:flex;align-items:center;gap:8px}.ba-info-swatch{width:26px;height:5px;border-radius:6px;background:#70cfa1;flex:none}.ba-info-swatch.guardian{background:#d08eea}.ba-info-swatch.completion{background:#f5d486}.ba-info-skill{display:grid;grid-template-columns:38px minmax(0,1fr);gap:9px;align-items:center;padding:5px 0}.ba-info-icon{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#a7d6f7;background:#203651;border:1px solid #789bb9}.ba-info-icon .ba-icon{width:22px;height:22px}.ba-info-skill strong{display:block;margin-bottom:2px}
+@container arena (max-width:480px){
+ .ba-root .ba-controls{gap:5px;left:6px;right:6px;bottom:max(8px,env(safe-area-inset-bottom,0px))}
+ .ba-left-dock{width:92px}.ba-root .ba-left-dock .ba-settings{display:grid;grid-template-columns:repeat(2,44px);gap:4px}
+ .ba-root .ba-ux-hud{top:44px;left:7px;right:7px}
 }
-@container arena (min-width:521px) and (max-height:470px){
- .ba-root .ba-ux-hud{top:48px;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr)}
- .ba-root .ba-ux-objective{grid-column:2;grid-row:1}.ba-root .ba-ux-meter.guardian{grid-column:3;grid-row:1}
- .ba-root .ba-ux-dock{width:min(100%,410px)}
+@container arena (min-width:481px) and (max-height:470px){
  .ba-root .ba-stick{width:84px}
- .ba-root .ba-left-dock .ba-settings button{padding:4px 6px}
- .ba-root .ba-ability-status{grid-template-columns:minmax(0,1fr) auto;align-items:center}
- .ba-root .ba-ability-notice{grid-column:1/-1}
- .ba-root .ba-skill-bar button.ba-skill{min-height:44px}
+ .ba-root .ba-ux-hud{top:44px}
+ .ba-root .ba-left-dock .ba-settings{flex-wrap:nowrap}
+ .ba-root .ba-skill-bar{grid-template-columns:clamp(44px,12cqh,58px) clamp(44px,12cqh,58px) clamp(58px,17cqh,76px);grid-template-rows:clamp(44px,12cqh,58px) clamp(58px,17cqh,76px)}
+ .ba-root .ba-skill-bar button.ba-skill{width:clamp(44px,12cqh,58px);height:clamp(44px,12cqh,58px)}
+ .ba-root .ba-skill-bar button.ba-primary-action{width:clamp(58px,17cqh,76px);height:clamp(58px,17cqh,76px)}
 }

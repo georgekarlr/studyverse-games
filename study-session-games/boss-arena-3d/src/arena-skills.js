@@ -1,5 +1,6 @@
 // Self-contained fantasy game abilities; simulation time only, no host grading.
-import {DIFFICULTIES,guardianPacing} from './arena-difficulty.js';
+import {DIFFICULTIES,guardianPacing,DEFAULT_ARENA_DIFFICULTY} from './arena-difficulty.js';
+import {arenaIcon} from './arena-icons.js';
 import {createFamiliars} from './arena-familiars.js';
 export {DIFFICULTIES};
 export const ABILITY_RULES=Object.freeze({barrierDuration:3,awakenDuration:6,awakenHeal:15,awakenPower:1.5,awakenMove:1.15,awakenTempo:1.2});
@@ -18,7 +19,7 @@ export function createCooldowns(definitions){
 }
 export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
  const hero=createCooldowns(Object.fromEntries(HERO_SKILLS.map(s=>[s.id,s.cooldown]))),guardian=createCooldowns(GUARDIAN_SKILLS);
- let difficulty='Normal',energy=0,barrier=0,awaken=0,blockedFlash=0,shield=0,elapsed=0,effects=[],pending=null,cycle=0,phase=1,dash=null;
+ let difficulty=DEFAULT_ARENA_DIFFICULTY,energy=0,barrier=0,awaken=0,blockedFlash=0,shield=0,elapsed=0,effects=[],pending=null,cycle=0,phase=1,dash=null;
  const config=()=>DIFFICULTIES[difficulty];
  function effect(kind,p,duration){effects.push({kind,x:p.x,z:p.z,remaining:duration,duration});effects=effects.slice(-12);}
  const familiars=createFamiliars({player,boss,onPulse:receive,onEffect:effect});
@@ -59,37 +60,32 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
 }
 export function createSkillBar(activate){
  const root=document.createElement('div');root.className='ba-ability-controls';
- const status=document.createElement('div');status.className='ba-ability-status';
- const charge=document.createElement('div');charge.className='ba-ability-charge';charge.setAttribute('role','progressbar');charge.setAttribute('aria-label','Ascension study energy');charge.setAttribute('aria-valuemin','0');charge.setAttribute('aria-valuemax','100');
- const chargeText=document.createElement('span'),track=document.createElement('span'),fill=document.createElement('span');track.className='ba-ability-track';track.append(fill);charge.append(chargeText,track);
- const active=document.createElement('div');active.className='ba-ability-active';active.setAttribute('aria-label','Active abilities');
- const notice=document.createElement('div');notice.className='ba-ability-notice';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
- status.append(charge,active,notice);
- const bar=document.createElement('div');bar.className='ba-skill-bar';bar.setAttribute('aria-label','Special abilities');root.append(status,bar);
+ const live=document.createElement('span');live.className='ba-ux-sr';live.setAttribute('role','status');live.setAttribute('aria-live','polite');
+ const bar=document.createElement('div');bar.className='ba-skill-bar';bar.setAttribute('aria-label','Special abilities');root.append(bar,live);
  const buttons=HERO_SKILLS.map(s=>{
-   const b=document.createElement('button');b.type='button';b.className='ba-skill';b.dataset.skill=s.id;b.title=s.description;b.setAttribute('aria-label',s.name+' ('+s.key+'): '+s.description);
-   const icon=document.createElement('span'),name=document.createElement('span'),timer=document.createElement('small');icon.textContent=s.glyph;icon.setAttribute('aria-hidden','true');name.textContent=s.id==='barrier'?'Aegis':s.name;timer.textContent=s.key;b.append(icon,name,timer);b.onclick=()=>activate(s.id);bar.append(b);return {s,b,timer};
+  const b=document.createElement('button');b.type='button';b.className='ba-skill ba-round-control';b.dataset.skill=s.id;
+  const timer=document.createElement('span');timer.className='ba-orb-number';timer.setAttribute('aria-hidden','true');timer.hidden=true;
+  b.append(arenaIcon(s.id),timer);b.onclick=()=>activate(s.id);bar.append(b);return {s,b,timer};
  });
- let oldActive='',oldReady=false,oldBlocked=false;
+ let lastNotice='',lastFlash=false,lastReady=false;
  const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
- return {root,update(v,blocked){
-  const energy=Math.max(0,Math.min(100,v.energy)),ready=energy===100&&v.heroCooldowns.awakening<=0;
-  charge.setAttribute('aria-valuenow',String(energy));setText(chargeText,'Ascension '+energy+'%'+(ready?' · Ready':''));
-  fill.style.width=energy+'%';charge.classList.toggle('ready',ready);
-  const states=[v.barrier>0?'Aegis · '+Math.ceil(v.barrier)+'s':null,v.awaken>0?'Ascension · '+Math.ceil(v.awaken)+'s':null].filter(Boolean);
-  setText(active,states.join('  |  '));active.hidden=!states.length;
-  const signature=[v.barrier>0,v.awaken>0].join('|'),flash=v.blockedFlash>0;
-  if(flash&&!oldBlocked)setText(notice,'Aegis protected your vitality');
-  else if(signature!==oldActive)setText(notice,'');
-  else if(ready&&!oldReady)setText(notice,'Ascension ready — press R');
-  else if(!flash&&oldBlocked)setText(notice,'');
-  oldActive=signature;oldReady=ready;oldBlocked=flash;notice.hidden=!notice.textContent;
+ return {root,setPrimary(button){bar.append(button);},update(v,blocked){
+  const energy=Math.max(0,Math.min(100,v.energy)),ready=energy===100&&v.heroCooldowns.awakening<=0,flash=v.blockedFlash>0;
+  const notice=flash&&!lastFlash?'Aegis protected your vitality':ready&&!lastReady?'Ascension ready':'';
+  if(notice&&notice!==lastNotice){setText(live,notice);lastNotice=notice;}else if(!notice&&lastNotice){setText(live,'');lastNotice='';}
+  lastFlash=flash;lastReady=ready;
   for(const {s,b,timer} of buttons){
-   const left=v.heroCooldowns[s.id],locked=s.id==='awakening'&&energy<100,seconds=s.id==='barrier'?v.barrier:s.id==='awakening'?v.awaken:0;
-   b.disabled=blocked||left>0||locked;
-   const text=seconds>0?'Active '+Math.ceil(seconds)+'s':left>0?Math.ceil(left)+'s':locked?energy+'%':s.key+' · Ready';
-   setText(timer,text);b.classList.toggle('active',seconds>0);b.classList.toggle('ready',!b.disabled);
-   b.style.setProperty('--recovery',String(1-left/s.cooldown));
+   const left=Math.max(0,v.heroCooldowns[s.id]||0),locked=s.id==='awakening'&&energy<100,seconds=s.id==='barrier'?v.barrier:s.id==='awakening'?v.awaken:0;
+   const cooling=left>0,active=seconds>0;
+   b.disabled=blocked||cooling||locked;
+   b.classList.toggle('active',active);b.classList.toggle('ready',!b.disabled);b.classList.toggle('cooling',cooling);b.classList.toggle('locked',locked);b.classList.toggle('protected',s.id==='barrier'&&flash);
+   const amount=active?seconds/(s.id==='barrier'?ABILITY_RULES.barrierDuration:ABILITY_RULES.awakenDuration):cooling?1-left/s.cooldown:locked?energy/100:1;
+   b.style.setProperty('--ring-angle',Math.round(Math.max(0,Math.min(1,amount))*360)+'deg');
+   const number=cooling?String(Math.ceil(left)):'';
+   setText(timer,number);timer.hidden=!number;
+   const status=[active?'Active '+Math.ceil(seconds)+' seconds':'',cooling?'Cooldown '+Math.ceil(left)+' seconds':'',locked?'Study energy '+energy+' percent':'',!cooling&&!locked?'Ready':''].filter(Boolean).join('. ');
+   const label=s.name+'. '+s.description+' '+status;
+   if(b.getAttribute('aria-label')!==label){b.setAttribute('aria-label',label);b.title=label;}
   }
  }};
 }

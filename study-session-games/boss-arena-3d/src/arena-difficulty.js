@@ -1,5 +1,6 @@
 // Tuning for fictional arena avatars. Study grading and progression are separate.
 const preset=(scale,cap,interval,pace,rest,chain,windup,recovery,orbSpeed)=>Object.freeze({scale,cap,interval,pace,rest,chain,windup,recovery,orbSpeed});
+export const DEFAULT_ARENA_DIFFICULTY='Hard';
 export const DIFFICULTIES=Object.freeze({
  Relaxed:preset(0,1,1.4,1.8,1.0,1,.95,.85,3.2),
  Normal:preset(1,2,1,3.8,.60,2,.72,.58,6),

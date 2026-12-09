@@ -1,33 +1,37 @@
 // Presentation only: no changes to encounter outcomes or trusted session state.
+import {arenaIcon} from './arena-icons.js';
 export function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 export function action(label,fn,cls=''){const e=node('button',cls,label);e.type='button';e.addEventListener('click',fn);return e;}
 function updateText(e,v){if(e.textContent!==v)e.textContent=v;}
 function meter(name,cls){
-  const root=node('section','ba-ux-meter '+cls),top=node('div','ba-ux-meter-top'),label=node('strong','',name),value=node('span',''),track=node('div','ba-ux-track'),fill=node('span','ba-ux-fill'),detail=node('small','ba-ux-muted');
-  top.append(label,value);track.append(fill);root.append(top,track,detail);
-  track.setAttribute('role','meter');track.setAttribute('aria-label',name);track.setAttribute('aria-valuemin','0');
-  let last='';
-  return {root,set(n,max,caption){const number=Math.ceil(Math.max(0,Math.min(max,n))),signature=[number,max,caption].join('|');if(last===signature)return;last=signature;fill.style.width=(max?number/max*100:0)+'%';track.setAttribute('aria-valuemax',String(max));track.setAttribute('aria-valuenow',String(Math.round(number)));updateText(value,Math.ceil(number)+' / '+max);updateText(detail,caption);}};
+ const root=node('div','ba-ux-meter '+cls),track=node('div','ba-ux-track'),fill=node('span','ba-ux-fill');
+ track.append(fill);root.append(track);track.setAttribute('role','meter');track.setAttribute('aria-label',name);track.setAttribute('aria-valuemin','0');
+ let last='';
+ return {root,set(n,max,caption=''){
+  max=Math.max(1,Number.isFinite(max)?max:1);const value=Math.max(0,Math.min(max,Number.isFinite(n)?n:0));
+  const signature=[Math.round(value*10),max,caption].join('|');if(signature===last)return;last=signature;
+  fill.style.width=value/max*100+'%';track.setAttribute('aria-valuemax',String(max));track.setAttribute('aria-valuenow',String(Math.round(value*10)/10));track.setAttribute('aria-valuetext',Math.ceil(value)+' of '+max+(caption?'. '+caption:''));root.title=name+': '+Math.ceil(value)+' / '+max+(caption?' · '+caption:'');
+ }};
 }
 export function createArenaHud(){
-  const root=node('div','ba-ux-hud'),health=meter('Hero vitality','hero'),guardian=meter('Celestial guardian','guardian');
-  const objective=node('section','ba-ux-objective'),top=node('div','ba-ux-objective-top'),mode=node('span','ba-ux-mode','Session'),progress=node('span','ba-ux-progress'),title=node('strong','ba-ux-objective-title','Prepare to study'),charge=node('div','ba-ux-charge'),label=node('span','ba-ux-muted','Question charge'),dots=Array.from({length:3},()=>node('span','ba-ux-dot'));
-  charge.setAttribute('role','img');charge.append(label,...dots);top.append(mode,progress);const mastery=node('span','ba-ux-muted');objective.append(top,title,mastery,charge);
-  const live=node('p','ba-ux-sr');live.setAttribute('role','status');live.setAttribute('aria-live','polite');
-  root.append(health.root,guardian.root,objective,live);let previous='';
-  return {root,update(v,s){
-    const e=s?.encounter,available=Boolean(e);
-    health.set(v.health,100,v.relaxed?'Relaxed mode · no vitality loss':'Power ×'+v.power.toFixed(1));
-    guardian.set(v.guardian,v.maximum,v.eligible?'Study requirement complete':'Study shield active');
-    updateText(mode,!available?'SESSION':e.mode==='mastery'?'MASTERY':'COMPLETION');
-    mastery.hidden=!available||e.mode!=='mastery';if(!mastery.hidden)updateText(mastery,'Pass '+e.pass+' · '+e.mastered+' / '+e.gradedTotal+' mastered');
-    updateText(progress,available?s.answeredCount+' / '+s.total+' studied':'Connecting…');
-    const text=!available?'Preparing study session':v.phase==='question'?'Answer the study question':v.phase==='feedback'?'Review your response':v.phase==='recover'?'Recover and continue':v.phase==='victory'?'Study requirement resolved':v.eligible?'Study requirement complete':'Build question charge';
-    updateText(title,text);
-    charge.setAttribute('aria-label','Question charge '+v.charge+' of 3');dots.forEach((d,i)=>d.classList.toggle('filled',i<v.charge));
-    charge.hidden=v.eligible;
-    if(previous!==text){previous=text;updateText(live,text);}
-  }};
+ const root=node('div','ba-ux-hud'),health=meter('Hero vitality','hero'),guardian=meter('Guardian vitality','guardian'),completion=meter('Study completion','completion');
+ const right=node('div','ba-hud-right'),meta=node('div','ba-hud-meta'),charge=node('div','ba-ux-charge'),dots=Array.from({length:3},()=>node('span','ba-ux-dot'));
+ charge.setAttribute('role','img');charge.append(...dots);meta.append(charge);right.append(guardian.root,completion.root,meta);
+ const live=node('p','ba-ux-sr');live.setAttribute('role','status');live.setAttribute('aria-live','polite');root.append(health.root,right,live);
+ let previous='';
+ return {root,statusSlot:meta,update(v,s){
+  const e=s?.encounter,available=Boolean(e),total=Math.max(1,s?.total||1),answered=Math.max(0,Math.min(total,s?.answeredCount||0));
+  health.set(v.health,100,v.relaxed?'Relaxed mode':'');
+  guardian.set(v.guardian,v.maximum,v.eligible?'Study requirement complete':'Study shield active');
+  // Completion bar is based on public host progress, not arena actions.
+  // Keep the final sliver unfilled until the host confirms eligibility.
+  const display=e?.eligible?total:Math.min(answered,total*.98);
+  const details=!available?'Connecting':(e.mode==='mastery'?'Mastery: '+e.mastered+' of '+e.gradedTotal+' mastered. ':'Completion. ')+answered+' of '+total+' studied'+(e.eligible?'. Requirement complete':'');
+  completion.set(display,total,details);completion.root.classList.toggle('complete',Boolean(e?.eligible));
+  charge.setAttribute('aria-label','Question charge '+v.charge+' of 3');dots.forEach((d,i)=>d.classList.toggle('filled',i<v.charge));charge.hidden=v.eligible;
+  const text=!available?'Preparing study session':v.phase==='question'?'Answer the study question':v.phase==='feedback'?'Review your response':v.phase==='recover'?'Recover and continue':v.phase==='victory'?'Study requirement resolved':v.eligible?'Study requirement complete':'Build question charge';
+  if(previous!==text){previous=text;updateText(live,text);}
+ }};
 }
 export function createCameraAnchor(){
   let position=null;
@@ -40,15 +44,14 @@ export function createCameraAnchor(){
 
 // Compact, readable live information; detailed diagnostics stay in the menu.
 export function createEncounterStatus(){
- const root=node('section','ba-encounter-status'),context=node('span','ba-encounter-context'),warning=node('span','ba-encounter-warning');
- root.setAttribute('aria-label','Arena status');warning.setAttribute('role','status');warning.setAttribute('aria-live','polite');root.append(context,warning);
- let previous='';
+ const root=node('section','ba-encounter-status'),context=node('span','ba-ux-sr'),warning=node('span','ba-ux-sr'),signal=node('span','ba-encounter-signal','!');
+ root.setAttribute('aria-label','Arena status');warning.setAttribute('role','status');warning.setAttribute('aria-live','polite');signal.setAttribute('aria-hidden','true');signal.hidden=true;root.append(signal,context,warning);
  return {root,update(sk,ga){
   const count=sk.summons.filter(f=>f.state!=='disperse').length;
-  updateText(context,'Phase '+sk.phase+' · '+sk.difficulty+(count?' · '+count+' familiar'+(count===1?'':'s'):''));
+  updateText(context,'Phase '+sk.phase+' · '+sk.difficulty+' · '+count+' familiars');
   const sequence=ga.total>1?' '+ga.index+'/'+ga.total:'';
   const text=ga.kind==='smash_warning'?'Magic pulse preparing'+sequence:ga.kind==='orb_warning'?'Magic orb charging'+sequence:ga.kind==='orb_release'||ga.kind==='smash_effect'?'Guardian recovering'+sequence:sk.specialWarning?'Guardian: '+sk.specialWarning.id:'';
-  if(previous!==text){updateText(warning,text);warning.hidden=!text;previous=text;}else warning.hidden=!text;
+  updateText(warning,text);const preparing=Boolean(sk.specialWarning)||ga.kind==='smash_warning'||ga.kind==='orb_warning';signal.hidden=!preparing;signal.title=text;
  }};
 }
 export function renderArenaDetails(sk){
@@ -59,4 +62,28 @@ export function renderArenaDetails(sk){
  const rows=node('dl','ba-detail-list');
  for(const [id,left] of Object.entries(sk.guardianCooldowns)){const row=node('div');row.append(node('dt','',names[id]||id),node('dd','',left>0?Math.ceil(left)+'s':'Ready'));rows.append(row);}
  details.append(rows);return details;
+}
+
+// The information modal is the visible user guide; no labels clutter the live arena.
+export function renderArenaGuide(skills,view,state){
+ const root=node('div','ba-info-guide');
+ const section=(title,body)=>{const e=node('section','ba-info-section');e.append(node('h3','',title));if(body)e.append(node('p','',body));root.append(e);return e;};
+ section('Objective','Complete the study session to remove the guardian’s study protection. Three qualifying arena actions open a question. Answer, review the feedback and continue. The trusted session decides when you can finish.');
+ const hud=section('Read the HUD');
+ for(const [cls,text] of [['hero','Green, upper left — your vitality.'],['guardian','Purple, upper right — guardian vitality.'],['completion','Gold, below guardian — study completion. The last part fills only when the session confirms eligibility.']]){
+  const row=node('div','ba-info-legend');row.append(node('span','ba-info-swatch '+cls),node('span','',text));hud.append(row);
+ }
+ hud.append(node('p','','Three tiny dots indicate question charge. An exclamation mark indicates a magical preparation cue. The middle of the arena stays clear.'));
+ const controls=section('Controls','Use the left joystick to move; drag the arena to rotate the view. The camera icon opens view configuration. The large star circle is the main action; the smaller circles are special abilities.');
+ const all=section('Abilities');
+ for(const s of skills){
+  const row=node('div','ba-info-skill'),text=node('div','');const icon=node('span','ba-info-icon');icon.append(arenaIcon(s.id));text.append(node('strong','',s.name),node('p','',s.description+' Cooldown: '+s.cooldown+' seconds.'));row.append(icon,text);all.append(row);
+ }
+ all.append(node('p','','A large number on a circle is its remaining cooldown in seconds. A bright outer ring indicates an active ability or readiness. The gold Ascension ring fills with energy earned from accepted study feedback.'));
+ section('Progress & difficulty','Hard is the starting difficulty. Choose Normal, Relaxed or Legendary in the menu. Relaxed prevents vitality loss and offers Study Assist. Recovery preserves accepted study progress. In this guide, arena movement and ability timers pause; the StudyVerse session timer may continue.');
+ section('Keyboard controls','WASD / arrows: move. Space / F: main action. Shift: Dash. 1: Blink. 2: Aegis Shield. 3: Heal. R: Ascension. Q / E: camera rotation. P: menu. Escape: close information or camera.');
+ const now=section('Current session',state?.encounter?(state.encounter.mode==='mastery'?'Mastery':'Completion')+' · '+state.answeredCount+' / '+state.total+' studied':'Preparing session');
+ now.append(node('p','','Difficulty: '+view.difficulty+' · Phase '+view.phase+' · Ascension energy '+view.energy+'%'));
+ if(state?.encounter?.mode==='mastery')now.append(node('p','',state.encounter.mastered+' / '+state.encounter.gradedTotal+' mastered'));
+ now.append(renderArenaDetails(view));return root;
 }
