@@ -38,7 +38,7 @@ export function renderSession(ctx){
   let scene=null,input=null,unsubscribe=null,frame=0,disposed=false,latest=null,t=0,prev=0,lastRender=-Infinity;
   let paused=false,failed=false,graphicsLost=false,victoryTime=0,lastAnnouncedPhase=0,lastAegisActive=true,lastActiveDifficulty=DEFAULT_ARENA_DIFFICULTY;
   const finishHandoff=createFinishHandoff({getState:()=>latest,send:revision=>ctx.requestFinish(revision)});
-  const defeatHandoff=createFinishHandoff({getState:()=>latest,send:revision=>typeof ctx.requestDefeatReview==='function'&&ctx.requestDefeatReview(revision),requiresEligibility:false});
+  const defeatHandoff=createFinishHandoff({getState:()=>latest,send:revision=>typeof ctx.requestDefeatReview==='function'&&ctx.requestDefeatReview(revision),requiresEligibility:false,allowPaused:true});
   let priorFocus=null,menuOpen=false,infoOpen=false,contextHints=true,detailedHud=false,started=false,reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
   const camera=createArenaCamera();let cameraOpen=false;
   const cameraPanel=createCameraPanel(camera,()=>closeCamera(true));root.append(cameraPanel.root);
@@ -59,7 +59,14 @@ export function renderSession(ctx){
     const previous=latest;latest=s;
     if(!canUse()){if(previous&&previous.checkMode===s.checkMode&&!previous.encounter)return;notice('Choose continuous encounter','Boss Arena requires Check after answering and Continuous encounter progression in Configure Study Session. Choose Completion or Mastery.',[['Exit session',exit]]);return;}
     encounter.configure(s.encounter);
-    if(s.encounter.paused){if(cameraOpen)closeCamera();input?.release();audio.setActive(false);return;}
+    if(s.encounter.paused){
+      if(cameraOpen)closeCamera();input?.release();audio.setActive(false);
+      // A terminal defeat can cross the host menu pause or a revision change.
+      if(encounter.view().phase==='defeat'&&!s.encounter.defeatPending&&(!defeatHandoff.view(t).attempted||previous?.revision!==s.revision)){
+        defeatHandoff.resume();requestDefeatReview();
+      }
+      drawHud();return;
+    }
     if(previous?.encounter?.paused&&!s.encounter.paused)input?.release();
     studyFlow.onState(s);
     // Host cancellation resumes the guest without replaying the automatic request.
@@ -85,7 +92,7 @@ export function renderSession(ctx){
   function accessibleStudy(){if(blocking()||!canUse()||!encounter.view().relaxed)return;if(!studyHit())motion.resetActions();}
   function perfect(){if(!blocking()&&encounter.finishPerfect()){motion.resetActions();skills.resetTransient();victoryTime=t;}}
   function requestVictory(){if(disposed||failed||graphicsLost||document.hidden||encounter.view().phase!=='victory'||!overlay.hidden)return false;const sent=finishHandoff.request(t);drawHud();return sent;}
-  function requestDefeatReview(){if(disposed||document.hidden||encounter.view().phase!=='defeat')return false;const sent=defeatHandoff.request(t);drawHud();return sent;}
+  function requestDefeatReview(){if(disposed||document.hidden||latest?.encounter?.defeatPending||encounter.view().phase!=='defeat')return false;const sent=defeatHandoff.request(t);drawHud();return sent;}
   const attackButton=button('Attack',()=>attack()),perfectButton=button('Perfect finish',perfect),studyButton=button('Study assist',accessibleStudy);
   iconButton(attackButton,'attack','Attack combo');attackButton.setAttribute('aria-keyshortcuts','Space F');attackButton.classList.add('ba-primary-action');const comboPips=element('span','ba-combo-pips');comboPips.setAttribute('aria-hidden','true');const pips=Array.from({length:5},()=>element('span','ba-combo-pip'));comboPips.append(...pips);attackButton.append(comboPips);
   iconButton(perfectButton,'finish','Perfect finish');iconButton(studyButton,'study','Study assist');
@@ -94,7 +101,7 @@ export function renderSession(ctx){
   const finishNotice=element('span','ba-ux-sr');finishNotice.setAttribute('role','status');root.append(finishNotice);
   attackButton.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
   const encounterStatus=createEncounterStatus();hud.statusSlot.append(encounterStatus.root);actions.append(perfectButton,studyButton,reviewButton,defeatReviewButton);skillBar.setPrimary(attackButton);
-  function resumeMenu(){paused=false;close();canvas.focus({preventScroll:true});drawHud();}
+  function resumeMenu(){if(encounter.view().phase==='defeat'||latest?.encounter?.defeatPending){requestDefeatReview();return;}paused=false;close();canvas.focus({preventScroll:true});drawHud();}
   function showMenu(){
     if(blocking())return;
     paused=true;menuOpen=true;panel.classList.add('ba-world-panel');
@@ -139,7 +146,7 @@ export function renderSession(ctx){
     perfectButton.hidden=terminal||!v.perfect;studyButton.hidden=terminal||!v.relaxed;
     reviewButton.hidden=!victory||!handoff.attempted||handoff.pending;reviewButton.disabled=Boolean(latest?.encounter?.paused)||!latest?.encounter?.eligible||failed||graphicsLost;
     perfectButton.disabled=blocked;studyButton.disabled=blocked;
-    defeatReviewButton.hidden=!defeat||!defeatState.attempted||defeatState.pending||typeof ctx.requestDefeatReview!=='function';defeatReviewButton.disabled=Boolean(latest?.encounter?.paused);
+    defeatReviewButton.hidden=!defeat||Boolean(latest?.encounter?.defeatPending)||!defeatState.attempted||defeatState.pending||typeof ctx.requestDefeatReview!=='function';defeatReviewButton.disabled=Boolean(latest?.encounter?.paused);
     actions.hidden=perfectButton.hidden&&studyButton.hidden&&reviewButton.hidden&&defeatReviewButton.hidden;attackButton.disabled=blocked;
     const finishText=defeat?'Vitality depleted. '+(defeatState.pending?'Waiting for StudyVerse review confirmation.':typeof ctx.requestDefeatReview==='function'?'Use Finish & Review if the confirmation did not open.':'Use Finish & Review in the StudyVerse menu.'):victory&&handoff.attempted?(handoff.pending?'Waiting for StudyVerse confirmation.':'Continue to the official StudyVerse results.'):'';if(finishNotice.textContent!==finishText)finishNotice.textContent=finishText;
     const playerAction=motion.view(),combo=playerAction.combo;pips.forEach((pip,i)=>pip.classList.toggle('filled',i<combo));attackButton.classList.toggle('queued',playerAction.comboQueued);attackButton.classList.toggle('casting',combo>0);const label=combo?'Attack combo: '+playerAction.swing.name+' '+combo+' of '+playerAction.comboTotal:'Attack combo';if(attackButton.getAttribute('aria-label')!==label)attackButton.setAttribute('aria-label',label);
