@@ -14,6 +14,18 @@ export function renderRadiance({world,draw,detail}){
    draw('crystal',transform(boss.x+Math.cos(a)*r,3.15+Math.sin(a)*.3,boss.z+Math.sin(a)*r,.08,.22,.08,a),color,transition*.8,.5);
   }
  }
+ const ga=world.guardianAction;
+ if(ga&&!world.victory){
+  const preparing=ga.kind==='dash_warning'||ga.kind==='blink_warning',travelling=ga.kind==='dash_travel'||ga.kind==='blink_travel';
+  if(preparing||travelling){
+   const blink=ga.kind.startsWith('blink'),c=blink?'violet':'gold',q=unit(ga.progress),r=preparing?.60+.35*q:.82;
+   draw('energyArc',transform(boss.x,2.65,boss.z,r,r,r,0,Math.PI/2,reducedMotion?0:q*.8),c,.65+.35*q,.25);
+   if(travelling&&ga.origin&&!reducedMotion){
+    draw('energyArc',transform(ga.origin.x,2.25,ga.origin.z,.80,.80,.80,0,Math.PI/2,0),c,(1-q)*.8,.25);
+    if(detail>0&&!blink)for(let i=1;i<=3;i++){const a=i*.20;draw('facet',transform(boss.x+(ga.origin.x-boss.x)*a,2.2,boss.z+(ga.origin.z-boss.z)*a,.09,.20,.09),c,(1-a)*.6,.25);}
+   }
+  }
+ }
  const shield=world.guardianAegis;
  if(shield&&!world.victory){
   const flare=unit(shield.transition/.45),impact=unit(shield.flash/.24);

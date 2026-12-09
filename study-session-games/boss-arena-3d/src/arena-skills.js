@@ -3,6 +3,7 @@ import {DIFFICULTIES,guardianPacing,DEFAULT_ARENA_DIFFICULTY} from './arena-diff
 import {arenaIcon} from './arena-icons.js';
 import {createFamiliars} from './arena-familiars.js';
 import {createGuardianAegis} from './arena-guardian-aegis.js';
+import {GUARDIAN_MOBILITY} from './arena-guardian-mobility.js';
 export {DIFFICULTIES};
 export const ABILITY_RULES=Object.freeze({barrierDuration:3,awakenDuration:6,awakenHeal:15,awakenPower:1.5,awakenMove:1.15,awakenTempo:1.2});
 export const HERO_SKILLS=[
@@ -12,7 +13,7 @@ export const HERO_SKILLS=[
  {id:'heal',name:'Heal',key:'3',cooldown:20,glyph:'+',description:'Restores up to 25 vitality.'},
  {id:'awakening',name:'Ascension',key:'R',cooldown:60,glyph:'☀',description:'At full study energy: 6 seconds of enhanced magic, +15 vitality and 3 seconds of protection.'}
 ];
-export const GUARDIAN_SKILLS={orb:5,smash:8,step:12,summon:25,convergence:18};
+export const GUARDIAN_SKILLS={orb:5,smash:8,step:12,summon:25,convergence:18,dash:GUARDIAN_MOBILITY.dash.cooldown,blink:GUARDIAN_MOBILITY.blink.cooldown};
 const bound=(p,r)=>{const n=Math.hypot(p.x,p.z);if(n>r){p.x*=r/n;p.z*=r/n;}};
 export function createCooldowns(definitions){
  const timers=Object.fromEntries(Object.keys(definitions).map(k=>[k,0]));

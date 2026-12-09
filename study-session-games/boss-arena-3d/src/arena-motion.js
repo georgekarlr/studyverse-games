@@ -2,6 +2,7 @@
 // The trusted study controller continues to own answers and victory eligibility.
 import {guardianPacing} from './arena-difficulty.js';
 import {PLAYER_COMBO} from './arena-combo.js';
+import {GUARDIAN_MOBILITY,guardianLanding,guardianTravel} from './arena-guardian-mobility.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const heading=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 const bound=(a,r)=>{const d=Math.hypot(a.x,a.z);if(d>r){a.x*=r/d;a.z*=r/d;}};
@@ -14,16 +15,26 @@ export function sceneryObstructsView(point,eye,target,radius=1.25){
   return Math.hypot(point.x-eye.x-t*dx,point.z-eye.z-t*dz)<radius;
 }
 export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>true,guardianUsed=()=>{},getPacing=()=>guardianPacing(),getFamiliarTarget=()=>null,onFamiliar=()=>false,getPlayerPacing=()=>({move:1,tempo:1})}){
-  let swing=null,combo=0,gap=0,queued=false,moving=0,bossMoving=0,projectiles=[],pattern=0,velocity={x:0,z:0};
+  let swing=null,combo=0,gap=0,queued=false,moving=0,bossMoving=0,projectiles=[],pattern=0,actionCount=0,mobilityTurn=0,velocity={x:0,z:0};
   let guardian={kind:'idle',elapsed:0,duration:getPacing().rest,target:null},gaitPhase=0,heroGaitPhase=0;
   function idle(){guardian={kind:'idle',elapsed:0,duration:getPacing().rest,target:null};}
   function begin(index){combo=index;swing={index,elapsed:0,registered:false,...COMBO[index]};queued=false;}
   function attack(){if(swing){if(swing.index<COMBO.length-1&&!queued){queued=true;return true;}return false;}begin(gap>0&&combo<COMBO.length-1?combo+1:0);return true;}
   function stopMovement(){velocity.x=velocity.z=0;moving=0;}
   function resetActions(){swing=null;queued=false;combo=0;gap=0;projectiles=[];stopMovement();bossMoving=0;idle();}
-  function startGuardian(key,index=1,total=getPacing().chain,pacing=getPacing()){
-    guardian={kind:key+'_warning',key,index,total,pacing,duration:pacing.windup,elapsed:0,target:{x:player.x,z:player.z}};
+  function startGuardian(key,index=1,total=getPacing().chain,pacing=getPacing(),linked=null){
+    guardian={kind:key+'_warning',key,index,total,pacing,duration:pacing.windup,elapsed:0,target:{x:player.x,z:player.z},linked};
     boss.heading=heading(boss,player);
+  }
+  function startMobility(key){
+    const pacing=getPacing();startGuardian(key,1,1,pacing);guardian.origin={x:boss.x,z:boss.z};
+  }
+  function selectMobility(range){
+    if(range<2.65||actionCount%3!==0)return null;
+    const first=mobilityTurn%2===0?'dash':'blink',second=first==='dash'?'blink':'dash';
+    const key=guardianReady(first)?first:guardianReady(second)?second:null;
+    if(key)mobilityTurn=key==='dash'?1:0;
+    return key;
   }
   function follow(dt){
     const range=distance(player,boss);
@@ -36,7 +47,7 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
   }
   function view(){return {moving,bossMoving,gaitPhase,heroGaitPhase,combo:swing?swing.index+1:0,comboTotal:COMBO.length,comboQueued:queued,
     swing:swing?{index:swing.index,name:swing.name,progress:unit(swing.elapsed/swing.duration)}:null,
-    guardianAction:{kind:guardian.kind,progress:unit(guardian.elapsed/guardian.duration),target:guardian.target?{...guardian.target}:null,locked:guardian.locked===true,index:guardian.index||0,total:guardian.total||0},
+    guardianAction:{kind:guardian.kind,progress:unit(guardian.elapsed/guardian.duration),target:guardian.target?{...guardian.target}:null,origin:guardian.origin?{...guardian.origin}:null,linked:guardian.linked||null,locked:guardian.locked===true,index:guardian.index||0,total:guardian.total||0},
     projectiles:projectiles.map(p=>({x:p.x,z:p.z}))};}
   function step(dt,input){
     dt=Math.max(0,Math.min(.05,Number.isFinite(dt)?dt:0));
@@ -55,9 +66,28 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
       follow(dt);
       const range=distance(player,boss);
       if(guardian.elapsed>=guardian.duration){
-        const preferred=range<3.65&&pattern%2===0?'smash':'orb',alternate=preferred==='orb'?'smash':'orb';
-        const key=guardianReady(preferred)?preferred:range<3.65&&guardianReady(alternate)?alternate:null;
-        if(key){pattern++;guardianUsed(key);startGuardian(key);}
+        const mobility=selectMobility(range);
+        if(mobility){actionCount++;guardianUsed(mobility);startMobility(mobility);}
+        else{
+          const preferred=range<3.65&&pattern%2===0?'smash':'orb',alternate=preferred==='orb'?'smash':'orb';
+          const key=guardianReady(preferred)?preferred:range<3.65&&guardianReady(alternate)?alternate:null;
+          if(key){pattern++;actionCount++;guardianUsed(key);startGuardian(key);}
+        }
+      }
+    }else if(guardian.kind==='dash_warning'||guardian.kind==='blink_warning'){
+      if(!guardian.locked){guardian.target={x:player.x,z:player.z};boss.heading=heading(boss,guardian.target);if(guardian.elapsed>=guardian.duration*.55)guardian.locked=true;}
+      if(guardian.elapsed>=guardian.duration){
+        const {key,pacing,target}=guardian,origin={x:boss.x,z:boss.z},end=guardianLanding(origin,target,key);
+        guardian={kind:key+'_travel',key,pacing,origin,target:end,elapsed:0,duration:GUARDIAN_MOBILITY[key].travel,index:1,total:1,locked:true};
+        if(key==='blink'){boss.x=end.x;boss.z=end.z;}
+      }
+    }else if(guardian.kind==='dash_travel'||guardian.kind==='blink_travel'){
+      const {key,pacing,origin,target}=guardian,position=guardianTravel(origin,target,key,guardian.elapsed/guardian.duration),amount=distance(boss,position);
+      boss.x=position.x;boss.z=position.z;bossMoving=key==='dash'&&amount>0?1:0;gaitPhase=(gaitPhase+amount*.42)%1;
+      if(guardian.elapsed>=guardian.duration){
+        // A linked single pulse uses the ordinary visible preparation and recovery.
+        // Its separate mobility cooldown covers the full sequence; it is not a new chain.
+        startGuardian('smash',1,1,pacing,key);
       }
     }else if(guardian.kind==='orb_warning'||guardian.kind==='smash_warning'){
       // Each magical action has a visible preparation and a fixed cue.
@@ -66,12 +96,12 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
         if(guardian.elapsed>=guardian.duration*.55)guardian.locked=true;
       }
       if(guardian.elapsed>=guardian.duration){
-        const {key,index,total,pacing,target}=guardian;
+        const {key,index,total,pacing,target,linked}=guardian;
         if(key==='orb'){
           const a=heading(boss,target);
           projectiles.push({x:boss.x+Math.sin(a)*1.45,z:boss.z+Math.cos(a)*1.45,dx:Math.sin(a),dz:Math.cos(a),speed:pacing.orbSpeed,age:0});
         }else if(distance(player,boss)<3.15&&onDamage(10)===false){resetActions();return;}
-        guardian={kind:key==='orb'?'orb_release':'smash_effect',key,index,total,pacing,elapsed:0,duration:pacing.recovery,target:null};
+        guardian={kind:key==='orb'?'orb_release':'smash_effect',key,index,total,pacing,linked,elapsed:0,duration:pacing.recovery,target:null};
       }
     }else if(guardian.kind==='orb_release'||guardian.kind==='smash_effect'){
       if(guardian.elapsed>=guardian.duration){

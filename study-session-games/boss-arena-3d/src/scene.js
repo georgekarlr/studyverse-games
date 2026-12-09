@@ -159,8 +159,8 @@ function createRenderer(canvas){
     const scale=animation.victory?Math.max(.05,1-animation.victory):1,m=guardianMaterials(animation.phase||1);
     const action=animation.guardianAction||{kind:'idle',progress:0};
     const pose=locomotionPose(t,animation.bossMoving,-1,{guardian:true,reducedMotion:animation.reducedMotion,gaitPhase:animation.gaitPhase});
-    const lift=action.kind==='smash_warning'?-2.2*action.progress:action.kind==='smash_effect'?-2.2*(1-action.progress):action.kind==='orb_warning'?-1.2*action.progress:action.kind==='orb_release'?-1.2*(1-action.progress):0;
-    const actionLean=action.kind==='orb_warning'?-.12*action.progress:action.kind==='orb_release'?.14*(1-action.progress):action.kind==='smash_warning'?-.10*action.progress:action.kind==='smash_effect'?.20*(1-action.progress):0;
+    const lift=action.kind==='smash_warning'?-2.2*action.progress:action.kind==='smash_effect'?-2.2*(1-action.progress):action.kind==='orb_warning'?-1.2*action.progress:action.kind==='orb_release'?-1.2*(1-action.progress):action.kind==='dash_warning'||action.kind==='blink_warning'?-.65*action.progress:action.kind==='dash_travel'?-1.0:0;
+    const actionLean=action.kind==='orb_warning'?-.12*action.progress:action.kind==='orb_release'?.14*(1-action.progress):action.kind==='smash_warning'?-.10*action.progress:action.kind==='smash_effect'?.20*(1-action.progress):action.kind==='dash_warning'?-.12*action.progress:action.kind==='dash_travel'?.21:0;
     const root=transform(actor.x,pose.bob+pose.breath,actor.z,scale,scale,scale,actor.heading,actionLean);
     const pulse=animation.reducedMotion?.65:.6+.25*Math.sin(t*2.2);
     draw('floor',transform(actor.x,.012,actor.z,1.65*scale,1,1.2*scale,actor.heading),'dark');
