@@ -122,7 +122,7 @@ export function renderSession(ctx){
     perfectButton.hidden=victory||!v.perfect;studyButton.hidden=victory||!v.relaxed;
     reviewButton.hidden=!victory||!handoff.attempted||handoff.pending;reviewButton.disabled=Boolean(latest?.encounter?.paused)||!latest?.encounter?.eligible||failed;
     actions.hidden=perfectButton.hidden&&studyButton.hidden&&reviewButton.hidden;attackButton.disabled=blocked;
-    const finishText=victory&&handoff.attempted?(handoff.pending?'Waiting for StudyVerse confirmation.':'Continue to the official StudyVerse results.'):'');if(finishNotice.textContent!==finishText)finishNotice.textContent=finishText;
+    const finishText=victory&&handoff.attempted?(handoff.pending?'Waiting for StudyVerse confirmation.':'Continue to the official StudyVerse results.'):'';if(finishNotice.textContent!==finishText)finishNotice.textContent=finishText;
     const playerAction=motion.view(),combo=playerAction.combo;pips.forEach((pip,i)=>pip.classList.toggle('filled',i<combo));attackButton.classList.toggle('queued',playerAction.comboQueued);attackButton.classList.toggle('casting',combo>0);const label=combo?'Attack combo: '+playerAction.swing.name+' '+combo+' of '+playerAction.comboTotal:'Attack combo';if(attackButton.getAttribute('aria-label')!==label)attackButton.setAttribute('aria-label',label);
   }
   function loop(now){
