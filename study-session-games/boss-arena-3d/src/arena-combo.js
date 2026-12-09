@@ -14,7 +14,9 @@ const clamp=(v)=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
 export function playerCastPose(index,progress,{reducedMotion=false}={}){
  const stage=stages[index];if(!stage)return {...zero};
  const p=clamp(progress),peak=stage.mark/stage.duration;
- const frames=[{at:0,value:zero},{at:peak*.45,value:pose(stage.prepare)},{at:peak,value:pose(stage.peak)},{at:1,value:zero}];
+ const prepared=pose(stage.prepare),crest=pose(stage.peak);
+ const settle=Object.fromEntries(keys.map(k=>[k,crest[k]*(k==='energy'?.34:k==='lift'?.20:.30)]));
+ const frames=[{at:0,value:zero},{at:peak*.40,value:prepared},{at:peak,value:crest},{at:peak+(1-peak)*.42,value:settle},{at:1,value:zero}];
  let i=0;while(i<frames.length-2&&p>frames[i+1].at)i++;
  const a=frames[i],b=frames[i+1],q=clamp((p-a.at)/(b.at-a.at)),t=q*q*(3-2*q);
  const result=Object.fromEntries(keys.map(k=>[k,a.value[k]+(b.value[k]-a.value[k])*t]));
