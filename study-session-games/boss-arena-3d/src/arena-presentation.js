@@ -5,12 +5,12 @@ export function createArenaAnnouncements(){
 }
 // The guest requests confirmation; the host alone evaluates, records and renders results.
 // One automatic attempt per victory, with an explicit retry on cancellation or missing acknowledgement.
-export function createFinishHandoff({getState,send}){
+export function createFinishHandoff({getState,send,requiresEligibility=true}){
  let attempted=false,pendingUntil=0;
  return {
   request(now){
    const s=getState();
-   if(!s?.encounter?.eligible||s.encounter.paused||now<pendingUntil)return false;
+   if(!s?.encounter||(requiresEligibility&&!s.encounter.eligible)||s.encounter.paused||now<pendingUntil)return false;
    attempted=true;pendingUntil=now+1.5;
    let sent=false;
    try{sent=send(s.revision)===true;}catch{/* An explicit retry remains available. */}
