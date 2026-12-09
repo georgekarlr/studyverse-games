@@ -11,7 +11,7 @@ export function runSkillChecks(){
  const frozen=s.view().heroCooldowns;check(JSON.stringify(frozen)===JSON.stringify(s.view().heroCooldowns),'Cooldown snapshot frozen without ticks');
  check(!s.use('awakening'),'Awakening locked');for(let i=0;i<3;i++)s.reward({isCorrect:true,score:1});check(s.view().energy===100&&s.use('awakening'),'Study energy unlock');check(s.view().energy===0&&s.hitScale()>1,'Awakening effect');
  check(s.markGuardian('orb')&&!s.canGuardian('orb')&&s.canGuardian('smash'),'Guardian independent timers');
- s.setDifficulty('Legendary');check(s.view().difficulty==='Legendary'&&DIFFICULTIES.Legendary.cap===4,'Difficulty preset');
+ s.setDifficulty('Legendary');check(s.view().difficulty==='Legendary'&&DIFFICULTIES.Legendary.cap===4,'Difficulty preset');check(s.motionPacing().pace>DIFFICULTIES.Normal.pace&&s.motionPacing().chain===4,'Shared motion pacing');
  advance(500,.3);check(s.view().phase===3,'Advanced phase');check(!Object.hasOwn(s.view().guardianCooldowns,'storm')&&s.view().effects.every(e=>e.kind!=='storm')&&s.view().specialWarning?.id!=='storm','Removed ground storm');check(s.view().summons.length<=4,'Summon cap');check(s.view().guardianCooldowns.summon>0||s.view().summons.length>0,'Summon scheduled');
  s.setDifficulty('Relaxed');check(s.view().summons.length<=1,'Reduced summon cap');const hp=g.view().health;s.receive(50);check(g.view().health===hp,'Relaxed effects disabled');
  s.resetTransient();check(!s.view().summons.length&&!s.view().effects.length&&!s.view().specialWarning,'Cleanup transient state');

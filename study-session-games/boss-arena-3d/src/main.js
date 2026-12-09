@@ -62,7 +62,7 @@ export function renderSession(ctx){
     return phase==='arena';
   }
   const skills=createArenaSkills({player,boss,heal:amount=>encounter.heal(amount),damage:amount=>{encounter.drain(0,amount);return encounter.view().phase==='arena';}});
-  const motion=createArenaMotion({player,boss,onHit:studyHit,onDamage:skills.receive,guardianReady:skills.canGuardian,guardianUsed:skills.markGuardian});
+  const motion=createArenaMotion({player,boss,onHit:studyHit,onDamage:skills.receive,guardianReady:skills.canGuardian,guardianUsed:skills.markGuardian,getPacing:skills.motionPacing});
   function activate(id){if(!blocking()&&canUse()){if(skills.use(id,input?.read(0)))audio.cue('skill');drawHud();}}
   const skillBar=createSkillBar(activate);rightDock.append(skillBar.root);skillBar.root.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
   function attack(){if(!blocking()&&canUse())motion.attack();}
@@ -106,7 +106,7 @@ export function renderSession(ctx){
   function drawHud(){
     const v=encounter.view();
     hud.update(v,latest);const sk=skills.view();skillBar.update(sk,blocking()||!canUse());
-    const action=motion.view().guardianAction.kind;const warning=action==='smash_warning'?'Guardian preparing a smash':action==='orb_warning'?'Guardian charging an orb':sk.specialWarning?'Guardian preparing '+sk.specialWarning.id:'';
+    const ga=motion.view().guardianAction,action=ga.kind;const chain=ga.total>1?' · '+ga.index+'/'+ga.total:'';const warning=action==='smash_warning'?'Guardian preparing a pulse'+chain:action==='orb_warning'?'Guardian charging an orb'+chain:action==='orb_release'||action==='smash_effect'?'Guardian recovering'+chain:sk.specialWarning?'Guardian preparing '+sk.specialWarning.id:'';
     const info='Phase '+sk.phase+' · '+sk.difficulty+' · Awakening '+sk.energy+'% · Familiars '+sk.summons.length+(warning?' · '+warning:'');if(skillInfo.textContent!==info)skillInfo.textContent=info;
     const timers=Object.entries(sk.guardianCooldowns).map(([name,left])=>name+' '+(left>0?Math.ceil(left)+'s':'ready')).join(' · ');if(guardianTimers.textContent!==timers)guardianTimers.textContent=timers;
     perfectButton.hidden=!v.perfect;studyButton.hidden=!v.relaxed;attackButton.disabled=blocking()||!canUse();

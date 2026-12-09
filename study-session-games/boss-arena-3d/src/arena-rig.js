@@ -15,8 +15,8 @@ export function sampleWalk(phase){
  const i=Math.min(walk.length-2,Math.floor(p*4)),a=walk[i],b=walk[i+1],x=clamp((p-a.at)/(b.at-a.at)),u=x*x*(3-2*x);
  return Object.fromEntries(['hip','knee','elbow'].map(k=>[k,a[k]+(b[k]-a[k])*u]));
 }
-export function locomotionPose(t,moving,side,{guardian=false,reducedMotion=false}={}){
- t=Number.isFinite(t)?t:0;const amount=clamp(moving),phase=t*(guardian?.85:1.4)+(side===1?.5:0);
+export function locomotionPose(t,moving,side,{guardian=false,reducedMotion=false,gaitPhase=null}={}){
+ t=Number.isFinite(t)?t:0;const amount=clamp(moving),phase=(Number.isFinite(gaitPhase)?gaitPhase:t*(guardian?.85:1.4))+(side===1?.5:0);
  const frame=sampleWalk(phase),breath=reducedMotion?0:Math.sin(t*2)*.025;
  return {hip:frame.hip*amount*(guardian?.72:1),knee:frame.knee*amount*(guardian?.65:1),elbow:frame.elbow*amount+breath,arm:-frame.hip*amount*.85,bob:reducedMotion?0:(1-Math.cos(phase*4*Math.PI))*.022*amount,breath};
 }

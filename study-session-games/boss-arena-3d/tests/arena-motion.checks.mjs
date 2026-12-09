@@ -1,4 +1,5 @@
 import {createArenaMotion,sceneryObstructsView} from '../src/arena-motion.js';
+import {guardianPacing} from '../src/arena-difficulty.js';
 
 export function runArenaMotionChecks(){
   let checks=0;
@@ -18,48 +19,38 @@ export function runArenaMotionChecks(){
   m.resetActions();
   const before={...p};tick(7,{x:1,z:0});tick(7,{x:0,z:-1});check(p.x>before.x&&p.z<before.z,'Free-direction movement travels a curve without a dodge action');
   check(Math.hypot(p.x,p.z)<=10.3,'Movement remains in arena');
-  const far={x:0,z:8,heading:0},guardian={x:0,z:0,heading:0};
-  let farEffects=0;
-  const a=createArenaMotion({player:far,boss:guardian,onHit:()=>true,onDamage:()=>{farEffects++;return true;}});
-  const step=(n,input={x:0,z:0})=>{for(let i=0;i<n;i++)a.step(.05,input);};
-  step(10);check(guardian.z>0&&a.view().bossMoving>0,'Guardian walks');
-  step(17);check(a.view().guardianAction.kind==='orb_warning','Ranged effect has warning');
-  step(18);check(a.view().projectiles.length>0,'Magical orb spawns');
-  const orb=a.view().projectiles[0];step(1);
-  const later=a.view().projectiles[0];check(Math.hypot(later.x-orb.x,later.z-orb.z)<.15,'Orb travel is slow in game units');
-  step(20,{x:1,z:0});check(farEffects===0,'Free movement can avoid orb');
-  a.resetActions();check(a.view().projectiles.length===0&&!a.view().swing,'Reset clears transient effects');
-  const near={x:0,z:2.8,heading:0},g={x:0,z:0,heading:0};let smash=0;
-  const close=createArenaMotion({player:near,boss:g,onHit:()=>true,onDamage:()=>{smash++;return true;}});
-  for(let i=0;i<27;i++)close.step(.05,{x:0,z:0});
-  check(close.view().guardianAction.kind==='smash_warning','Ground effect has visible warning');
-  for(let i=0;i<20;i++)close.step(.05,{x:0,z:0});
-  check(smash===1&&close.view().guardianAction.kind==='smash_effect','Ground effect applies once');
-  for(let i=0;i<5;i++)close.step(.05,{x:0,z:0});check(smash===1,'No repeated ground effect');
+  const noInput={x:0,z:0};
+  const make=(difficulty='Normal',z=8)=>{
+    const player={x:0,z,heading:0},boss={x:0,z:0,heading:0};let effects=0,used=0;
+    const motion=createArenaMotion({player,boss,onHit:()=>true,onDamage:()=>{effects++;return true;},guardianUsed:()=>{used++;},getPacing:()=>guardianPacing(difficulty)});
+    const step=(n,input=noInput)=>{for(let i=0;i<n;i++)motion.step(.05,input);};
+    const until=(predicate,limit=200)=>{for(let i=0;i<limit;i++){if(predicate())return;step(1);}throw Error('State did not arrive: '+JSON.stringify(motion.view().guardianAction));};
+    return {player,boss,motion,step,until,effects:()=>effects,used:()=>used};
+  };
+  const far=make();far.step(5);check(far.boss.z>.8&&far.motion.view().bossMoving>0,'Faster guardian locomotion');check(far.motion.view().gaitPhase>0,'Gait follows movement distance');
+  far.until(()=>far.motion.view().guardianAction.kind==='orb_warning');
+  check(far.motion.view().guardianAction.total===2,'Normal magical sequence has two actions');
+  const firstTarget=far.motion.view().guardianAction.target;far.step(2,{x:1,z:0});check(far.motion.view().guardianAction.target.x>firstTarget.x,'Early warning follows avatar');
+  far.until(()=>far.motion.view().guardianAction.locked);
+  const fixed=far.motion.view().guardianAction.target;far.step(2,{x:1,z:0});check(JSON.stringify(far.motion.view().guardianAction.target)===JSON.stringify(fixed),'Locked cue stays fixed');
+  far.until(()=>far.motion.view().projectiles.length>0);
+  const orb=far.motion.view().projectiles[0];far.step(1);const later=far.motion.view().projectiles[0];check(Math.abs(Math.hypot(later.x-orb.x,later.z-orb.z)-.3)<.0001,'Normal orb moves at configured game speed');
+  far.until(()=>far.motion.view().guardianAction.index===2&&far.motion.view().guardianAction.kind==='orb_warning');
+  check(far.used()===1,'Chain consumes one guardian cooldown');
+  far.until(()=>far.motion.view().guardianAction.kind==='idle');check(far.used()===1,'Sequence ends with recovery');
+  far.motion.resetActions();check(!far.motion.view().projectiles.length&&!far.motion.view().swing&&far.motion.view().guardianAction.kind==='idle','Reset clears transient sequence');
+  for(const [name,count] of [['Relaxed',1],['Normal',2],['Hard',3],['Legendary',4]]){
+    const close=make(name,2.8);close.until(()=>close.motion.view().guardianAction.kind==='smash_warning');
+    check(close.motion.view().guardianAction.total===count,name+' sequence length');
+    close.until(()=>close.motion.view().guardianAction.kind==='idle');
+    check(close.effects()===count,name+' single abstract pulse per cue');
+    check(close.used()===1,name+' cooldown per sequence');
+  }
+  const slow=make('Relaxed'),fast=make('Legendary');slow.step(5);fast.step(5);check(fast.boss.z>slow.boss.z,'Difficulty changes pursuit pace');
   const stop={x:0,z:2.8,heading:0},other={x:0,z:0,heading:0};let stoppedHits=0;
   const boundary=createArenaMotion({player:stop,boss:other,onHit:()=>{stoppedHits++;return false;},onDamage:()=>true});
-  boundary.attack();for(let i=0;i<6;i++)boundary.step(.05,{x:0,z:0});
+  boundary.attack();for(let i=0;i<6;i++)boundary.step(.05,noInput);
   check(stoppedHits===1&&!boundary.view().swing&&boundary.view().projectiles.length===0,'Study boundary clears active effects');
-  // A separate fixture checks that warnings track visible avatar movement and
-  // become fixed, that normal movement remains sufficient, and that pursuit resumes.
-  const avatar={x:0,z:8,heading:0},follower={x:0,z:0,heading:0};let trackedEffects=0;
-  const tracker=createArenaMotion({player:avatar,boss:follower,onHit:()=>true,onDamage:()=>{trackedEffects++;return true;}});
-  const run=(n,d={x:0,z:0})=>{for(let i=0;i<n;i++)tracker.step(.05,d);};
-  run(27);check(tracker.view().guardianAction.kind==='orb_warning','Guardian starts a readable orb warning');
-  const firstTarget=tracker.view().guardianAction.target;
-  run(5,{x:1,z:0});const tracking=tracker.view().guardianAction;
-  check(!tracking.locked&&tracking.target.x>firstTarget.x,'Warning follows avatar before lock');
-  check(Math.abs(follower.heading-Math.atan2(avatar.x-follower.x,avatar.z-follower.z))<.001,'Guardian faces moving avatar');
-  run(7);const fixed=tracker.view().guardianAction;
-  check(fixed.locked,'Warning locks before release');
-  run(3,{x:1,z:0});const after=tracker.view().guardianAction;
-  check(after.locked&&after.target.x===fixed.target.x&&after.target.z===fixed.target.z,'Locked marker stays fixed while avatar moves');
-  run(5,{x:1,z:0});check(tracker.view().projectiles.length>0,'Orb appears after the warning');
-  run(24,{x:1,z:0});check(trackedEffects===0,'Moving away avoids fixed magical effect');
-  const oldPosition={...follower};run(10);check(Math.hypot(follower.x-oldPosition.x,follower.z-oldPosition.z)>0||tracker.view().guardianAction.kind==='orb_warning','Guardian resumes following after recovery');
-  const still={x:0,z:8,heading:0},stillBoss={x:0,z:0,heading:0};let received=0;
-  const stationary=createArenaMotion({player:still,boss:stillBoss,onHit:()=>true,onDamage:()=>{received++;return true;}});
-  for(let i=0;i<100;i++)stationary.step(.05,{x:0,z:0});
-  check(received>0,'Stationary avatar can receive an orb effect');
+  const stationary=make();stationary.step(100);check(stationary.effects()>0,'Stationary avatar can receive magical effect');
   return {checks};
 }

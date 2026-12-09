@@ -1,4 +1,6 @@
 // Self-contained fantasy game abilities; simulation time only, no host grading.
+import {DIFFICULTIES,guardianPacing} from './arena-difficulty.js';
+export {DIFFICULTIES};
 export const HERO_SKILLS=[
  {id:'dash',name:'Dash',key:'Shift',cooldown:3,glyph:'»'},
  {id:'blink',name:'Blink',key:'1',cooldown:8,glyph:'✧'},
@@ -7,7 +9,6 @@ export const HERO_SKILLS=[
  {id:'awakening',name:'Awaken',key:'R',cooldown:60,glyph:'☀'}
 ];
 export const GUARDIAN_SKILLS={orb:5,smash:8,step:12,shield:18,summon:25};
-export const DIFFICULTIES={Relaxed:{scale:0,cap:1,interval:1.4},Normal:{scale:1,cap:2,interval:1},Hard:{scale:1.25,cap:3,interval:.85},Legendary:{scale:1.5,cap:4,interval:.7}};
 const bound=(p,r)=>{const n=Math.hypot(p.x,p.z);if(n>r){p.x*=r/n;p.z*=r/n;}};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function createCooldowns(definitions){
@@ -63,7 +64,7 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
    }
    summons=summons.filter(f=>f.age<24);
  }
- return {use,reward,receive,tick,canGuardian,markGuardian,resetTransient,hitScale:()=> (awaken>0?1.5:1)*(shield>0?.5:1),setDifficulty(v){if(Object.hasOwn(DIFFICULTIES,v)){difficulty=v;summons=summons.slice(0,config().cap);}},view(){return {heroCooldowns:hero.view(),guardianCooldowns:guardian.view(),difficulty,energy,barrier,awaken,shield,phase,dashing:!!dash,summons:summons.map(f=>({...f})),effects:effects.map(e=>({...e})),specialWarning:pending?{...pending}:null};}};
+ return {use,reward,receive,tick,canGuardian,markGuardian,resetTransient,motionPacing:()=>guardianPacing(difficulty,phase),hitScale:()=> (awaken>0?1.5:1)*(shield>0?.5:1),setDifficulty(v){if(Object.hasOwn(DIFFICULTIES,v)){difficulty=v;summons=summons.slice(0,config().cap);}},view(){return {heroCooldowns:hero.view(),guardianCooldowns:guardian.view(),difficulty,energy,barrier,awaken,shield,phase,dashing:!!dash,summons:summons.map(f=>({...f})),effects:effects.map(e=>({...e})),specialWarning:pending?{...pending}:null};}};
 }
 export function createSkillBar(activate){
  const root=document.createElement('div');root.className='ba-skill-bar';root.setAttribute('aria-label','Special abilities');

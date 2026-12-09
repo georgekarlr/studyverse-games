@@ -118,9 +118,10 @@ export function createScene(canvas,onLost){
   function guardian(actor,t,protectedState,animation){
     const scale=animation.victory?Math.max(.05,1-animation.victory):1;
     const action=animation.guardianAction||{kind:'idle',progress:0};
-    const pose=locomotionPose(t,animation.bossMoving,-1,{guardian:true,reducedMotion:animation.reducedMotion});
+    const pose=locomotionPose(t,animation.bossMoving,-1,{guardian:true,reducedMotion:animation.reducedMotion,gaitPhase:animation.gaitPhase});
     const lift=action.kind==='smash_warning'?-2.2*action.progress:action.kind==='smash_effect'?-2.2*(1-action.progress):action.kind==='orb_warning'?-1.2*action.progress:action.kind==='orb_release'?-1.2*(1-action.progress):0;
-    const root=transform(actor.x,pose.bob+pose.breath,actor.z,scale,scale,scale,actor.heading);
+    const actionLean=action.kind==='orb_warning'?-.12*action.progress:action.kind==='orb_release'?.14*(1-action.progress):action.kind==='smash_warning'?-.10*action.progress:action.kind==='smash_effect'?.20*(1-action.progress):0;
+    const root=transform(actor.x,pose.bob+pose.breath,actor.z,scale,scale,scale,actor.heading,actionLean);
     const pulse=.6+.25*Math.sin(t*2.2);
     part(root,'floor','dark',0,.012,0,1.65,1,1.2);
     part(root,'ball','slate',0,2.04,0,.84,1.22,.63);
@@ -133,7 +134,7 @@ export function createScene(canvas,onLost){
     for(const side of [-1,1]){
       part(root,'facet','purple',side*.17,3.57,.46,.09,.065,.06,0,0,0,1.0);
       part(root,'spike','gold',side*.35,3.98,0,.16,.39,.15,0,0,-side*.35,0,.65);
-      const gait=locomotionPose(t,animation.bossMoving,side,{guardian:true,reducedMotion:animation.reducedMotion});
+      const gait=locomotionPose(t,animation.bossMoving,side,{guardian:true,reducedMotion:animation.reducedMotion,gaitPhase:animation.gaitPhase});
       const arm=childJoint(root,{x:side*1.08,y:2.82,rx:lift+gait.arm,rz:side*.20});
       const elbow=childJoint(arm,{y:-.64,rx:action.kind==='idle'?gait.elbow:0});
       part(arm,'shoulder','stone',0,0,0,.52,.5,.49,0,0,0,0,.35);
