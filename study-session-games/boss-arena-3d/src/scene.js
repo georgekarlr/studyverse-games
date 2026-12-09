@@ -38,6 +38,7 @@ void main(){
  vec3 lit=base*(.35+.68*d)+base*vec3(.20,.28,.45)*bounce+vec3(.40,.61,1.)*rim*.24+vec3(1.,.87,.64)*spec*(.13+metal*.61)+color*glow;
  float fog=1.-exp(-length(eye-world)*.018);
  lit+=base*vec3(.08,.12,.18)*max(0.,normal.y);
+ if(opacity<1.){vec3 q=normalize(local);float u=atan(q.z,q.x),vBand=abs(sin(q.y*12.));float threads=1.-smoothstep(.035,.13,abs(sin(u*6.)));float weave=(1.-smoothstep(.025,.12,vBand))*.35+threads*.20;lit=mix(lit,lit+color*.35,weave);}
  frag=vec4(mix(lit,vec3(.045,.075,.13),fog),opacity<1.?opacity*(.22+.78*rim):1.);
 }`;
 const palette={stone:[.22,.27,.36],slate:[.11,.16,.25],gold:[.82,.56,.23],silver:[.61,.72,.84],blue:[.07,.29,.68],cloth:[.07,.10,.24],cyan:[.15,.75,1],purple:[.60,.18,.92],dark:[.045,.065,.11],green:[.09,.28,.23],marble:[.35,.39,.48],ice:[.54,.86,1],violet:[.78,.48,.98],ivory:[1,.88,.58],deepGold:[.34,.23,.10],indigo:[.085,.15,.36],mountain:[.22,.27,.39],foliage:[.13,.34,.33],water:[.24,.60,.86],mist:[.32,.40,.53]};
@@ -86,7 +87,7 @@ export function createScene(canvas,onLost){
     decorateTemplePillar(prop,{x,z,h,a,index:i});
     obstruction=null;prop('floor','dark',x,.016,z,.9,1,.9);
   }
-  buildSanctum(prop);
+  buildSanctum((shape,color,x,y,z,...args)=>{const nearArch=Math.hypot(x,z)<19&&['sanctumArch','column','plinth'].includes(shape);obstruction=nearArch?{x,z,radius:shape==='sanctumArch'?3.2:.85}:null;prop(shape,color,x,y,z,...args);obstruction=null;});
   function hero(actor,t,animation){
     const gaitOptions={reducedMotion:animation.reducedMotion,gaitPhase:animation.heroGaitPhase};
     const pose=locomotionPose(t,animation.moving,-1,gaitOptions),sway=pose.arm,bob=pose.bob+pose.breath*.2;
@@ -181,19 +182,19 @@ export function createScene(canvas,onLost){
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
     gl.depthMask(false);try{draw('ball',transform(eye[0],eye[1],eye[2],58,58,58),'dark',0,0,-1);}finally{gl.depthMask(true);}
-    for(const s of scenery){if(s.detail>budget.detail)continue;if(s.obstruction&&(sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},player,1.25)||sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},target,1.25)))continue;draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);}
+    for(const s of scenery){if(s.detail>budget.detail)continue;if(s.obstruction&&(sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},player,s.obstruction.radius||1.25)||sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},target,s.obstruction.radius||1.25)))continue;draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);}
     renderSanctumAtmosphere({draw,t,detail:budget.detail,reducedMotion:world.reducedMotion});
     guardian(boss,t,!settings.eligible,world);
     hero(player,t,world);
-    const ga=world.guardianAction;
-    if(ga?.kind==='orb_warning'){draw('ball',transform(boss.x+Math.sin(boss.heading)*1.05,2.6,boss.z+Math.cos(boss.heading)*1.05,.22+ga.progress*.22,.32,.22+ga.progress*.22),[1,.38,.08],1.6);
+    const ga=world.guardianAction,magicColor=world.phase===3?'gold':world.phase===2?'violet':[1,.38,.08],magicAccent=world.phase===3?'ivory':world.phase===2?'ice':[1,.85,.30];
+    if(ga?.kind==='orb_warning'){draw('ball',transform(boss.x+Math.sin(boss.heading)*1.05,2.6,boss.z+Math.cos(boss.heading)*1.05,.22+ga.progress*.22,.32,.22+ga.progress*.22),magicColor,1.25);
       if(ga.target)draw('facet',transform(ga.target.x,1.9,ga.target.z,.12,.22,.12),ga.locked?[1,.32,.08]:[1,.75,.24],1.1);
     }
-    for(const p of world.projectiles||[]){draw('ball',transform(p.x,1.15,p.z,.38,.38,.38),[1,.34,.07],1.5);draw('ball',transform(p.x,1.15,p.z,.19,.19,.19),[1,.85,.30],1.8);}
-    if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const brightness=ga.kind==='smash_warning'?.6+ga.progress:1.5*(1-ga.progress);for(const side of [-1,1])draw('facet',transform(boss.x+side*1.1*Math.cos(boss.heading),2.55,boss.z-side*1.1*Math.sin(boss.heading),.24,.32,.24),[1,.44,.1],brightness);}
+    for(const p of world.projectiles||[]){draw('ball',transform(p.x,1.15,p.z,.38,.38,.38),magicColor,1.25);draw('ball',transform(p.x,1.15,p.z,.19,.19,.19),magicAccent,1.4);}
+    if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const brightness=ga.kind==='smash_warning'?.6+ga.progress:1.5*(1-ga.progress);for(const side of [-1,1])draw('facet',transform(boss.x+side*1.1*Math.cos(boss.heading),2.55,boss.z-side*1.1*Math.sin(boss.heading),.24,.32,.24),magicColor,brightness);}
     const aegis=world.guardianAegis,showAegis=Boolean(aegis)&&settings.phase!=='victory';
     // Charging crystals remain above the guardian, never on the floor.
-    if(showAegis&&!aegis.active){const count=world.reducedMotion?2:3;for(let i=0;i<count;i++){const a=i*2*Math.PI/count+(world.reducedMotion?0:t*.65),r=1.05;draw('crystal',transform(boss.x+Math.cos(a)*r,4.25,boss.z+Math.sin(a)*r,.10,.17+.14*aegis.progress,.10,a),'ivory',.20+.45*aegis.progress);}}
+    if(showAegis&&!aegis.active){const count=world.reducedMotion?2:3;for(let i=0;i<count;i++){const a=i*2*Math.PI/count+(world.reducedMotion?0:t*.65),r=1.05-.32*aegis.progress;draw('crystal',transform(boss.x+Math.cos(a)*r,4.25,boss.z+Math.sin(a)*r,.10,.17+.14*aegis.progress,.10,a),'ivory',.20+.45*aegis.progress);}}
     for(const f of world.summons||[])renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:budget.detail});
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),'purple',1.2);}
     for(const e of world.effects||[]){const life=Math.max(0,e.remaining/e.duration),color=e.kind==='heal'||e.kind==='barrier'?'cyan':'purple';draw('facet',transform(e.x,1.2+(1-life)*.6,e.z,.16,.25,.16),color,life);}

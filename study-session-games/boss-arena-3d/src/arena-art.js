@@ -28,8 +28,8 @@ export function createAdaptiveQuality(){
  const levels=['Low','Medium','High'];let index=1,seconds=0,frames=0,stable=0;
  return {observe(dt,active){
   if(!active){seconds=0;frames=0;stable=0;return levels[index];}
-  if(!Number.isFinite(dt)||dt<=0||dt>.25)return levels[index];
-  seconds+=dt;frames++;
+  if(!Number.isFinite(dt)||dt<=0)return levels[index];
+  seconds+=Math.min(.25,dt);frames++;
   if(seconds>=2){const mean=seconds/Math.max(1,frames);
    if(mean>.028){index=Math.max(0,index-1);stable=0;}
    else if(mean<.019){stable+=seconds;if(stable>=4){index=Math.min(levels.length-1,index+1);stable=0;}}
