@@ -13,7 +13,7 @@ export function sceneryObstructsView(point,eye,target,radius=1.25){
   const t=unit(((point.x-eye.x)*dx+(point.z-eye.z)*dz)/length);
   return Math.hypot(point.x-eye.x-t*dx,point.z-eye.z-t*dz)<radius;
 }
-export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>true,guardianUsed=()=>{},getPacing=()=>guardianPacing()}){
+export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>true,guardianUsed=()=>{},getPacing=()=>guardianPacing(),getFamiliarTarget=()=>null,onFamiliar=()=>false}){
   let swing=null,combo=0,gap=0,queued=false,moving=0,bossMoving=0,projectiles=[],pattern=0;
   let guardian={kind:'idle',elapsed:0,duration:getPacing().rest,target:null},gaitPhase=0,heroGaitPhase=0;
   function idle(){guardian={kind:'idle',elapsed:0,duration:getPacing().rest,target:null};}
@@ -43,8 +43,9 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
     const before={x:player.x,z:player.z};moving=Math.min(1,Math.hypot(dx,dz));player.x+=dx/n*dt*5;player.z+=dz/n*dt*5;bound(player,10.3);heroGaitPhase=(heroGaitPhase+distance(before,player)*.58)%1;
     if(moving>.04&&!swing)player.heading=Math.atan2(dx,dz);
     if(swing){
-      player.heading=heading(player,boss);swing.elapsed+=dt;
-      if(!swing.registered&&swing.elapsed>=swing.mark){swing.registered=true;if(distance(player,boss)<=3.25&&onHit()===false){resetActions();return;}}
+      const target=distance(player,boss)<=3.25?null:getFamiliarTarget();
+      player.heading=heading(player,target||boss);swing.elapsed+=dt;
+      if(!swing.registered&&swing.elapsed>=swing.mark){swing.registered=true;if(distance(player,boss)<=3.25){if(onHit()===false){resetActions();return;}}else if(target)onFamiliar(target.id);}
       if(swing.elapsed>=swing.duration){if(queued&&swing.index<COMBO.length-1)begin(swing.index+1);else{swing=null;queued=false;gap=.40;}}
     }else gap=Math.max(0,gap-dt);
     bossMoving=0;guardian.elapsed+=dt;

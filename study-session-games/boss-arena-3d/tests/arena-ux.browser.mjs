@@ -2,6 +2,7 @@ import {createArenaHud,createCameraAnchor} from '../src/arena-ux.js';
 import {createArenaCamera,createCameraPanel} from '../src/arena-camera.js';
 import {createScene} from '../src/scene.js';
 import {PLAYER_COMBO} from '../src/arena-combo.js';
+import {FAMILIAR_TYPES} from '../src/arena-familiars.js';
 export function runArenaUxChecks(){
   let checks=0;const check=(v,m)=>{if(!v)throw Error(m);checks++;};
   const stage=document.createElement('div');stage.className='ba-root';stage.style.cssText='width:360px;height:640px;';document.body.append(stage);
@@ -32,6 +33,7 @@ export function runArenaUxChecks(){
         check(gl.getError()===gl.NO_ERROR,'WebGL draws combo stage '+(i+1));signatures.add(hash>>>0);
       }
       check(signatures.size===5,'Five rendered fantasy poses have distinct pixels');
+      const creaturePixels=new Set();for(const kind of FAMILIAR_TYPES){renderer.render({player:{x:0,z:2.8,heading:Math.PI},boss:{x:0,z:0,heading:0},t:0,camera,moving:0,bossMoving:0,reducedMotion:true,summons:[{kind,x:1.6,z:3,age:1,gait:.2,heading:0,state:'roam',health:2,maximum:3}]},{quality:'Low',eligible:false});const pixels=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);let hash=2166136261;for(let i=0;i<pixels.length;i+=4)hash=Math.imul(hash^pixels[i]^pixels[i+1]<<8^pixels[i+2]<<16,16777619);creaturePixels.add(hash>>>0);check(gl.getError()===gl.NO_ERROR,'Familiar renders: '+kind);}check(creaturePixels.size===3,'Three distinct rendered familiar models');
     }finally{renderer.dispose();canvas.remove();}
   }finally{stage.remove();}
   return {checks};

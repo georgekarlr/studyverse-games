@@ -1,5 +1,6 @@
 // Self-contained fantasy game abilities; simulation time only, no host grading.
 import {DIFFICULTIES,guardianPacing} from './arena-difficulty.js';
+import {createFamiliars} from './arena-familiars.js';
 export {DIFFICULTIES};
 export const HERO_SKILLS=[
  {id:'dash',name:'Dash',key:'Shift',cooldown:3,glyph:'»'},
@@ -10,16 +11,16 @@ export const HERO_SKILLS=[
 ];
 export const GUARDIAN_SKILLS={orb:5,smash:8,step:12,shield:18,summon:25};
 const bound=(p,r)=>{const n=Math.hypot(p.x,p.z);if(n>r){p.x*=r/n;p.z*=r/n;}};
-const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function createCooldowns(definitions){
  const timers=Object.fromEntries(Object.keys(definitions).map(k=>[k,0]));
  return {ready:k=>Object.hasOwn(timers,k)&&timers[k]<=0,use(k,multiplier=1){if(!this.ready(k))return false;timers[k]=definitions[k]*multiplier;return true;},tick(dt){for(const k in timers)timers[k]=Math.max(0,timers[k]-dt);},view:()=>({...timers})};
 }
 export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
  const hero=createCooldowns(Object.fromEntries(HERO_SKILLS.map(s=>[s.id,s.cooldown]))),guardian=createCooldowns(GUARDIAN_SKILLS);
- let difficulty='Normal',energy=0,barrier=0,awaken=0,shield=0,elapsed=0,summons=[],effects=[],pending=null,cycle=0,phase=1,dash=null;
+ let difficulty='Normal',energy=0,barrier=0,awaken=0,shield=0,elapsed=0,effects=[],pending=null,cycle=0,phase=1,dash=null;
  const config=()=>DIFFICULTIES[difficulty];
  function effect(kind,p,duration){effects.push({kind,x:p.x,z:p.z,remaining:duration,duration});effects=effects.slice(-12);}
+ const familiars=createFamiliars({player,boss,onPulse:receive,onEffect:effect});
  function use(id,input={}){
    if(id==='awakening'&&energy<100)return false;
    if(dash&&(id==='dash'||id==='blink'))return false;
@@ -34,7 +35,7 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
  function receive(amount){return barrier>0||config().scale===0?true:damage(amount*config().scale);}
  function canGuardian(kind){return !pending&&guardian.ready(kind);}
  function markGuardian(kind){return guardian.use(kind,config().interval);}
- function resetTransient(){barrier=0;awaken=0;shield=0;summons=[];effects=[];pending=null;elapsed=0;dash=null;}
+ function resetTransient(){barrier=0;awaken=0;shield=0;familiars.clear();effects=[];pending=null;elapsed=0;dash=null;}
  function tick(dt,ratio,basicAction='idle'){
    dt=Math.max(0,Math.min(.05,dt||0));hero.tick(dt);guardian.tick(dt);barrier=Math.max(0,barrier-dt);awaken=Math.max(0,awaken-dt);shield=Math.max(0,shield-dt);
    phase=Math.max(phase,ratio>.7?1:ratio>.4?2:3);
@@ -43,28 +44,17 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
    elapsed+=dt;
    if(!pending&&elapsed>=4&&basicAction==='idle'){
      const choices=phase===1?['shield','step']:phase===2?['summon','shield','step']:['summon','shield','step'];
-     for(let i=0;i<choices.length;i++){const id=choices[(cycle+i)%choices.length];if(!guardian.ready(id)||(id==='summon'&&summons.length>=config().cap))continue;cycle=(cycle+i+1)%choices.length;pending={id,left:1,x:boss.x,z:boss.z};elapsed=0;break;}
+     for(let i=0;i<choices.length;i++){const id=choices[(cycle+i)%choices.length];if(!guardian.ready(id)||(id==='summon'&&familiars.count()>=config().cap))continue;cycle=(cycle+i+1)%choices.length;pending={id,left:1,x:boss.x,z:boss.z};elapsed=0;break;}
    }
    if(pending&&(pending.left-=dt)<=0){
      const p=pending;pending=null;markGuardian(p.id);effect(p.id,p,1);
      if(p.id==='shield')shield=3;
      if(p.id==='step'){const a=elapsed+cycle*2;boss.x+=Math.sin(a)*1.5;boss.z+=Math.cos(a)*1.5;bound(boss,8.8);effect('step',boss,.6);}
-     if(p.id==='summon'){for(let i=summons.length;i<config().cap;i++){const a=i*2.4;summons.push({kind:['Crystal Minion','Astral Wisp','Stone Familiar'][i%3],x:boss.x+Math.sin(a)*2,z:boss.z+Math.cos(a)*2,age:0});bound(summons.at(-1),9.6);}}
+     if(p.id==='summon')familiars.spawn(config().cap);
    }
-   for(const f of summons){
-     f.age+=dt;
-     // Small, clearly fictional roaming creatures. A luminous proximity cue
-     // precedes a single abstract encounter effect; creatures then disperse.
-     const range=distance(f,player);
-     if(f.kind==='Crystal Minion'&&range>1.3){f.x+=(player.x-f.x)/range*dt*.7;f.z+=(player.z-f.z)/range*dt*.7;}
-     else if(f.kind!=='Crystal Minion'){const a=f.age*.8,pace=f.kind==='Stone Familiar'?.25:.55;f.x+=Math.cos(a)*dt*pace;f.z+=Math.sin(a)*dt*pace;}
-     bound(f,9.6);
-     f.warning=range<1.35?(f.warning||0)+dt:0;
-     if(f.warning>=.8){f.age=24;effect('familiar',f,.5);if(receive(4)===false){resetTransient();return;}}
-   }
-   summons=summons.filter(f=>f.age<24);
+   if(!familiars.tick(dt))resetTransient();
  }
- return {use,reward,receive,tick,canGuardian,markGuardian,resetTransient,motionPacing:()=>guardianPacing(difficulty,phase),hitScale:()=> (awaken>0?1.5:1)*(shield>0?.5:1),setDifficulty(v){if(Object.hasOwn(DIFFICULTIES,v)){difficulty=v;summons=summons.slice(0,config().cap);}},view(){return {heroCooldowns:hero.view(),guardianCooldowns:guardian.view(),difficulty,energy,barrier,awaken,shield,phase,dashing:!!dash,summons:summons.map(f=>({...f})),effects:effects.map(e=>({...e})),specialWarning:pending?{...pending}:null};}};
+ return {use,reward,receive,tick,canGuardian,markGuardian,resetTransient,familiarTarget:()=>familiars.nearest(player),dispelFamiliar:id=>familiars.dispel(id,player),motionPacing:()=>guardianPacing(difficulty,phase),hitScale:()=> (awaken>0?1.5:1)*(shield>0?.5:1),setDifficulty(v){if(Object.hasOwn(DIFFICULTIES,v)){difficulty=v;familiars.trim(config().cap);}},view(){return {heroCooldowns:hero.view(),guardianCooldowns:guardian.view(),difficulty,energy,barrier,awaken,shield,phase,dashing:!!dash,summons:familiars.view(),effects:effects.map(e=>({...e})),specialWarning:pending?{...pending}:null};}};
 }
 export function createSkillBar(activate){
  const root=document.createElement('div');root.className='ba-skill-bar';root.setAttribute('aria-label','Special abilities');
