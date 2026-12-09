@@ -178,3 +178,52 @@
  .ba-root .ba-guardian-aegis-track{width:16px}
  .ba-root .ba-event-cue{top:max(64px,calc(env(safe-area-inset-top,0px) + 56px))}
 }
+
+/* Optional detailed presentation, preserving compact defaults and touch targets. */
+.ba-root .ba-meter-caption,.ba-root .ba-aegis-label,.ba-root .ba-phase-label{display:none}
+.ba-root.ba-detailed-hud .ba-meter-caption{display:flex;justify-content:space-between;gap:4px;font-size:10px;line-height:1.3;font-weight:700;text-shadow:0 1px 3px #000;min-width:0;margin-bottom:3px}
+.ba-root.ba-detailed-hud .ba-meter-caption>span{min-width:0;overflow-wrap:anywhere}
+.ba-root.ba-detailed-hud .ba-meter-caption>span:last-child{font-variant-numeric:tabular-nums;flex:none}
+.ba-root.ba-detailed-hud .ba-aegis-label,.ba-root.ba-detailed-hud .ba-phase-label{display:inline;font-size:10px;font-weight:650;text-shadow:0 1px 3px #000}
+.ba-root.ba-detailed-hud .ba-hud-right{width:clamp(145px,34cqw,250px)}
+.ba-root.ba-detailed-hud .ba-event-cue{top:max(105px,calc(env(safe-area-inset-top,0px) + 97px))}
+.ba-root .ba-encounter-status{gap:4px}
+.ba-root .ba-orb-state{position:absolute;bottom:12%;left:0;right:0;text-align:center;font-size:clamp(8px,1.7cqw,10px);font-weight:750;line-height:1;color:#f0e4cc;pointer-events:none;z-index:1;text-shadow:0 1px 3px #000}
+.ba-root .ba-skill.active .ba-orb-number,.ba-root .ba-skill.energy-display .ba-orb-number{padding-bottom:10px;font-size:clamp(16px,3.8cqw,25px)}
+.ba-root .ba-skill.energy-display .ba-orb-number{font-size:clamp(12px,3cqw,21px)}
+.ba-root .ba-menu-sections,.ba-root .ba-menu-content{display:grid;gap:10px;min-width:0}
+.ba-root .ba-menu-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.ba-root .ba-menu-tab{padding:6px 4px;font-size:12px;min-width:0;overflow-wrap:anywhere}
+.ba-root .ba-menu-tab[aria-pressed=true]{border-color:#d8ba82;background:#314358;color:#fff1d3;box-shadow:inset 0 -2px #d8ba82}
+.ba-root .ba-session-overview{display:grid;gap:8px;padding:11px;border:1px solid #a58d644f;border-radius:10px;background:#0d1725}
+.ba-root .ba-session-overview-title{display:flex;justify-content:space-between;gap:8px;color:#e9d3a7;font-size:13px}
+.ba-root .ba-overview-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ba-root .ba-overview-metric{display:grid;gap:3px;min-width:0;padding:7px;border:1px solid #8192aa3b;border-radius:7px;background:#18263a}
+.ba-root .ba-overview-metric span{font-size:10px;color:#b9c9dd;overflow-wrap:anywhere}
+.ba-root .ba-overview-metric strong{font-size:14px;color:#eae3d4;font-variant-numeric:tabular-nums}
+.ba-root .ba-control-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.ba-root .ba-control-presets button{font-size:11px;padding:6px;overflow-wrap:anywhere}
+.ba-root .ba-guide-section summary{font-weight:700;cursor:pointer;color:#e5d3b1;min-height:44px;padding-block:10px}
+.ba-root .ba-guide-section[open]>summary{border-bottom:1px solid #9f8d6744;margin-bottom:8px}
+.ba-root .ba-guide-section>p,.ba-root .ba-guide-section>div{margin-top:6px}
+.ba-root .ba-ux-menu-footer{justify-content:space-between;align-items:center;border-top:1px solid #a58d644f;padding-top:10px}
+.ba-root .ba-exit-action{border-color:#a46c75;background:#3c2533;color:#f9d9df}
+.ba-root .ba-panel{scrollbar-gutter:stable;scroll-padding-top:62px}
+.ba-root .ba-panel:not(.ba-study-panel) .ba-info-header{margin:0;top:0}
+.ba-root .ba-controls{isolation:isolate}
+.ba-root .ba-actions button.ba-finish-retry{width:max-content}
+@container arena (max-width:360px){
+ .ba-root .ba-menu-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ba-root .ba-control-presets{grid-template-columns:1fr}
+ .ba-root .ba-overview-metrics{gap:4px}
+ .ba-root .ba-overview-metric{padding:5px}
+ .ba-root .ba-overview-metric strong{font-size:12px}
+ .ba-root.ba-detailed-hud .ba-meter-caption,.ba-root.ba-detailed-hud .ba-aegis-label,.ba-root.ba-detailed-hud .ba-phase-label{font-size:9px}
+ .ba-root .ba-controls{left:max(6px,env(safe-area-inset-left,0px));right:max(6px,env(safe-area-inset-right,0px))}
+}
+@container arena (max-height:320px){
+ .ba-root.ba-detailed-hud .ba-aegis-label,.ba-root.ba-detailed-hud .ba-phase-label{display:none}
+ .ba-root.ba-detailed-hud .ba-event-cue{top:max(82px,calc(env(safe-area-inset-top,0px) + 74px))}
+ .ba-root .ba-overlay{padding:6px}
+ .ba-root .ba-panel{padding:10px}
+}

@@ -70,7 +70,8 @@ export function createSkillBar(activate){
   const b=document.createElement('button');b.type='button';b.className='ba-skill ba-round-control';b.dataset.skill=s.id;b.setAttribute('aria-keyshortcuts',s.key);
   const timer=document.createElement('span');timer.className='ba-orb-number';timer.setAttribute('aria-hidden','true');timer.hidden=true;
   const activity=document.createElement('span');activity.className='ba-orb-activity';activity.setAttribute('aria-hidden','true');activity.hidden=true;
-  b.append(arenaIcon(s.id),timer,activity);b.onclick=()=>activate(s.id);bar.append(b);return {s,b,timer,activity};
+  const stateLabel=document.createElement('span');stateLabel.className='ba-orb-state';stateLabel.setAttribute('aria-hidden','true');stateLabel.hidden=true;
+  b.append(arenaIcon(s.id),timer,activity,stateLabel);b.onclick=()=>activate(s.id);bar.append(b);return {s,b,timer,activity,stateLabel};
  });
  let lastNotice='',lastFlash=false,lastReady=false;
  const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
@@ -79,7 +80,7 @@ export function createSkillBar(activate){
   const notice=flash&&!lastFlash?'Aegis protected your vitality':ready&&!lastReady?'Ascension ready':'';
   if(notice&&notice!==lastNotice){setText(live,notice);lastNotice=notice;}else if(!notice&&lastNotice){setText(live,'');lastNotice='';}
   lastFlash=flash;lastReady=ready;
-  for(const {s,b,timer,activity} of buttons){
+  for(const {s,b,timer,activity,stateLabel} of buttons){
    const left=Math.max(0,v.heroCooldowns[s.id]||0),locked=s.id==='awakening'&&energy<100,seconds=s.id==='barrier'?v.barrier:s.id==='awakening'?v.awaken:0;
    const cooling=left>0,active=seconds>0;
    const disabled=blocked||cooling||locked;if(b.disabled!==disabled)b.disabled=disabled;
@@ -88,8 +89,9 @@ export function createSkillBar(activate){
    const amount=cooling?1-left/s.cooldown:locked?energy/100:1;
    const angle=Math.round(Math.max(0,Math.min(1,amount))*360)+'deg';if(b.style.getPropertyValue('--ring-angle')!==angle)b.style.setProperty('--ring-angle',angle);
    if(active){const duration=s.id==='barrier'?ABILITY_RULES.barrierDuration:ABILITY_RULES.awakenDuration,activeAngle=Math.round(Math.min(1,seconds/duration)*360)+'deg';if(b.style.getPropertyValue('--active-angle')!==activeAngle)b.style.setProperty('--active-angle',activeAngle);}
-   const number=cooling?String(Math.ceil(left)):'';
-   setText(timer,number);timer.hidden=!number;
+   const number=active?String(Math.ceil(seconds)):cooling?String(Math.ceil(left)):locked?energy+'%':'';
+   const labelText=active?'Active':cooling?'':locked?'Energy':'';
+   setText(timer,number);timer.hidden=!number;setText(stateLabel,labelText);stateLabel.hidden=!labelText;b.classList.toggle('energy-display',locked&&!cooling&&!active);
    const status=[active?'Active '+Math.ceil(seconds)+' seconds':'',cooling?'Cooldown '+Math.ceil(left)+' seconds':'',locked?'Study energy '+energy+' percent':'',!cooling&&!locked?'Ready':''].filter(Boolean).join('. ');
    const label=s.name+'. '+s.description+' '+status;
    if(b.getAttribute('aria-label')!==label){b.setAttribute('aria-label',label);b.title=label;}

@@ -23,6 +23,9 @@ export function renderControlSettings(settings){
  const section=el('details','ba-arena-details ba-control-settings');section.append(el('summary','','Controller layout'));
  const rows=el('div','ba-control-setting-rows');section.append(rows);
  const fields=[];
+ const presets=el('div','ba-control-presets');presets.setAttribute('role','group');presets.setAttribute('aria-label','Controller layout presets');
+ for(const [label,patch] of [['Default',{size:100,opacity:100,sensitivity:100,joystickHeight:0,abilityHeight:0,joystickInset:0,abilityInset:0,handedness:'standard'}],['Large controls',{size:120,opacity:100,sensitivity:100}],['More visible arena',{size:90,opacity:75,sensitivity:100}]]){const b=el('button','',label);b.type='button';b.onclick=()=>{settings.set(patch);sync();};presets.append(b);}
+ rows.append(presets);
  for(const [key,label,min,max,step,unit] of [['size','Skill circle size',90,120,5,'%'],['opacity','Control opacity',65,100,5,'%'],['sensitivity','Joystick sensitivity',70,140,5,'%'],['joystickHeight','Joystick vertical offset',0,36,4,'px'],['abilityHeight','Ability vertical offset',0,36,4,'px'],['joystickInset','Joystick horizontal inset',0,32,4,'px'],['abilityInset','Ability horizontal inset',0,32,4,'px']]){
   const row=el('label','ba-control-range'),name=el('span','',label),out=el('output'),input=el('input');input.type='range';input.min=String(min);input.max=String(max);input.step=String(step);input.setAttribute('aria-label',label);input.oninput=()=>{settings.set({[key]:Number(input.value)});sync();};row.append(name,out,input);rows.append(row);fields.push({key,out,input,unit});
  }

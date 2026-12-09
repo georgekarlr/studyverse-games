@@ -70,3 +70,11 @@
 .ba-celestial-materials .ba-ux-charge .ba-ux-dot{width:7px;height:7px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);border-radius:0}
 .ba-celestial-materials .ba-ux-charge .ba-ux-dot.filled{background:linear-gradient(135deg,#fff0b8,#d4a252 70%,#98652e)}
 .ba-celestial-materials .ba-ux-charge.shielded .ba-ux-dot.filled{background:linear-gradient(135deg,#f7dfac,#b88d50 70%,#785832)}
+
+.ba-celestial-materials .ba-meter-caption{color:#f3e6ce}
+.ba-celestial-materials .ba-meter-caption>span:last-child{color:#fff5dc}
+.ba-celestial-materials .ba-skill.active .ba-orb-state{color:#b9f2fb}
+.ba-celestial-materials .ba-skill.energy-display .ba-orb-state{color:#f5d498}
+.ba-celestial-materials .ba-skill.energy-display .ba-icon{opacity:.20}
+.ba-celestial-materials .ba-menu-tab{background:linear-gradient(150deg,#26374a,#101b2b);border-color:#78694f;color:#d7c9ae}
+.ba-celestial-materials .ba-menu-tab[aria-pressed=true]{background:linear-gradient(150deg,#4b5966,#28374a);border-color:#cfb27a;color:#fff1d3}

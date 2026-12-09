@@ -2,7 +2,8 @@ import './styles.css';
 import './study-standard.css';
 import './arena-ux.css';
 import './arena-materials.css';
-import {createArenaHud,createEncounterStatus,renderArenaDetails,renderArenaGuide} from './arena-ux.js';
+import {createArenaHud,createEncounterStatus,renderArenaDetails,renderArenaGuide,renderSessionOverview} from './arena-ux.js';
+import {createArenaMenuSections} from './arena-menu.js';
 import {iconButton} from './arena-icons.js';
 import {DEFAULT_ARENA_DIFFICULTY,DIFFICULTY_DESCRIPTIONS} from './arena-difficulty.js';
 import {createArenaCamera,createCameraPanel} from './arena-camera.js';
@@ -38,7 +39,7 @@ export function renderSession(ctx){
   let paused=false,failed=false,graphicsLost=false,victoryTime=0,lastAnnouncedPhase=0,lastAegisActive=true,lastActiveDifficulty=DEFAULT_ARENA_DIFFICULTY;
   const finishHandoff=createFinishHandoff({getState:()=>latest,send:revision=>ctx.requestFinish(revision)});
   const exitHandoff=createFinishHandoff({getState:()=>latest,send:revision=>ctx.requestExit(revision),requiresEligibility:false});
-  let priorFocus=null,menuOpen=false,infoOpen=false,contextHints=true,started=false,reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
+  let priorFocus=null,menuOpen=false,infoOpen=false,contextHints=true,detailedHud=false,started=false,reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
   const camera=createArenaCamera();let cameraOpen=false;
   const cameraPanel=createCameraPanel(camera,()=>closeCamera(true));root.append(cameraPanel.root);
   function closeCamera(focus=false){cameraOpen=false;cameraPanel.close();cameraButton.setAttribute('aria-expanded','false');if(focus){cameraButton.focus({preventScroll:true});drawHud();}}
@@ -98,9 +99,9 @@ export function renderSession(ctx){
     if(blocking())return;
     paused=true;menuOpen=true;panel.classList.add('ba-world-panel');
     clearStudyPresentation(panel);const menuHeader=element('header','ba-info-header'),heading=element('h2','','Game paused'),resume=button('Resume',resumeMenu);resume.classList.add('ba-ux-primary');menuHeader.append(heading,resume);panel.replaceChildren(menuHeader,element('p','ba-ux-muted','Arena paused. The optional StudyVerse timer may continue.'));panel.setAttribute('aria-label','Arena settings');open();panel.scrollTop=0;
-    const options=element('div','ba-ux-menu-options');
-    function group(title){const section=element('section','ba-settings-group');section.append(element('h3','',title));options.append(section);return section;}
-    const gameplay=group('Gameplay'),display=group('Graphics & accessibility'),soundGroup=group('Sound');
+    const options=createArenaMenuSections();
+    const gameplay=options.add('gameplay','Gameplay'),display=options.add('display','Display'),soundGroup=options.add('sound','Sound'),layout=options.add('controls','Controls');
+    gameplay.append(renderSessionOverview(latest,encounter.view(),skills.view()));
     const field=element('label','ba-ux-field','Graphics quality'),quality=element('select');quality.setAttribute('aria-label','Graphics quality');
     for(const name of ['Auto','Low','Medium','High','Ultra']){const option=element('option','',name);option.value=name;quality.append(option);}
     quality.value=encounter.view().quality;quality.onchange=()=>{encounter.setQuality(quality.value);adaptiveQuality.reset();lastRender=-Infinity;};field.append(quality);display.append(field);
@@ -109,10 +110,12 @@ export function renderSession(ctx){
     const relaxedControl=toggle('Relaxed mode',encounter.view().relaxed,value=>{setArenaDifficulty(value?'Relaxed':lastActiveDifficulty);difficulty.value=skills.view().difficulty;describeDifficulty();},gameplay);
     toggle('Reduced motion',reducedMotion,value=>{reducedMotion=value;root.classList.toggle('ba-reduced-motion',value);},display);
     toggle('Contextual hints',contextHints,value=>{contextHints=value;if(!value)arenaCue.clear();},display);
+    toggle('Detailed HUD',detailedHud,value=>{detailedHud=value;root.classList.toggle('ba-detailed-hud',value);},display);
+    display.append(element('p','ba-ux-muted','Detailed HUD shows vitality values and study progress. The compact view keeps the arena clear.'));
     const sound=audio.view();toggle('Mute sound',sound.muted,value=>audio.setMuted(value),soundGroup);toggle('Ambient sound',sound.ambience,value=>audio.setAmbience(value),soundGroup);
     const volumeField=element('label','ba-ux-field','Sound volume'),volume=element('input');volume.type='range';volume.min='0';volume.max='100';volume.step='5';volume.value=String(Math.round(sound.volume*100));volume.setAttribute('aria-label','Sound volume');volume.oninput=()=>audio.setVolume(Number(volume.value)/100);volumeField.append(volume);soundGroup.append(volumeField);
-    const footer=element('div','ba-ux-menu-footer'),exitButton=button('Exit session',exit);footer.append(exitButton);
-    const details=renderArenaDetails(skills.view());panel.append(options,renderControlSettings(controlSettings),details,footer);resume.focus({preventScroll:true});
+    const footer=element('div','ba-ux-menu-footer'),exitButton=button('Exit session',exit);exitButton.classList.add('ba-exit-action');footer.append(element('span','ba-ux-muted','Exit requires StudyVerse confirmation.'),exitButton);
+    const details=renderArenaDetails(skills.view());gameplay.append(details);const controls=renderControlSettings(controlSettings);controls.open=true;layout.append(controls);panel.append(options.root,footer);resume.focus({preventScroll:true});
   }
   function showInfo(){if(blocking()||!canUse())return;paused=true;infoOpen=true;panel.classList.add('ba-world-panel');clearStudyPresentation(panel);const header=element('header','ba-info-header'),done=button('Close',resumeMenu);done.classList.add('ba-ux-primary');header.append(element('h2','','Arena information'),done);panel.replaceChildren(header,renderArenaGuide(HERO_SKILLS,skills.view(),latest));panel.setAttribute('aria-label','Arena information');open();panel.scrollTop=0;done.focus({preventScroll:true});}
   const cameraButton=button('Camera',()=>{if(cameraOpen){closeCamera(true);return;}if(blocking()||!canUse())return;cameraOpen=true;cameraButton.setAttribute('aria-expanded','true');input?.release();cameraPanel.open();drawHud();});iconButton(cameraButton,'camera','Camera configuration');cameraButton.setAttribute('aria-expanded','false');
