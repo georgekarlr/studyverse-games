@@ -1,7 +1,7 @@
 // Original synthesized tones; no network, files, microphone or autoplay.
 // Audio failures must never prevent a study session from running.
 const clamp=v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
-const CUES={open:[440,660],correct:[523.25,659.25,783.99],reviewed:[440,587.33],partial:[392,523.25],retry:[329.63,293.66],ready:[392,587.33,783.99],skill:[493.88,659.25],complete:[392,523.25,659.25,783.99]};
+const CUES={open:[440,660],correct:[523.25,659.25,783.99],reviewed:[440,587.33],partial:[392,523.25],retry:[329.63,293.66],ready:[392,587.33,783.99],skill:[493.88,659.25],pulse:[587.33,783.99],complete:[392,523.25,659.25,783.99]};
 export function createArenaAudio({createContext=()=>{const C=globalThis.AudioContext||globalThis.webkitAudioContext;return C?new C():null;}}={}){
  let context=null,master=null,bed=null,muted=false,volume=.30,ambience=true,active=false,disposed=false,unavailable=false;
  const voices=new Set();

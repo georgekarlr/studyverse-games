@@ -1,5 +1,6 @@
 import {createArenaMotion,sceneryObstructsView} from '../src/arena-motion.js';
 import {guardianPacing} from '../src/arena-difficulty.js';
+import {PLAYER_COMBO} from '../src/arena-combo.js';
 
 export function runArenaMotionChecks(){
   let checks=0;
@@ -11,14 +12,17 @@ export function runArenaMotionChecks(){
   let hits=0,effects=0;
   const m=createArenaMotion({player:p,boss:b,onHit:()=>{hits++;return true;},onDamage:()=>{effects++;return true;}});
   const tick=(n,input={x:0,z:0})=>{for(let i=0;i<n;i++)m.step(.05,input);};
-  m.attack();tick(6);check(hits===1,'First swing registers once');
-  m.attack();m.attack();tick(6);check(m.view().combo===2,'Follow-up swing begins once');
-  tick(6);check(hits===2,'Second swing registers once');
-  m.attack();tick(7);check(m.view().combo===3,'Third swing begins');
-  tick(16);check(hits===3&&!m.view().swing,'Three distinct swings finish');
+  check(m.attack(),'First input begins casting');check(m.attack()&&!m.attack(),'One buffered input only');
+  for(let i=0;i<PLAYER_COMBO.length;i++){
+    check(m.view().combo===i+1,'Distinct stage '+(i+1));
+    if(i>0&&i<PLAYER_COMBO.length-1)check(m.attack()&&!m.attack(),'One buffered follow-up');
+    let guard=0;while(m.view().combo===i+1&&guard++<30)tick(1);
+    check(guard<30&&hits===i+1,'Each stage registers exactly once');
+  }
+  check(!m.view().swing&&!m.view().comboQueued,'Five-stage sequence ends cleanly');
   m.resetActions();
   const before={...p};tick(7,{x:1,z:0});tick(7,{x:0,z:-1});check(p.x>before.x&&p.z<before.z,'Free-direction movement travels a curve without a dodge action');
-  check(Math.hypot(p.x,p.z)<=10.3,'Movement remains in arena');
+  check(Math.hypot(p.x,p.z)<=10.3,'Movement remains in arena');check(m.view().heroGaitPhase>0,'Hero gait follows movement');
   const noInput={x:0,z:0};
   const make=(difficulty='Normal',z=8)=>{
     const player={x:0,z,heading:0},boss={x:0,z:0,heading:0};let effects=0,used=0;
@@ -49,8 +53,8 @@ export function runArenaMotionChecks(){
   const slow=make('Relaxed'),fast=make('Legendary');slow.step(5);fast.step(5);check(fast.boss.z>slow.boss.z,'Difficulty changes pursuit pace');
   const stop={x:0,z:2.8,heading:0},other={x:0,z:0,heading:0};let stoppedHits=0;
   const boundary=createArenaMotion({player:stop,boss:other,onHit:()=>{stoppedHits++;return false;},onDamage:()=>true});
-  boundary.attack();for(let i=0;i<6;i++)boundary.step(.05,noInput);
-  check(stoppedHits===1&&!boundary.view().swing&&boundary.view().projectiles.length===0,'Study boundary clears active effects');
+  boundary.attack();boundary.attack();for(let i=0;i<6;i++)boundary.step(.05,noInput);
+  check(stoppedHits===1&&!boundary.view().swing&&!boundary.view().comboQueued&&boundary.view().projectiles.length===0,'Study boundary clears active effects');
   const stationary=make();stationary.step(100);check(stationary.effects()>0,'Stationary avatar can receive magical effect');
   return {checks};
 }

@@ -1,11 +1,12 @@
 // Fictional game-space movement, animations and abstract vitality effects.
 // The trusted study controller continues to own answers and victory eligibility.
 import {guardianPacing} from './arena-difficulty.js';
+import {PLAYER_COMBO} from './arena-combo.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const heading=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 const bound=(a,r)=>{const d=Math.hypot(a.x,a.z);if(d>r){a.x*=r/d;a.z*=r/d;}};
 const unit=n=>Math.max(0,Math.min(1,n));
-const COMBO=[{duration:.55,mark:.27},{duration:.58,mark:.30},{duration:.72,mark:.40}];
+const COMBO=PLAYER_COMBO;
 export function sceneryObstructsView(point,eye,target,radius=1.25){
   const dx=target.x-eye.x,dz=target.z-eye.z,length=dx*dx+dz*dz;
   if(!length)return distance(point,eye)<radius;
@@ -14,10 +15,10 @@ export function sceneryObstructsView(point,eye,target,radius=1.25){
 }
 export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>true,guardianUsed=()=>{},getPacing=()=>guardianPacing()}){
   let swing=null,combo=0,gap=0,queued=false,moving=0,bossMoving=0,projectiles=[],pattern=0;
-  let guardian={kind:'idle',elapsed:0,duration:getPacing().rest,target:null},gaitPhase=0;
+  let guardian={kind:'idle',elapsed:0,duration:getPacing().rest,target:null},gaitPhase=0,heroGaitPhase=0;
   function idle(){guardian={kind:'idle',elapsed:0,duration:getPacing().rest,target:null};}
   function begin(index){combo=index;swing={index,elapsed:0,registered:false,...COMBO[index]};queued=false;}
-  function attack(){if(swing){if(swing.elapsed>=swing.mark*.65&&swing.index<2)queued=true;return false;}begin(gap>0?(combo+1)%3:0);return true;}
+  function attack(){if(swing){if(swing.index<COMBO.length-1&&!queued){queued=true;return true;}return false;}begin(gap>0&&combo<COMBO.length-1?combo+1:0);return true;}
   function resetActions(){swing=null;queued=false;combo=0;gap=0;projectiles=[];moving=0;bossMoving=0;idle();}
   function startGuardian(key,index=1,total=getPacing().chain,pacing=getPacing()){
     guardian={kind:key+'_warning',key,index,total,pacing,duration:pacing.windup,elapsed:0,target:{x:player.x,z:player.z}};
@@ -32,19 +33,19 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
     boss.z+=Math.cos(boss.heading)*amount;
     bound(boss,8.8);bossMoving=amount>0?1:0;gaitPhase=(gaitPhase+amount*.42)%1;
   }
-  function view(){return {moving,bossMoving,gaitPhase,combo:swing?swing.index+1:0,
-    swing:swing?{index:swing.index,progress:unit(swing.elapsed/swing.duration)}:null,
+  function view(){return {moving,bossMoving,gaitPhase,heroGaitPhase,combo:swing?swing.index+1:0,comboTotal:COMBO.length,comboQueued:queued,
+    swing:swing?{index:swing.index,name:swing.name,progress:unit(swing.elapsed/swing.duration)}:null,
     guardianAction:{kind:guardian.kind,progress:unit(guardian.elapsed/guardian.duration),target:guardian.target?{...guardian.target}:null,locked:guardian.locked===true,index:guardian.index||0,total:guardian.total||0},
     projectiles:projectiles.map(p=>({x:p.x,z:p.z}))};}
   function step(dt,input){
     dt=Math.max(0,Math.min(.05,Number.isFinite(dt)?dt:0));
     const dx=Number.isFinite(input.x)?input.x:0,dz=Number.isFinite(input.z)?input.z:0,n=Math.max(1,Math.hypot(dx,dz));
-    moving=Math.min(1,Math.hypot(dx,dz));player.x+=dx/n*dt*4.2;player.z+=dz/n*dt*4.2;bound(player,10.3);
+    const before={x:player.x,z:player.z};moving=Math.min(1,Math.hypot(dx,dz));player.x+=dx/n*dt*5;player.z+=dz/n*dt*5;bound(player,10.3);heroGaitPhase=(heroGaitPhase+distance(before,player)*.58)%1;
     if(moving>.04&&!swing)player.heading=Math.atan2(dx,dz);
     if(swing){
       player.heading=heading(player,boss);swing.elapsed+=dt;
       if(!swing.registered&&swing.elapsed>=swing.mark){swing.registered=true;if(distance(player,boss)<=3.25&&onHit()===false){resetActions();return;}}
-      if(swing.elapsed>=swing.duration){if(queued&&swing.index<2)begin(swing.index+1);else{swing=null;queued=false;gap=.45;}}
+      if(swing.elapsed>=swing.duration){if(queued&&swing.index<COMBO.length-1)begin(swing.index+1);else{swing=null;queued=false;gap=.40;}}
     }else gap=Math.max(0,gap-dt);
     bossMoving=0;guardian.elapsed+=dt;
     if(guardian.kind==='idle'){

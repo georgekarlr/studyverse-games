@@ -4,6 +4,7 @@ import {createCameraAnchor} from './arena-ux.js';
 import {cameraPlacement} from './arena-camera.js';
 import {createPoseBlend,getVisualBudget,renderSize} from './arena-art.js';
 import {locomotionPose,childJoint} from './arena-rig.js';
+import {PLAYER_COMBO,playerCastPose} from './arena-combo.js';
 import {createAuthoredMeshes} from './arena-assets.js';
 const VERTEX=`#version 300 es
 precision highp float;
@@ -78,10 +79,11 @@ export function createScene(canvas,onLost){
     obstruction=null;prop('floor','dark',x,.016,z,.9,1,.9);
   }
   function hero(actor,t,animation){
-    const pose=locomotionPose(t,animation.moving,-1,{reducedMotion:animation.reducedMotion}),sway=pose.arm,bob=pose.bob+pose.breath*.2;
-    const swing=animation.swing,action=swing?Math.sin(swing.progress*Math.PI):0;
-    const arc=swing?(swing.index===1?-1:1)*(-1.1+2.2*swing.progress):0;
-    const root=transform(actor.x,bob,actor.z,1,1,1,actor.heading+arc*.20);
+    const gaitOptions={reducedMotion:animation.reducedMotion,gaitPhase:animation.heroGaitPhase};
+    const pose=locomotionPose(t,animation.moving,-1,gaitOptions),sway=pose.arm,bob=pose.bob+pose.breath*.2;
+    const swing=animation.swing,cast=playerCastPose(swing?.index,swing?.progress,gaitOptions),action=cast.energy;
+    const color=PLAYER_COMBO[swing?.index]?.color||'cyan';
+    const root=transform(actor.x,bob+cast.lift,actor.z,1,1,1,actor.heading+cast.yaw,cast.lean,cast.roll);
     part(root,'floor','dark',0,.015,0,.53,1,.42);
     // Layered silhouette, articulated legs and arms with armor plates.
     part(root,'ball','cloth',0,1.03,0,.29,.55,.20);
@@ -93,21 +95,21 @@ export function createScene(canvas,onLost){
     part(root,'ball','cyan',0,1.84,.237,.18,.031,.028,0,0,0,.9);
     part(root,'facet','gold',0,2.03,0,.07,.19,.19,0,0,0,.1,.8);
     part(root,'ball','gold',0,.93,0,.29,.075,.22,0,0,0,0,.7);
-    part(root,'ball','cloth',0,1.11,-.22,.33,.59,.065,0,-.2-sway*.22);
+    part(root,'ball','cloth',0,1.11,-.22,.33,.59,.065,0,-.2-sway*.22-cast.lean*.45,cast.roll*.5);
     if(budget.detail){part(root,'facet','silver',0,1.16,.21,.22,.12,.07,0,0,0,0,.7);part(root,'ring','gold',0,1.53,0,.26,.15,.26,0,0,0,.04,.7);}
     if(budget.detail>1){part(root,'facet','gold',0,.91,.25,.09,.11,.05,0,0,0,.1,.8);part(root,'facet','cyan',0,1.94,.21,.045,.055,.04,0,0,0,.55);}
     for(const side of [-1,1]){
-      const gait=locomotionPose(t,animation.moving,side,{reducedMotion:animation.reducedMotion});
-      const attacking=side===1&&swing;
-      const shoulder=childJoint(root,{x:side*.37,y:1.49,ry:attacking?arc:0,rx:attacking?(swing.index===2?-2.5:-1.35)*action:gait.arm,rz:attacking?-.7*action:side*.20});
-      const elbow=childJoint(shoulder,{y:-.34,rx:attacking?0:gait.elbow});
+      const gait=locomotionPose(t,animation.moving,side,gaitOptions);
+      const casting=side===1&&swing;
+      const shoulder=childJoint(root,{x:side*.37,y:1.49,ry:casting?cast.armYaw:0,rx:gait.arm*(1-action*.75)+(casting?cast.armPitch:cast.offArm),rz:side*.20+(casting?cast.armRoll:cast.roll*.5)});
+      const elbow=childJoint(shoulder,{y:-.34,rx:gait.elbow*(1-action*.5)+(casting?cast.elbow:0)});
       part(shoulder,'shoulder','silver',0,0,0,.21,.19,.24,0,0,0,0,.74);
       part(shoulder,'ball','blue',0,-.27,0,.12,.24,.12,0,0,0,0,.5);
       part(elbow,'ball','gold',0,-.13,0,.14,.18,.13,0,0,0,0,.75);
       part(elbow,'ball','cyan',0,-.25,.035,.09,.09,.09,0,0,0,action>0?.9:.15);
-      if(attacking){part(elbow,'facet','cyan',0,-.43,.07,.10,.34,.10,0,0,0,1.25);part(elbow,'ball','gold',0,-.28,.04,.18,.06,.13,0,0,0,.3);}
-      const hip=childJoint(root,{x:side*.15,y:.82,rx:gait.hip});
-      const knee=childJoint(hip,{y:-.39,rx:gait.knee});
+      if(casting){part(elbow,'crystal',color,0,-.45,.09,.12,.18+action*.12,.12,0,0,0,.6+action);if(!animation.reducedMotion)for(let i=0;i<4;i++){const a=i*Math.PI/2+swing.progress*3;part(elbow,'facet',color,Math.cos(a)*.27,-.45-i*.055,.10+Math.sin(a)*.27,.06,.13,.06,0,0,a,action*.9);}}
+      const hip=childJoint(root,{x:side*.15,y:.82,rx:gait.hip*(1-action*.6)+side*cast.hip});
+      const knee=childJoint(hip,{y:-.39,rx:gait.knee*(1-action*.5)+cast.knee});
       part(hip,'ball','cloth',0,-.19,0,.13,.28,.14);
       part(knee,'ball','silver',0,0,.035,.155,.15,.14,0,0,0,0,.65);
       part(knee,'greave','blue',0,-.18,0,.12,.24,.12,0,0,0,0,.5);
@@ -167,7 +169,6 @@ export function createScene(canvas,onLost){
     for(const s of scenery){if(s.detail>budget.detail)continue;if(s.obstruction&&(sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},player,1.25)||sceneryObstructsView(s.obstruction,{x:eye[0],z:eye[2]},target,1.25)))continue;draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);}
     guardian(boss,t,!settings.eligible,world);
     hero(player,t,world);
-    if(world.swing){const a=player.heading+(world.swing.index===1?-1:1)*(-1.4+2.8*world.swing.progress);for(let i=0;i<5;i++){const angle=a-i*.13;draw('ball',transform(player.x+Math.sin(angle)*1.55,1.25+Math.sin(world.swing.progress*Math.PI)*.4,player.z+Math.cos(angle)*1.55,.12,.12,.12),'cyan',1.1,.3);}}
     const ga=world.guardianAction;
     if(ga?.kind==='orb_warning'){draw('ball',transform(boss.x+Math.sin(boss.heading)*1.05,2.6,boss.z+Math.cos(boss.heading)*1.05,.22+ga.progress*.22,.32,.22+ga.progress*.22),[1,.38,.08],1.6);
       if(ga.target)draw('facet',transform(ga.target.x,1.9,ga.target.z,.12,.22,.12),ga.locked?[1,.32,.08]:[1,.75,.24],1.1);
