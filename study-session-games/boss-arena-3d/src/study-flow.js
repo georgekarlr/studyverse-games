@@ -17,10 +17,10 @@ export function createStudyFlow({ctx,encounter,panel,getState,open,close,notice,
   }
   function issue(kind,revision,send,restore,status){
     const request={revision,timer:undefined};pending[kind]=request;
-    status.textContent=kind==='answer'?'Submitting answer…':'Loading next question…';
+    status.dataset.pending='true';status.textContent=kind==='answer'?'Submitting answer…':'Loading next question…';
     function retry(message){
       if(disposed||pending[kind]!==request)return;
-      clear(kind);restore();status.textContent=message;
+      clear(kind);restore();delete status.dataset.pending;status.textContent=message;status.scrollIntoView({block:'nearest'});
     }
     let sent=false;
     try{sent=send()===true;}catch{/* Keep the learner's input available for retry. */}
@@ -42,11 +42,11 @@ export function createStudyFlow({ctx,encounter,panel,getState,open,close,notice,
       if(disposed||pending.answer)return;
       if(!compatible(current)||current.revision!==revision||current.answer){status.textContent='Question changed. Please try again.';return;}
       if(current.encounter.paused){status.textContent='Resume the study session before submitting.';return;}
-      const restoreControls=lock(Array.from(group.querySelectorAll('button,input,select')));group.dataset.locked='true';
-      const restore=()=>{group.dataset.locked='false';restoreControls();};
+      const restoreControls=lock(Array.from(group.querySelectorAll('button,input,select')));group.dataset.locked='true';group.setAttribute('aria-busy','true');
+      const restore=()=>{group.dataset.locked='false';group.removeAttribute('aria-busy');restoreControls();};
       issue('answer',revision,()=>ctx.submit(answer,revision),restore,status);
     },s);
-    open();
+    open();panel.scrollTop=0;panel.setAttribute('aria-label','Study question');
   }
   function resumeFeedback(action,status){
     const s=getState();
@@ -73,8 +73,8 @@ export function createStudyFlow({ctx,encounter,panel,getState,open,close,notice,
     if(encounter.view().phase!=='question')return;
     if(openedRevision!==null&&s.revision>openedRevision&&s.answer&&s.feedback&&encounter.outcome(s.feedback)){
       clear('answer');onFeedback(s.feedback);
-      renderFeedback(panel,s.feedback,resumeFeedback,s.encounter.eligible?'Return to arena':s.encounter.limitReached?'Review options':'Continue');
-      open();
+      const card=renderFeedback(panel,s.feedback,resumeFeedback,s.encounter.eligible?'Return to arena':s.encounter.limitReached?'Review options':'Continue');
+      open();panel.setAttribute('aria-label','Study response feedback');card?.focus({preventScroll:true});card?.scrollIntoView({block:'nearest'});
     }else if(!s.answer)question();
   }
   function dispose(){disposed=true;clear('answer');clear('next');clearStudyPresentation(panel);advanceRevision=null;openedRevision=null;}
