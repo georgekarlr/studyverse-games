@@ -74,7 +74,7 @@ export function renderArenaDetails(sk){
 export function renderArenaGuide(skills,view,state){
  const root=node('div','ba-info-guide');
  const section=(title,body)=>{const e=node('section','ba-info-section');e.append(node('h3','',title));if(body)e.append(node('p','',body));root.append(e);return e;};
- section('Objective','Complete the study session to remove the guardian’s study protection. Three qualifying arena actions open a question. Answer, review the feedback and continue. The trusted session decides when you can finish.');
+ section('Objective','Complete the study session to remove the guardian’s study protection. Three qualifying arena actions open a question. Answer, review the feedback and continue. The trusted session decides when you can finish. After the guardian’s victory animation, StudyVerse opens its own finish confirmation and official results. If you cancel or the request is not accepted, use Continue to results to retry.');
  const hud=section('Read the HUD');
  for(const [cls,text] of [['hero','Green, upper left — your vitality. Amber and red indicate lower vitality; a cyan rim indicates Aegis protection.'],['guardian','Purple, upper right — guardian vitality. The tiny shield indicator shows active Aegis or recharge.'],['completion','Gold, below guardian — study completion. The last part fills only when the session confirms eligibility, then the bar turns green.']]){
   const row=node('div','ba-info-legend');row.append(node('span','ba-info-swatch '+cls),node('span','',text));hud.append(row);

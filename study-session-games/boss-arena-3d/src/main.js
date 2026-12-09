@@ -7,7 +7,7 @@ import {iconButton} from './arena-icons.js';
 import {DEFAULT_ARENA_DIFFICULTY,DIFFICULTY_DESCRIPTIONS} from './arena-difficulty.js';
 import {createArenaCamera,createCameraPanel} from './arena-camera.js';
 import {createArenaAudio} from './arena-audio.js';
-import {createArenaAnnouncements,renderCompletionSummary} from './arena-presentation.js';
+import {createArenaAnnouncements,createFinishHandoff} from './arena-presentation.js';
 import {createArenaSkills,createSkillBar,DIFFICULTIES,HERO_SKILLS} from './arena-skills.js';
 import {createEncounter} from './encounter-state.js';
 import {createControls} from './controls.js';
@@ -33,7 +33,8 @@ export function renderSession(ctx){
   const unlockAudio=e=>{if(e.isTrusted&&!document.hidden)void audio.unlock();};const onAudioVisibility=()=>{if(document.hidden){audio.setActive(false);audio.silence();}};root.addEventListener('pointerdown',unlockAudio);root.addEventListener('keydown',unlockAudio);document.addEventListener('visibilitychange',onAudioVisibility);
   const encounter=createEncounter(),player={x:0,z:3.8,heading:Math.PI},boss={x:0,z:-1.8,heading:0};
   let scene=null,input=null,unsubscribe=null,frame=0,disposed=false,latest=null,t=0,prev=0,lastRender=-Infinity;
-  let paused=false,failed=false,finishedRequest=false,victoryTime=0,lastAnnouncedPhase=0,lastActiveDifficulty=DEFAULT_ARENA_DIFFICULTY;
+  let paused=false,failed=false,victoryTime=0,lastAnnouncedPhase=0,lastActiveDifficulty=DEFAULT_ARENA_DIFFICULTY;
+  const finishHandoff=createFinishHandoff({getState:()=>latest,send:revision=>ctx.requestFinish(revision)});
   let priorFocus=null,menuOpen=false,infoOpen=false,reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
   const camera=createArenaCamera();let cameraOpen=false;
   const cameraPanel=createCameraPanel(camera,()=>closeCamera(true));root.append(cameraPanel.root);
@@ -55,8 +56,8 @@ export function renderSession(ctx){
     if(s.encounter.paused){if(cameraOpen)closeCamera();input?.release();audio.setActive(false);return;}
     if(previous?.encounter?.paused&&!s.encounter.paused)input?.release();
     studyFlow.onState(s);
-    // The host may cancel a finish confirmation. Leave a deliberate retry action visible.
-    if(encounter.view().phase==='victory'&&previous?.encounter?.paused&&!s.encounter.paused)finishedRequest=false;
+    // Host cancellation resumes the guest without replaying the automatic request.
+    if(encounter.view().phase==='victory'&&previous?.encounter?.paused&&!s.encounter.paused)finishHandoff.resume();
     drawHud();
   }
   function studyHit(){
@@ -76,13 +77,14 @@ export function renderSession(ctx){
   function attack(){if(!blocking()&&canUse())motion.attack();}
   function accessibleStudy(){if(blocking()||!canUse()||!encounter.view().relaxed)return;if(!studyHit())motion.resetActions();}
   function perfect(){if(!blocking()&&encounter.finishPerfect()){motion.resetActions();skills.resetTransient();victoryTime=t;}}
-  function requestVictory(){if(!latest?.encounter?.eligible||finishedRequest)return false;try{finishedRequest=ctx.requestFinish(latest.revision)===true;}catch{finishedRequest=false;}return finishedRequest;}
-  function showCompletion(){clearStudyPresentation(panel);renderCompletionSummary(panel,latest,requestVictory,exit);open();audio.cue('complete');}
+  function requestVictory(){if(disposed||failed||document.hidden||encounter.view().phase!=='victory'||!overlay.hidden)return false;const sent=finishHandoff.request(t);drawHud();return sent;}
   const attackButton=button('Attack',()=>attack()),perfectButton=button('Perfect finish',perfect),studyButton=button('Study assist',accessibleStudy);
   iconButton(attackButton,'attack','Attack combo');attackButton.setAttribute('aria-keyshortcuts','Space F');attackButton.classList.add('ba-primary-action');const comboPips=element('span','ba-combo-pips');comboPips.setAttribute('aria-hidden','true');const pips=Array.from({length:5},()=>element('span','ba-combo-pip'));comboPips.append(...pips);attackButton.append(comboPips);
   iconButton(perfectButton,'finish','Perfect finish');iconButton(studyButton,'study','Study assist');
+  const reviewButton=button('Continue to results',requestVictory);reviewButton.className='ba-finish-retry';reviewButton.hidden=true;
+  const finishNotice=element('span','ba-ux-sr');finishNotice.setAttribute('role','status');root.append(finishNotice);
   attackButton.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
-  const encounterStatus=createEncounterStatus();hud.statusSlot.append(encounterStatus.root);actions.append(perfectButton,studyButton);skillBar.setPrimary(attackButton);
+  const encounterStatus=createEncounterStatus();hud.statusSlot.append(encounterStatus.root);actions.append(perfectButton,studyButton,reviewButton);skillBar.setPrimary(attackButton);
   function resumeMenu(){paused=false;close();canvas.focus({preventScroll:true});drawHud();}
   function showMenu(){
     if(blocking())return;
@@ -116,7 +118,11 @@ export function renderSession(ctx){
     const v=encounter.view();
     const sk=skills.view(),blocked=blocking()||!canUse();hud.update(v,latest,sk);skillBar.update(sk,blocked);pause.disabled=blocked;info.disabled=blocked;cameraButton.disabled=blocked&&!cameraOpen;
     encounterStatus.update(sk,motion.view().guardianAction);
-    perfectButton.hidden=!v.perfect;studyButton.hidden=!v.relaxed;actions.hidden=perfectButton.hidden&&studyButton.hidden;attackButton.disabled=blocking()||!canUse();
+    const victory=v.phase==='victory',handoff=finishHandoff.view(t);leftDock.hidden=victory;skillBar.root.hidden=victory;
+    perfectButton.hidden=victory||!v.perfect;studyButton.hidden=victory||!v.relaxed;
+    reviewButton.hidden=!victory||!handoff.attempted||handoff.pending;reviewButton.disabled=Boolean(latest?.encounter?.paused)||!latest?.encounter?.eligible||failed;
+    actions.hidden=perfectButton.hidden&&studyButton.hidden&&reviewButton.hidden;attackButton.disabled=blocked;
+    const finishText=victory&&handoff.attempted?(handoff.pending?'Waiting for StudyVerse confirmation.':'Continue to the official StudyVerse results.'):'');if(finishNotice.textContent!==finishText)finishNotice.textContent=finishText;
     const playerAction=motion.view(),combo=playerAction.combo;pips.forEach((pip,i)=>pip.classList.toggle('filled',i<combo));attackButton.classList.toggle('queued',playerAction.comboQueued);attackButton.classList.toggle('casting',combo>0);const label=combo?'Attack combo: '+playerAction.swing.name+' '+combo+' of '+playerAction.comboTotal:'Attack combo';if(attackButton.getAttribute('aria-label')!==label)attackButton.setAttribute('aria-label',label);
   }
   function loop(now){
@@ -129,7 +135,10 @@ export function renderSession(ctx){
       if(!blocking()){const v=encounter.view();skills.tick(dt,v.guardian/v.maximum,motion.view().guardianAction.kind);const phase=skills.phase();audio.tick(t,phase);if(phase!==lastAnnouncedPhase){if(lastAnnouncedPhase>0)audio.cue('phase');lastAnnouncedPhase=phase;}const a=announcements.update(phase,dt);announcement.hidden=!a.visible; if(announcement.textContent!==a.text)announcement.textContent=a.text;}
       if(encounter.view().phase==='recover'){motion.resetActions();skills.resetTransient();}
       if(encounter.view().phase==='recover')notice('Recover vitality','Your study progress is unchanged. Recover or use relaxed mode.',[['Recover',()=>{encounter.recover();close();}],['Relaxed recovery',()=>{setArenaDifficulty('Relaxed');encounter.recover();close();}],['Exit session',exit]]);
-    }else if(encounter.view().phase==='victory'&&!document.hidden&&!latest?.encounter?.paused&&!failed){t+=dt;if((reducedMotion||t-victoryTime>.9)&&overlay.hidden)showCompletion();}
+    }else if(encounter.view().phase==='victory'&&!document.hidden&&!latest?.encounter?.paused&&!failed){
+      t+=dt;
+      if((reducedMotion||t-victoryTime>.9)&&overlay.hidden&&!finishHandoff.view(t).attempted){audio.cue('complete');requestVictory();}
+    }
     const v=encounter.view(),victory=v.phase==='victory';
     if(!failed&&!document.hidden&&(active||cameraOpen||victory||now-lastRender>=125)){try{scene.render({player,boss,t,camera:camera.view(),reducedMotion,...motion.view(),...skills.view(),victory:victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},{...v,quality:quality==='Auto'?auto:quality});lastRender=now;}catch(e){error(e instanceof Error?e.message:'Unable to render arena.');}}
     drawHud();frame=requestAnimationFrame(loop);
