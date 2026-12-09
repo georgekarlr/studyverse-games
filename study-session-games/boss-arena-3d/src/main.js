@@ -38,7 +38,7 @@ export function renderSession(ctx){
   let scene=null,input=null,unsubscribe=null,frame=0,disposed=false,latest=null,t=0,prev=0,lastRender=-Infinity;
   let paused=false,failed=false,graphicsLost=false,victoryTime=0,lastAnnouncedPhase=0,lastAegisActive=true,lastActiveDifficulty=DEFAULT_ARENA_DIFFICULTY;
   const finishHandoff=createFinishHandoff({getState:()=>latest,send:revision=>ctx.requestFinish(revision)});
-  const exitHandoff=createFinishHandoff({getState:()=>latest,send:revision=>typeof ctx.requestDefeatExit==='function'?ctx.requestDefeatExit(revision):ctx.requestExit(revision),requiresEligibility:false});
+  const defeatHandoff=createFinishHandoff({getState:()=>latest,send:revision=>typeof ctx.requestDefeatReview==='function'&&ctx.requestDefeatReview(revision),requiresEligibility:false});
   let priorFocus=null,menuOpen=false,infoOpen=false,contextHints=true,detailedHud=false,started=false,reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
   const camera=createArenaCamera();let cameraOpen=false;
   const cameraPanel=createCameraPanel(camera,()=>closeCamera(true));root.append(cameraPanel.root);
@@ -63,7 +63,7 @@ export function renderSession(ctx){
     if(previous?.encounter?.paused&&!s.encounter.paused)input?.release();
     studyFlow.onState(s);
     // Host cancellation resumes the guest without replaying the automatic request.
-    if(previous?.encounter?.paused&&!s.encounter.paused){if(encounter.view().phase==='victory')finishHandoff.resume();if(encounter.view().phase==='defeat')exitHandoff.resume();}
+    if(previous?.encounter?.paused&&!s.encounter.paused){if(encounter.view().phase==='victory')finishHandoff.resume();if(encounter.view().phase==='defeat')defeatHandoff.resume();}
     drawHud();
   }
   function studyHit(){
@@ -85,15 +85,15 @@ export function renderSession(ctx){
   function accessibleStudy(){if(blocking()||!canUse()||!encounter.view().relaxed)return;if(!studyHit())motion.resetActions();}
   function perfect(){if(!blocking()&&encounter.finishPerfect()){motion.resetActions();skills.resetTransient();victoryTime=t;}}
   function requestVictory(){if(disposed||failed||graphicsLost||document.hidden||encounter.view().phase!=='victory'||!overlay.hidden)return false;const sent=finishHandoff.request(t);drawHud();return sent;}
-  function requestDefeatExit(){if(disposed||document.hidden||encounter.view().phase!=='defeat')return false;const sent=exitHandoff.request(t);drawHud();return sent;}
+  function requestDefeatReview(){if(disposed||document.hidden||encounter.view().phase!=='defeat')return false;const sent=defeatHandoff.request(t);drawHud();return sent;}
   const attackButton=button('Attack',()=>attack()),perfectButton=button('Perfect finish',perfect),studyButton=button('Study assist',accessibleStudy);
   iconButton(attackButton,'attack','Attack combo');attackButton.setAttribute('aria-keyshortcuts','Space F');attackButton.classList.add('ba-primary-action');const comboPips=element('span','ba-combo-pips');comboPips.setAttribute('aria-hidden','true');const pips=Array.from({length:5},()=>element('span','ba-combo-pip'));comboPips.append(...pips);attackButton.append(comboPips);
   iconButton(perfectButton,'finish','Perfect finish');iconButton(studyButton,'study','Study assist');
   const reviewButton=button('Continue to results',requestVictory);reviewButton.className='ba-finish-retry';reviewButton.hidden=true;
-  const defeatExitButton=button('Exit session',requestDefeatExit);defeatExitButton.className='ba-finish-retry';defeatExitButton.hidden=true;
+  const defeatReviewButton=button('Finish & Review',requestDefeatReview);defeatReviewButton.className='ba-finish-retry';defeatReviewButton.hidden=true;
   const finishNotice=element('span','ba-ux-sr');finishNotice.setAttribute('role','status');root.append(finishNotice);
   attackButton.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
-  const encounterStatus=createEncounterStatus();hud.statusSlot.append(encounterStatus.root);actions.append(perfectButton,studyButton,reviewButton,defeatExitButton);skillBar.setPrimary(attackButton);
+  const encounterStatus=createEncounterStatus();hud.statusSlot.append(encounterStatus.root);actions.append(perfectButton,studyButton,reviewButton,defeatReviewButton);skillBar.setPrimary(attackButton);
   function resumeMenu(){paused=false;close();canvas.focus({preventScroll:true});drawHud();}
   function showMenu(){
     if(blocking())return;
@@ -134,14 +134,14 @@ export function renderSession(ctx){
     const v=encounter.view();
     const sk=skills.view(),blocked=blocking()||!canUse();hud.update(v,latest,sk);skillBar.update(sk,blocked);pause.disabled=blocked;info.disabled=blocked;cameraButton.disabled=blocked&&!cameraOpen;
     encounterStatus.update(sk,motion.view().guardianAction);
-    const victory=v.phase==='victory',defeat=v.phase==='defeat',terminal=victory||defeat,handoff=finishHandoff.view(t),exitState=exitHandoff.view(t);
-    const cue=defeat?'Vitality depleted · '+(exitState.pending||!exitState.attempted?'Opening exit confirmation…':'Exit session to continue'):victory&&!failed&&!graphicsLost&&!latest?.encounter?.paused&&overlay.hidden?(handoff.pending||!handoff.attempted?'Opening StudyVerse results…':''):!blocking()&&contextHints?arenaCue.view(t):'';eventCue.hidden=!cue;if(eventCue.textContent!==cue)eventCue.textContent=cue;leftDock.hidden=terminal;skillBar.root.hidden=terminal;
+    const victory=v.phase==='victory',defeat=v.phase==='defeat',terminal=victory||defeat,handoff=finishHandoff.view(t),defeatState=defeatHandoff.view(t);
+    const cue=defeat?'Vitality depleted · '+(defeatState.pending||!defeatState.attempted?'Opening review confirmation…':typeof ctx.requestDefeatReview==='function'?'Finish & Review to continue':'Use StudyVerse menu: Finish & Review'):victory&&!failed&&!graphicsLost&&!latest?.encounter?.paused&&overlay.hidden?(handoff.pending||!handoff.attempted?'Opening StudyVerse results…':''):!blocking()&&contextHints?arenaCue.view(t):'';eventCue.hidden=!cue;if(eventCue.textContent!==cue)eventCue.textContent=cue;leftDock.hidden=terminal;skillBar.root.hidden=terminal;
     perfectButton.hidden=terminal||!v.perfect;studyButton.hidden=terminal||!v.relaxed;
     reviewButton.hidden=!victory||!handoff.attempted||handoff.pending;reviewButton.disabled=Boolean(latest?.encounter?.paused)||!latest?.encounter?.eligible||failed||graphicsLost;
     perfectButton.disabled=blocked;studyButton.disabled=blocked;
-    defeatExitButton.hidden=!defeat||!exitState.attempted||exitState.pending;defeatExitButton.disabled=Boolean(latest?.encounter?.paused);
-    actions.hidden=perfectButton.hidden&&studyButton.hidden&&reviewButton.hidden&&defeatExitButton.hidden;attackButton.disabled=blocked;
-    const finishText=defeat?'Vitality depleted. '+(exitState.pending?'Waiting for StudyVerse exit confirmation.':'Use Exit session if the confirmation did not open.'):victory&&handoff.attempted?(handoff.pending?'Waiting for StudyVerse confirmation.':'Continue to the official StudyVerse results.'):'';if(finishNotice.textContent!==finishText)finishNotice.textContent=finishText;
+    defeatReviewButton.hidden=!defeat||!defeatState.attempted||defeatState.pending||typeof ctx.requestDefeatReview!=='function';defeatReviewButton.disabled=Boolean(latest?.encounter?.paused);
+    actions.hidden=perfectButton.hidden&&studyButton.hidden&&reviewButton.hidden&&defeatReviewButton.hidden;attackButton.disabled=blocked;
+    const finishText=defeat?'Vitality depleted. '+(defeatState.pending?'Waiting for StudyVerse review confirmation.':typeof ctx.requestDefeatReview==='function'?'Use Finish & Review if the confirmation did not open.':'Use Finish & Review in the StudyVerse menu.'):victory&&handoff.attempted?(handoff.pending?'Waiting for StudyVerse confirmation.':'Continue to the official StudyVerse results.'):'';if(finishNotice.textContent!==finishText)finishNotice.textContent=finishText;
     const playerAction=motion.view(),combo=playerAction.combo;pips.forEach((pip,i)=>pip.classList.toggle('filled',i<combo));attackButton.classList.toggle('queued',playerAction.comboQueued);attackButton.classList.toggle('casting',combo>0);const label=combo?'Attack combo: '+playerAction.swing.name+' '+combo+' of '+playerAction.comboTotal:'Attack combo';if(attackButton.getAttribute('aria-label')!==label)attackButton.setAttribute('aria-label',label);
   }
   function loop(now){
@@ -152,9 +152,9 @@ export function renderSession(ctx){
       t+=dt;if(!started){started=true;arenaCue.show('Five unshielded hits unlock a study question',t,2.8,2);}const d=input.read(dt);
       motion.step(dt,d);
       if(!blocking()){const v=encounter.view();skills.tick(dt,v.guardian/v.maximum,motion.view().guardianAction.kind);const phase=skills.phase(),shield=skills.view().guardianAegis;audio.tick(t,phase);if(shield.active!==lastAegisActive){audio.cue(shield.active?'shieldReady':'shieldRecharge');lastAegisActive=shield.active;}if(phase!==lastAnnouncedPhase){if(lastAnnouncedPhase>0){audio.cue('phase');arenaCue.show(phase===2?'Awakened Guardian':'Celestial Ascension',t,2.0,2);}lastAnnouncedPhase=phase;}const a=announcements.update(phase,dt);announcement.hidden=!a.visible; if(announcement.textContent!==a.text)announcement.textContent=a.text;}
-      if(encounter.view().phase==='defeat'){motion.resetActions();skills.resetTransient();input?.release();audio.setActive(false);requestDefeatExit();}
+      if(encounter.view().phase==='defeat'){motion.resetActions();skills.resetTransient();input?.release();audio.setActive(false);requestDefeatReview();}
     }else if(encounter.view().phase==='defeat'&&!document.hidden&&!latest?.encounter?.paused){
-      t+=dt;if(!exitHandoff.view(t).attempted)requestDefeatExit();
+      t+=dt;if(!defeatHandoff.view(t).attempted)requestDefeatReview();
     }else if(encounter.view().phase==='victory'&&!document.hidden&&!latest?.encounter?.paused&&!failed&&!graphicsLost){
       t+=dt;
       if((reducedMotion||t-victoryTime>.9)&&overlay.hidden&&!finishHandoff.view(t).attempted){audio.cue('complete');requestVictory();}
