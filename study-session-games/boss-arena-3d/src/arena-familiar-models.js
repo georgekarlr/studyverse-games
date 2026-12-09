@@ -3,15 +3,16 @@ import {transform} from './math3d.js';
 import {childJoint,locomotionPose} from './arena-rig.js';
 export function renderFamiliar(f,t,{part,reducedMotion=false,cameraYaw=0,detail=0}){
  const scale=f.state==='disperse'?Math.max(.01,f.clock/.42):f.state==='appear'?Math.max(.05,1-f.clock/.35):1;
- const warn=f.state==='charge'?1:0,glow=.45+warn*.65,floating=f.kind==='Astral Wisp',stone=f.kind==='Stone Familiar';
+ const warn=f.state==='charge'?1:0,glow=.45+warn*.65,solar=f.kind==='Solar Wisp',floating=f.kind==='Astral Wisp'||solar,stone=f.kind==='Stone Familiar';
  const gait=locomotionPose(t,f.state==='roam'?1:0,-1,{gaitPhase:f.gait,reducedMotion});
  const root=transform(f.x,floating?1.05+(reducedMotion?0:Math.sin(f.age*4)*.14):gait.bob,f.z,scale,scale,scale,f.heading||0);
  if(floating){
-  part(root,'crystal','cyan',0,.36,0,.25,.43,.23,0,0,0,glow);
+  part(root,'crystal',solar?'gold':'cyan',0,.36,0,.25,.43,.23,0,0,0,glow);
+  if(solar)part(root,'energyArc','ivory',0,.86,0,.35,.35,.35,0,Math.PI/2,reducedMotion?0:t*.45,.65,.3);
   part(root,'guardianCrown','silver',0,.70,0,.30,.20,.25);part(root,'ball','dark',0,.71,.21,.22,.075,.07);
   for(const side of [-1,1]){
    const wing=childJoint(root,{x:side*.23,y:.47,rz:side*(.36+(reducedMotion?0:Math.sin(f.age*5)*.28))});
-   part(wing,'crystal','purple',side*.25,.11,0,.17,.32,.08,0,0,side*.65,.75);
+   part(wing,'crystal',solar?'gold':'purple',side*.25,.11,0,.17,.32,.08,0,0,side*.65,.75);
    part(wing,'facet','cyan',side*.43,-.04,0,.10,.15,.08,0,0,0,glow);
    if(detail>0)part(wing,'crystal','ice',side*.29,-.14,-.03,.12,.23,.06,0,0,side*.68,.42,.35);
    part(root,'facet','cyan',side*.10,.73,.27,.055,.04,.045,0,0,0,1.1);
@@ -42,7 +43,7 @@ export function renderFamiliar(f,t,{part,reducedMotion=false,cameraYaw=0,detail=
   const badge=transform(f.x,floating?2.16:1.76,f.z,1,1,1,cameraYaw);
   const ratio=Math.max(0,Math.min(1,f.health/f.maximum));
   part(badge,'plinth','dark',0,0,0,.35,.035,.05);
-  if(ratio>0)part(badge,'plinth',stone?'gold':'cyan',-.35*(1-ratio),.005,0,.35*ratio,.027,.055,0,0,0,.7);
+  if(ratio>0)part(badge,'plinth',stone||solar?'gold':'cyan',-.35*(1-ratio),.005,0,.35*ratio,.027,.055,0,0,0,.7);
   if(warn)part(badge,'crystal','gold',0,.22,0,.10,.16,.10,0,0,0,1.1);
  }
 }

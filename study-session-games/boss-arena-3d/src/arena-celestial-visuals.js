@@ -45,6 +45,8 @@ export function renderHeroMantle(root,{part,detail,cast,sway,ascended,reducedMot
  if(detail>0){
   for(const side of [-1,1])part(drape,'facet',trim,side*.26,-.19,-.07,.036,.28,.025,0,0,side*.10,.03,.65);
   part(hem,'crystal',ascended?'gold':'ice',0,-.10,-.07,.048,.13,.035,0,0,0,.32,.4);
+  const tail=childJoint(hem,{y:-.29,rx:reducedMotion?-.08:-.15-sway*.12,rz:reducedMotion?0:cast.roll*.16});part(tail,'guardianPlate',color,0,-.12,-.015,.24,.18,.045,0,0,0,0,.12);
+  if(detail>1)for(const side of [-1,1])part(tail,'facet',trim,side*.17,-.13,-.054,.024,.13,.018,0,0,side*.12,.05,.6);
  }
 }
 export function decorateTemplePillar(prop,{x,z,h,a,index}){
