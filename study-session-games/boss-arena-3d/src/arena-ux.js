@@ -37,3 +37,26 @@ export function createCameraAnchor(){
     return {...position};
   }};
 }
+
+// Compact, readable live information; detailed diagnostics stay in the menu.
+export function createEncounterStatus(){
+ const root=node('section','ba-encounter-status'),context=node('span','ba-encounter-context'),warning=node('span','ba-encounter-warning');
+ root.setAttribute('aria-label','Arena status');warning.setAttribute('role','status');warning.setAttribute('aria-live','polite');root.append(context,warning);
+ let previous='';
+ return {root,update(sk,ga){
+  const count=sk.summons.filter(f=>f.state!=='disperse').length;
+  updateText(context,'Phase '+sk.phase+' · '+sk.difficulty+(count?' · '+count+' familiar'+(count===1?'':'s'):''));
+  const sequence=ga.total>1?' '+ga.index+'/'+ga.total:'';
+  const text=ga.kind==='smash_warning'?'Magic pulse preparing'+sequence:ga.kind==='orb_warning'?'Magic orb charging'+sequence:ga.kind==='orb_release'||ga.kind==='smash_effect'?'Guardian recovering'+sequence:sk.specialWarning?'Guardian: '+sk.specialWarning.id:'';
+  if(previous!==text){updateText(warning,text);warning.hidden=!text;previous=text;}else warning.hidden=!text;
+ }};
+}
+export function renderArenaDetails(sk){
+ const details=node('details','ba-arena-details'),summary=node('summary','','Arena details');details.append(summary);
+ const familiars=sk.summons.filter(f=>f.state!=='disperse');
+ details.append(node('p','','Familiars: '+(familiars.length?familiars.map(f=>f.kind+' '+f.health+'/'+f.maximum).join(' · '):'None')));
+ const names={orb:'Magic orb',smash:'Magic pulse',step:'Celestial step',shield:'Guardian shield',summon:'Summon familiars'};
+ const rows=node('dl','ba-detail-list');
+ for(const [id,left] of Object.entries(sk.guardianCooldowns)){const row=node('div');row.append(node('dt','',names[id]||id),node('dd','',left>0?Math.ceil(left)+'s':'Ready'));rows.append(row);}
+ details.append(rows);return details;
+}

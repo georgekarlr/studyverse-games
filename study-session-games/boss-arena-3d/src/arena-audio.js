@@ -1,7 +1,7 @@
 // Original synthesized tones; no network, files, microphone or autoplay.
 // Audio failures must never prevent a study session from running.
 const clamp=v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
-const CUES={open:[440,660],correct:[523.25,659.25,783.99],reviewed:[440,587.33],partial:[392,523.25],retry:[329.63,293.66],ready:[392,587.33,783.99],skill:[493.88,659.25],pulse:[587.33,783.99],aegis:[392,523.25],ascension:[523.25,659.25,783.99],complete:[392,523.25,659.25,783.99]};
+const CUES={open:[440,660],correct:[523.25,659.25,783.99],reviewed:[440,587.33],partial:[392,523.25],retry:[329.63,293.66],ready:[392,587.33,783.99],skill:[493.88,659.25],pulse:[587.33,783.99],phase:[392,493.88,587.33],aegis:[392,523.25],ascension:[523.25,659.25,783.99],complete:[392,523.25,659.25,783.99]};
 export function createArenaAudio({createContext=()=>{const C=globalThis.AudioContext||globalThis.webkitAudioContext;return C?new C():null;}}={}){
  let context=null,master=null,bed=null,muted=false,volume=.30,ambience=true,active=false,disposed=false,unavailable=false;
  const voices=new Set();
@@ -27,7 +27,7 @@ export function createArenaAudio({createContext=()=>{const C=globalThis.AudioCon
    if(disposed||muted||globalThis.document?.hidden||!context||context.state!=='running'||!CUES[id])return;
    try{
      // Bounded, soft, short notes rather than loud repetitive playback.
-     if(voices.size>=12)return;
+     if(voices.size+CUES[id].length>12)return;
      const now=context.currentTime;
      CUES[id].forEach((f,i)=>{
        const osc=context.createOscillator(),gain=context.createGain(),start=now+i*.075;
@@ -39,5 +39,5 @@ export function createArenaAudio({createContext=()=>{const C=globalThis.AudioCon
      });
    }catch{/* Optional sound only. */}
  }
- return {unlock,cue,setActive(v){v=!!v;if(active!==v){active=v;sync();}},setMuted(v){muted=!!v;if(muted)for(const voice of [...voices])stopVoice(voice);sync();},setVolume(v){volume=clamp(v);sync();},setAmbience(v){ambience=!!v;sync();},view:()=>({volume,muted,ambience,unavailable,unlocked:context?.state==='running',active}),dispose(){if(disposed)return;disposed=true;stopBed();for(const v of [...voices])stopVoice(v);try{master?.disconnect();context?.close()?.catch(()=>{});}catch{}context=null;}};
+ return {unlock,cue,silence(){stopBed();for(const voice of [...voices])stopVoice(voice);},setActive(v){v=!!v;if(active!==v){active=v;sync();}},setMuted(v){muted=!!v;if(muted)for(const voice of [...voices])stopVoice(voice);sync();},setVolume(v){volume=clamp(v);sync();},setAmbience(v){ambience=!!v;sync();},view:()=>({volume,muted,ambience,unavailable,unlocked:context?.state==='running',active}),dispose(){if(disposed)return;disposed=true;stopBed();for(const v of [...voices])stopVoice(v);try{master?.disconnect();context?.close()?.catch(()=>{});}catch{}context=null;}};
 }

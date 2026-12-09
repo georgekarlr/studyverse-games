@@ -1,4 +1,4 @@
-import {createArenaHud,createCameraAnchor} from '../src/arena-ux.js';
+import {createArenaHud,createCameraAnchor,createEncounterStatus,renderArenaDetails} from '../src/arena-ux.js';
 import {createArenaCamera,createCameraPanel} from '../src/arena-camera.js';
 import {createScene} from '../src/scene.js';
 import {PLAYER_COMBO} from '../src/arena-combo.js';
@@ -18,6 +18,7 @@ export function runArenaUxChecks(){
     hud.update({...v,phase:'question'},s);check(hud.root.querySelector('[role=status]').textContent==='Answer the study question','Question status');
     hud.update({...v,eligible:true},s);check(hud.root.querySelector('.ba-ux-charge').hidden,'Completed charge hidden');
     hud.update({...v,relaxed:true},s);check(hud.root.textContent.includes('no vitality loss'),'Relaxed mode status');
+    const live=createEncounterStatus();const sk={phase:2,difficulty:'Hard',summons:[{kind:'Astral Wisp',health:1,maximum:2,state:'roam'}],guardianCooldowns:{orb:2,shield:0}};live.update(sk,{kind:'orb_warning',index:1,total:3});check(live.root.textContent.includes('1 familiar')&&live.root.textContent.includes('1/3'),'Compact status and sequence');live.update(sk,{kind:'idle'});check(live.root.querySelector('[role=status]').hidden,'No stale warning');const details=renderArenaDetails(sk);check(details.textContent.includes('Astral Wisp 1/2')&&details.textContent.includes('Magic orb'),'Optional details preserve information');
     const cam=createCameraAnchor();check(cam.update({x:0,z:0},0,false).x===0,'Camera initializes');
     const p=cam.update({x:2,z:0},.05,false);check(p.x>0&&p.x<2,'Camera follows smoothly');check(cam.update({x:4,z:1},.05,true).x===4,'Reduced motion removes camera lag');cam.reset();check(cam.update({x:1,z:2},0,false).z===2,'Internal anchor initialization');
     const settings=createArenaCamera();let closes=0;const panel=createCameraPanel(settings,()=>{closes++;panel.close();});stage.append(panel.root);panel.open();const distance=panel.root.querySelector('[aria-label="Camera distance"]');distance.value='150';distance.dispatchEvent(new Event('input'));check(settings.view().distance===150,'Camera distance updates');panel.root.querySelector('button').click();check(closes===1&&panel.root.hidden,'Camera panel closes');panel.open();check(distance.value==='150','Camera adjustment retained on reopen');panel.root.remove();

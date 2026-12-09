@@ -68,7 +68,7 @@ export function createSkillBar(activate){
  const bar=document.createElement('div');bar.className='ba-skill-bar';bar.setAttribute('aria-label','Special abilities');root.append(status,bar);
  const buttons=HERO_SKILLS.map(s=>{
    const b=document.createElement('button');b.type='button';b.className='ba-skill';b.dataset.skill=s.id;b.title=s.description;b.setAttribute('aria-label',s.name+' ('+s.key+'): '+s.description);
-   const icon=document.createElement('span'),name=document.createElement('span'),timer=document.createElement('small');icon.textContent=s.glyph;icon.setAttribute('aria-hidden','true');name.textContent=s.name;timer.textContent=s.key;b.append(icon,name,timer);b.onclick=()=>activate(s.id);bar.append(b);return {s,b,timer};
+   const icon=document.createElement('span'),name=document.createElement('span'),timer=document.createElement('small');icon.textContent=s.glyph;icon.setAttribute('aria-hidden','true');name.textContent=s.id==='barrier'?'Aegis':s.name;timer.textContent=s.key;b.append(icon,name,timer);b.onclick=()=>activate(s.id);bar.append(b);return {s,b,timer};
  });
  let oldActive='',oldReady=false,oldBlocked=false;
  const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
@@ -80,7 +80,7 @@ export function createSkillBar(activate){
   setText(active,states.join('  |  '));active.hidden=!states.length;
   const signature=[v.barrier>0,v.awaken>0].join('|'),flash=v.blockedFlash>0;
   if(flash&&!oldBlocked)setText(notice,'Aegis protected your vitality');
-  else if(signature!==oldActive)setText(notice,v.awaken>0?'Ascension active':v.barrier>0?'Aegis active':'');
+  else if(signature!==oldActive)setText(notice,'');
   else if(ready&&!oldReady)setText(notice,'Ascension ready — press R');
   else if(!flash&&oldBlocked)setText(notice,'');
   oldActive=signature;oldReady=ready;oldBlocked=flash;notice.hidden=!notice.textContent;
