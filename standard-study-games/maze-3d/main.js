@@ -1,4 +1,5 @@
 import {createMazeScene} from './maze-scene.js';
+import {gameplayKey,nativeActivation,restoreGameFocus} from './keyboard-controls.js';
 // Maze Quest: renderer-only Multiple Choice module. Host owns checking and feedback.
 function buildWorld(seed){
  const size=21,start={x:11,y:11},gates=[{x:1,y:1},{x:19,y:1},{x:1,y:19},{x:19,y:19}];
@@ -39,7 +40,7 @@ const optionRows=[];
 let boardReady=false;
 const renderScene=createMazeScene(ui.canvas);
 let sdk=null,item=null,options=[],world=null,page=0,position=null,moves=0;
-let explored=new Set(),phase='loading',overlay='';
+let explored=new Set(),phase='loading',overlay='',overlayFocus=null;
 let targetId=null,targetDistances=new Map();
 let held=null,frame=null,frameCount=0;
 const keyOf=(x,y)=>x+','+y;
@@ -83,7 +84,7 @@ function trackOption(index){
  targetId=option.id;refreshTarget();closeOverlay();
 }
 function available(x,y){const c=world.grid[y]?.[x];return !!c&&c!=='#';}
-function canMove(){return phase==='playing'&&!overlay;}
+function canMove(){return phase==='playing'&&!overlay&&!document.hidden;}
 function announce(message){if(ui.status.textContent!==message)ui.status.textContent=message;}
 function updateText(el,value){if(el.textContent!==value)el.textContent=value;}
 function updateClass(el,value){if(el.className!==value)el.className=value;}
@@ -350,13 +351,13 @@ function changePage(delta){
 }
 function openOverlay(kind){
  if(!canMove())return;
- stopHold();stopHazards();overlay=kind;ui.modal.hidden=kind!=='question';ui.mapModal.hidden=kind!=='map';draw();
+ overlayFocus=document.activeElement;stopHold();stopHazards();overlay=kind;ui.modal.hidden=kind!=='question';ui.mapModal.hidden=kind!=='map';draw();
  (kind==='question'?ui.close:ui.mapClose).focus();
 }
 function closeOverlay(){
  if(!overlay)return;
- const previous=overlay;overlay='';ui.modal.hidden=true;ui.mapModal.hidden=true;draw();
- (previous==='question'?ui.info:ui.map).focus();announce(navigationMessage());startHazards();
+ overlay='';ui.modal.hidden=true;ui.mapModal.hidden=true;draw();
+ restoreGameFocus(overlayFocus,ui.field);overlayFocus=null;announce(navigationMessage());startHazards();
 }
 function newMaze(){if(phase==='playing'&&overlay==='map'){nextWorld();closeOverlay();}}
 function scheduleHold(){
@@ -435,11 +436,14 @@ function bindControls(){
    }
    return;
   }
-  if(!canMove()||event.altKey||event.ctrlKey||event.metaKey)return;
-  const key=event.key.toLowerCase();
+  if(!canMove())return;
+  const key=gameplayKey(event);if(key===null)return;
+  const d=directions.find(d=>d.keys.includes(key));if(d){event.preventDefault();stopHold();move(d.dx,d.dy);return;}
+  if(event.repeat||nativeActivation(event,key))return;
   if(key==='i'){event.preventDefault();openOverlay('question');return;}
   if(key==='m'){event.preventDefault();openOverlay('map');return;}
-  const d=directions.find(d=>d.keys.includes(key));if(d){event.preventDefault();stopHold();move(d.dx,d.dy);}
+  if(key==='r'){event.preventDefault();resetPlayer('Back to START. Explored map preserved.');return;}
+  if(key==='enter'){event.preventDefault();if(!ui.confirm.disabled)void submit();}
  });
  window.addEventListener('blur',()=>{stopHold();if(nativeHazardTimer)stopHazards();});
  if(nativeHazardTimer)window.addEventListener('focus',startHazards);
@@ -453,7 +457,7 @@ async function init(){
  try{
   item=normalizeItem(await sdk.getItem());ui.exit.disabled=false;
   if(!item){phase='unavailable';announce('Incompatible Study Item. Exit to Standard.');return;}
-  options=item.options;ui.question.textContent=item.question;makeOptions();phase='playing';ui.play.hidden=false;nextWorld();watchField();startHazards();
+  options=item.options;ui.question.textContent=item.question;makeOptions();phase='playing';ui.play.hidden=false;nextWorld();watchField();startHazards();ui.field.focus({preventScroll:true});
  }catch{phase='unavailable';ui.exit.disabled=false;announce('Could not load the Study Item. Exit to Standard.');}
 }
 void init();
