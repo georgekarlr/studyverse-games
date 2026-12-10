@@ -12,3 +12,5 @@
 @media(max-width:420px){.maze-emblem{display:none}.maze-navigation{gap:6px;padding:5px 7px}.maze-exploration progress{width:42px}.maze-route span{font-size:10px}.game .menu .glass{padding-inline:7px}}
 @media(max-height:480px){.maze-navigation{top:calc(max(4px,var(--safe-top,0px)) + 58px);padding:4px 7px;left:max(8px,var(--safe-left,0px));transform:none;max-width:55%}.maze-compass{width:29px;height:29px}.maze-exploration{display:none}.game .status{top:calc(max(4px,var(--safe-top,0px)) + 105px);max-width:55%;margin-left:max(8px,var(--safe-left,0px));text-align:left}.game .gate-actions .enter{min-height:48px}}
 @media(prefers-reduced-motion:reduce){.game *{transition:none!important;animation:none!important}}
+
+@media(max-width:360px){.game .brand{min-width:0}.game .brand h1{font-size:11px;overflow-wrap:anywhere}.game .menu{flex:none;gap:3px}.game .menu .glass{padding-inline:5px}.maze-route{overflow-wrap:anywhere}}

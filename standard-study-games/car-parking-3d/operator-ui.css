@@ -21,3 +21,5 @@
 @media(max-width:385px){.game-shell .hud-instruments .speed-instrument{display:flex}.game-shell .game-mark .mark{display:none}.game-shell .game-mark h1{max-width:80px}}
 @media(max-height:480px){.drive-assist{top:calc(58px + var(--safe-top));max-width:min(320px,65%);padding:5px 8px}.drive-assist strong{font-size:11px}.game-shell .drive-assist .guide{font-size:10px}.game-shell .status-toast:not(.is-quiet){top:calc(112px + var(--safe-top))}.game-shell .hud{padding-bottom:3px}}
 @media(prefers-reduced-motion:reduce){.game-shell *{transition:none!important;animation:none!important}}
+
+@media(max-width:360px){.game-shell .hud{gap:4px}.game-shell .game-mark{min-width:0}.game-shell .hud-actions{gap:3px}.game-shell .camera-mode{min-width:44px;padding-inline:4px}.game-shell .instrument{min-width:32px}.game-shell .speed-instrument meter{width:32px}.game-shell .game-mark h1{max-width:66px;overflow-wrap:anywhere}}
