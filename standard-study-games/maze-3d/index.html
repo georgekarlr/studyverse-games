@@ -6,7 +6,7 @@
  <title>Maze Quest 3D</title>
  <link rel="stylesheet" href="./styles.css">
  <link rel="stylesheet" href="./explorer-ui.css">
-</head>
+<link rel="stylesheet" href="./graphics-quality.css"></head>
 <body>
 <main class="game" id="game-screen" aria-label="Maze Quest 3D">
  <div id="viewport-probe" class="probe" aria-hidden="true"></div>
@@ -47,7 +47,7 @@
    <button id="next" class="glass" type="button">Next gates</button>
   </div>
   <p class="help">Choose an answer to track its gate. Follow the compass and step count, or explore freely. Raised stone walls block movement; dark floor tiles are walkable. The numbered gates are raised purple portals. An amber arcade hazard moves across the maze every two seconds. Dodge it using the movement controls. Contact returns you to START with zero moves. START and answer gates are safe. Arrows pause in Q&A and Map. Open Map to see discovered corridors. Reach your chosen gate and tap Enter gate to confirm. Keyboard: arrows or WASD move, I opens Q&amp;A, M opens Map, R resets, Enter confirms at a gate, and Esc closes the overlay. Focused buttons retain their normal Enter/Space actions. StudyVerse handles checking and the next item.</p>
-  <button id="resume" class="enter" type="button">Explore maze</button>
+  <section class="graphics-settings" aria-label="Graphics settings"><label>Graphics quality <select data-graphics-quality aria-label="Graphics quality"><option>Auto</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><p data-graphics-report>Rendering diagnostics appear after gameplay begins.</p><p>Changes apply when play resumes. Diagnostics describe the last rendered frames; GPU time is available only on supported devices.</p></section><button id="resume" class="enter" type="button">Explore maze</button>
  </section>
  <section id="map-modal" class="modal" role="dialog" aria-modal="true" aria-label="Explored maze map" hidden>
   <div class="modal-head"><h2>Explored maze</h2><button id="close-map" class="glass" type="button" aria-label="Return to maze">Close</button></div>

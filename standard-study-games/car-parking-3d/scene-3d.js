@@ -43,7 +43,7 @@ export function createScene3D(canvas){
   const ctx=canvas.getContext('2d');
   if(!ctx)throw Error('3D parking needs a browser Canvas drawing context.');
   const gpu=createGpuView(canvas);let gpuActive=false;
-  let width=0,height=0,camera=null,follow=null;
+  let width=0,height=0,camera=null,follow=null,cachedTrack=null,cachedLanes=[];
   const faces=[];
   function resize(){
     width=canvas.clientWidth;height=canvas.clientHeight;
@@ -106,7 +106,7 @@ export function createScene3D(canvas){
     const shape=screenPolygon(points);if(shape)fill(shape.points,'rgba(7,14,20,.36)');
   }
   const rear=['#ef8175','#952f38','#c7464b','#7b2931','#af353d'],bright=['#fff0cb','#df5c4d','#ff9281','#ba403b','#f36d59'],rimColor=['#b9c9d1','#627a87','#91a7b2','#4b626f','#8297a3'];
-  function visualSegments(){return gpuActive?24:12;}
+  function visualSegments(){return gpuActive?gpu.quality().wheels:12;}
   function wheel(car,x,y,sx,sy,phase,steer){
     const a=car.heading*Math.PI/180,c=Math.cos(a),s=Math.sin(a),cx=car.x+x*c-y*s,cy=car.y+x*s+y*c,heading=a+steer,cs=Math.cos(heading),ss=Math.sin(heading),radius=9*sy;
     const point=(side,t)=>{const yy=Math.cos(t)*radius,xx=side*5*sx;return [cx+xx*cs-yy*ss,cy+xx*ss+yy*cs,10*sy+Math.sin(t)*radius];};
@@ -154,11 +154,8 @@ export function createScene3D(canvas){
       plane(bay.x+bay.width-5,bay.minY,bay.x+bay.width,bay.maxY,'#f6d38b',.6);
       plane(bay.x+8,bay.minY+11,bay.x+bay.width-8,bay.minY+18,'#758c9a',.6);
     }
-    for(const lane of [382,477,572,667,762]){
-      for(let x=35;x<track.width-30;x+=95){
-        plane(x,lane,Math.min(x+52,track.width-30),lane+3,'#a3acaf',.35);
-      }
-    }
+    if(cachedTrack!==track){cachedTrack=track;cachedLanes=[];for(const lane of [382,477,572,667,762])for(let x=35;x<track.width-30;x+=95)cachedLanes.push([x,lane,Math.min(x+52,track.width-30),lane+3,'#a3acaf',.35]);}
+    for(const lane of cachedLanes)plane(...lane);
     plane(track.width/2-70,track.height-32,track.width/2+70,track.height-27,'#7ecbd8',.5);
     // Decorative geometry stays outside the playable track or within the existing curb margins.
     const curb=['#a7b1b3','#627178','#849195','#59686e','#78888b'],metal=['#8c9da5','#4e626c','#687e88','#43565f','#71828a'];

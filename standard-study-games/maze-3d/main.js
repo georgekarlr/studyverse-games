@@ -434,7 +434,7 @@ function bindControls(){
   if(overlay){
    if(event.key==='Escape'){event.preventDefault();closeOverlay();return;}
    if(event.key==='Tab'){
-    const controls=(overlay==='question'?[ui.close,...optionRows,ui.previous,ui.next,ui.resume]:[ui.mapClose,ui.newMaze,ui.mapResume]).filter(node=>!node.hidden&&!node.disabled);
+    const controls=(overlay==='question'?[ui.close,...optionRows,ui.previous,ui.next,ui.modal.querySelector('[data-graphics-quality]'),ui.resume]:[ui.mapClose,ui.newMaze,ui.mapResume]).filter(node=>!node.hidden&&!node.disabled);
     if(controls.length){
      const first=controls[0],last=controls[controls.length-1],active=document.activeElement;
      if(event.shiftKey&&active===first){event.preventDefault();last.focus();}
