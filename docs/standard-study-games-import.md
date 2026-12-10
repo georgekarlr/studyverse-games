@@ -1,6 +1,6 @@
 # Import a Standard Study 3D game
 
-The games are separate Standard Study modules. Choose Car Parking 3D or Maze Quest 3D for Multiple Choice, or Cargo Crane 3D for Matching.
+The games are separate Standard Study modules. Choose Car Parking 3D or Maze Quest 3D for Multiple Choice, Cargo Crane 3D for Matching, or Crystal Arena 3D for Multiple Select.
 
 ## GitHub
 1. In the Standard Study game IDE, choose Import from GitHub.
@@ -12,7 +12,7 @@ The games are separate Standard Study modules. Choose Car Parking 3D or Maze Que
 Extract the repository first and drop only the complete desired game folder, including its root metadata and assets directory. For a saved quota-backed asset project, use Export Package / Import Package to transfer it to another compatible StudyVerse installation. Do not double-click a package as a standalone HTML game. No CDN or external game assets are required after import.
 
 ## Graphics
-Open Question (Parking), Manifest or Map (Cargo), or Q&A (Maze). Choose Auto, Low, Medium, High or Ultra. Resume play to apply changes. Graphics diagnostics are estimates from the last rendered frames; GPU time is unavailable on devices without the timing extension. If the host cannot supply binary assets or GPU rendering, the game uses its original procedural or software fallback. Preferences apply to the current game instance only.
+Open Question (Parking), Manifest or Map (Cargo), Q&A (Maze), or Settings (Crystal Arena). Choose Auto, Low, Medium, High or Ultra. Resume play to apply changes. Graphics diagnostics are estimates from the last rendered frames; GPU time is unavailable on devices without the timing extension. Parking, Cargo and Maze retain their original procedural or software fallbacks. Crystal Arena 3D requires WebGL 2 and its four graphics assets, with no alternate renderer; its original audio resource is optional. If Crystal Arena cannot initialize graphics, return to Study Standard. Preferences apply to the current game instance only.
 
 ## Compatibility status
-The repository contents and host source contracts were reviewed. No end-to-end import, runtime or performance verification has been performed. The 2D games are unchanged.
+The repository contents and host source contracts were reviewed. No end-to-end import, runtime or performance verification has been performed. The 2D games are unchanged. Crystal Arena opens its paused question before gameplay; see its folder guide for controls and selection rules.

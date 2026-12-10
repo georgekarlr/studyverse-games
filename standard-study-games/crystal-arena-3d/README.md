@@ -1,9 +1,51 @@
-# Crystal Arena 3D — Phase 10 — GPU optimization and quality settings
+# Crystal Arena 3D
 
-An independently importable Standard Study module for Multiple Select. Import this complete folder into the Standard Study IDE and save it with its declared HTML entry and supported type. The repository-level development tools are not required. A standalone sample can be served locally from this folder without grading; hosted mode uses the public Module SDK and offline asset broker. WebGL 2 and all four graphics assets are required.
+A self-contained Standard Study game for **Multiple Select** items with 2–100 distinct answer options. Collect the lettered crystals that represent your chosen answers, deposit them at the selection core, and explicitly confirm your selection. StudyVerse alone determines correctness and records progress.
 
-Current foundation: a native WebGL 2 perspective arena using original celestial rigid models, temple geometry and four-layer material atlas, keyboard/touch movement, one crystal per option (A–Z, AA onward), single-carried ownership, safe voluntary drop with 0.35-second pickup protection, core deposit/withdrawal, neutral interaction highlighting and animated crystal transfers, selected letters only in the top-right HUD, paused question/collection/settings/review dialogs, explicit single-use Multiple Select submission. The purple collection region bounds initial spawns and drop positions. An expanding magical wave sweeps this region every 6 simulation seconds after the initial warning; the guardian releases magical fireballs on a 3-second cycle. Both have visible warnings. An impact drops only the carried crystal and briefly interrupts movement, with one second of recovery protection. Dash and Blink provide temporary protection. Deposited answers are unaffected by guardian hazards; the Wraith can remove deposited crystals through its core interaction. Grading remains host-owned. Dash and Blink are available with 3-second and 8-second cooldowns respectively. Movement accelerates and decelerates smoothly; a rigid articulated gait follows traveled distance. Follow, Wide and Overhead camera modes, camera distance and reduced motion are available in Settings. The Rift Wraith alternates eight simulation seconds active and eight hidden, starting active. It moves loose crystals, can cause a carried crystal to drop through a warned magical pulse, carries one crystal at a time and relocates it inside the wave region. If the active period expires while carrying, the crystal is released safely. It can also retrieve a deposited crystal when no loose or carried target remains. The top-left HUD shows wave and Wraith status. All encounter timers freeze in dialogs. Original detailed Wraith, hero, guardian, altar, column, relief and answer-crystal models are required. The detail library includes authored lower-detail variants, selected by graphics quality for architecture and projected size for dynamic models. Directional depth shadows, filtered lighting and richer stone/metal highlights are integrated. Blended rigid-joint locomotion, guardian casting poses, spectral Wraith animation, crystal transfer motes, mobility trails and ambient temple effects are integrated. Optional original offline sound cues are enabled after the first user interaction; Settings provides sound toggle and volume. Sound pauses with the arena and missing audio does not block play. The arena opens with a paused Question dialog before the encounter begins. Settings groups camera, motion, interface, sound and help; touch control size, reading text size and high-contrast labels/HUD are session-local options. The review dialog repeats the question and clearly distinguishes deposited answers from a carried crystal. Settings includes Auto (default), Low, Medium, High and Ultra graphics quality. Auto adjusts resolution and quality using active frame pacing; lower presets reduce shadow workload without changing gameplay. Low disables dynamic shadows, Medium uses 512-square shadows every other rendered frame, High uses 1024-square shadows and Ultra uses 1536-square shadows. Performance diagnostics show the latest sampled rendering statistics; GPU time is shown only when supported. Unused mesh buffers are released after 180 rendered frames; all graphics are still mandatory offline assets. Settings remain session-local. No alternate renderer exists. If graphics are unavailable the round pauses or fails to start; context restoration rebuilds the same WebGL 2 resources. There is no local grading.
+## Import and launch
 
-Controls: WASD/arrows or touch joystick; Shift or Dash to burst forward; 1/E or Blink to teleport within arena bounds; F or Select to collect a nearby crystal, deposit a carried crystal at the core, or place a carried crystal down elsewhere; the contextual hint names the action and crystal letter. I or Question to read. Skills use the current movement direction or facing when stationary. Cooldowns freeze in dialogs. At the core, open selected letters to withdraw while empty-handed. A carried crystal is never part of the confirmed selection until deposited. Review warns if a crystal is still being carried. Review & Confirm pauses the scene and submits only after confirmation. Settings provides exit in hosted mode. StudyVerse owns correctness, results and progress.
+- In the Standard Study game IDE, use Import from GitHub, select the StudyVerse Games repository and branch `stage-1`, then choose the complete Crystal Arena 3D folder inside Standard Study Games.
+- Alternatively extract the repository and drop the complete game folder into the IDE. Keep its root metadata, HTML, source directories and all offline assets together.
+- Save using the existing module workflow. Select the game for a Multiple Select study item. Do not import repository-level development tools or documentation in place of the game folder.
+- A compatible WebGL 2 device and all four graphics assets are required. There is no alternate renderer. The fifth binary resource contains optional sound effects. No CDN, external models, installation of a game engine or build step is needed in the host. A standalone local HTTP server can serve the sample without grades; opening the HTML as a local file is not the supported standalone workflow.
 
-No tests, CI or benchmarks were added or run. Runtime import and behavior remain unverified. The current implementation supports 2–100 unique options; use Study Standard for other items. This conservative cap is a foundation design choice to bound layout and UI resources, not a host-imposed limit.
+## How to play
+
+1. Read the initial paused question and its lettered options. Enter the arena when ready.
+2. Move toward a chosen crystal within the purple collection region. Use Select when the crystal is highlighted.
+3. Carry it to the central core and use Select to deposit. Its letter appears in the top-right HUD. Only deposited crystals are included in the answer.
+4. Repeat for all chosen answers. To change your selection, stand near the core with empty hands, open the selected-letter strip and withdraw an answer. Select away from the core to place it down.
+5. Open Review & Confirm to see the question and deposited answers. Confirm once when ready; StudyVerse handles the result. A carried crystal is excluded and the review warns about it.
+
+## Controls
+
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Move | WASD / arrows | Bottom-left joystick |
+| Dash | Shift | Dash |
+| Blink | 1 / E | Blink |
+| Collect, deposit or place down | F | Select |
+| Read question | I | Question |
+| Review and submit | Focus and activate Review & Confirm | Review & Confirm |
+
+Dash and Blink follow the input direction or facing and have 3-second and 8-second cooldowns. Question, selected crystals, Settings and Review pause the encounter. The top-left HUD displays the wave and Wraith state; top-right shows selected letters, Question and Settings. The bottom-right contains action controls and Review & Confirm.
+
+## Magical arena
+
+The wave expands across the crystal region on a 6-second simulation cycle, and the guardian generates warned magical fireballs on a 3-second cycle. Contact can drop a carried crystal, with one second of recovery protection. Dash and Blink provide brief protection. These effects do not change deposited answers or grading.
+
+The Rift Wraith alternates eight simulation seconds active and eight hidden, starting active. It can relocate loose crystals or take a dropped crystal after a warned magical pulse. It may take a deposited crystal only when no loose or carried crystal exists. A wave can displace the Wraith and release its held crystal. Any crystal still held at disappearance is released safely. Crystals remain recoverable inside the collection region. There is no health-based failure or automatic submission.
+
+## Settings
+
+- Graphics: Auto (default), Low, Medium, High and Ultra. Auto uses sampled active frame pacing; Low disables dynamic shadows, Medium uses a 512-square map every other rendered frame, High uses 1024-square shadows, Ultra uses 1536-square shadows. All remain native WebGL 2. Lower-detail models and resolution scaling affect visuals only.
+- Camera & motion: Follow, Wide, Overhead, adjustable camera distance and reduced motion.
+- Interface: Compact, Standard or Large touch controls, larger reading text and optional high-contrast labels/HUD.
+- Sound: original offline effects, enabled on user interaction, with toggle and volume. Audio pauses with the encounter; missing audio does not prevent study.
+- Performance diagnostics: last sampled FPS estimate, optional GPU time, CPU submission time, draw calls, triangles, culling and tracked buffer/texture memory, not total device GPU memory. Refresh in Settings to see the latest sample.
+
+Preferences are session-local. Use Settings to exit to Study Standard in hosted mode. Graphics interruption pauses the round; restoration uses the same WebGL 2 engine. If graphics cannot initialize or recover, return to Study Standard and check the complete game import and device support.
+
+## Integration status
+
+The source contract, asset formats, repository packaging and documented import limits have been reviewed against the host source. This is not an end-to-end import or browser verification. No tests, CI or benchmarks were added or run; visual quality, gameplay balance and performance remain unverified on devices.

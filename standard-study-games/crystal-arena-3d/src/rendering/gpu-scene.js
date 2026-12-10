@@ -125,7 +125,7 @@ function backend(gl,assets,staticCommands,layout){
 }
 export async function createGpuScene({canvas,labels,layout,signal,onAvailability,camera=createArenaCamera(),quality=createGraphicsQuality()}){
  const gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true,powerPreference:'high-performance'});if(!gl)throw Error('Crystal Arena requires WebGL 2. Return to Study Standard on unsupported devices.');
- const assets=await loadArenaAssets(signal);if(signal.aborted)throw Error('Graphics loading cancelled.');
+ const assets=await loadArenaAssets(signal);if(gl.isContextLost())throw Error('WebGL 2 unavailable during startup.');if(signal.aborted)throw Error('Graphics loading cancelled.');
  const staticCommands=createTemple(layout),nodes=new Map(),coreLabelKey=Symbol('core-label'),wraithLabelKey=Symbol('wraith-label'),crystalPresentation=createCrystalPresentation(),playerPose=createPlayerPose();let engine=null,closed=false,reported=false,unavailable=false;
  function lost(e){e.preventDefault();quality.resetClock();engine?.dispose(true);engine=null;unavailable=true;for(const n of nodes.values())n.hidden=true;onAvailability(false,'3D graphics interrupted. Waiting for WebGL 2 to recover.');}
  function restored(){if(closed)return;quality.resetClock();try{engine=backend(gl,assets,staticCommands,layout);reported=false;unavailable=false;onAvailability(true,'3D graphics restored.');}catch{unavailable=true;onAvailability(false,'3D graphics could not recover. Return to Study Standard.');}}
@@ -156,7 +156,7 @@ export async function createGpuScene({canvas,labels,layout,signal,onAvailability
    const bw=Math.max(1,Math.round(w*d)),bh=Math.max(1,Math.round(h*d));if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
    const cameraFrame=camera.frame(view,w,h),visuals=crystalPresentation.frame(view,cameraFrame.reduced);const report=engine.draw(cameraFrame,dynamicScene(view,cameraFrame.reduced,visuals,playerPose.frame(view,cameraFrame.reduced)),config);quality.sample(now,view.phase==='playing'&&!view.paused&&!document.hidden,report);if(!reported){reported=true;if(gl.getError()!==gl.NO_ERROR)throw Error('3D rendering failed.');}
    updateLabels(view,visuals,cameraFrame,w,h);
-  }catch{unavailable=true;quality.resetClock();onAvailability(false,'3D rendering failed. Return to Study Standard.');}
+  }catch{if(gl.isContextLost())return;unavailable=true;quality.resetClock();engine?.dispose();engine=null;for(const n of nodes.values())n.hidden=true;onAvailability(false,'3D rendering failed. Return to Study Standard.');}
  }
  return {draw,dispose(){if(closed)return;closed=true;engine?.dispose(gl.isContextLost());engine=null;labels.replaceChildren();nodes.clear();crystalPresentation.clear();}};
 }
