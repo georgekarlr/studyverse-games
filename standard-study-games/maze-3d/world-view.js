@@ -24,6 +24,7 @@ export function createWorldView(canvas){
   if(stroke){rect(w,d,z,stroke);rect(Math.max(.001,w-.018),Math.max(.001,d-.018),z+.000002,color);}else rect(w,d,z,color);
  }
  function box(...args){if(replay('box',args))return;gpu.box(...args);}
+ function model(x,y,z,w,d,h,palette){if(replay('box',[x,y,z,w,d,h,palette]))return;gpu.box(x,y,z,w,d,h,palette,0,true);}
  function shadow(...args){if(replay('shadow',args))return;const [x,y,w,d]=args,points=[];for(let i=0;i<16;i++){const a=i*Math.PI/8;points.push([x+Math.cos(a)*w*.5,y+Math.sin(a)*d*.5,.012]);}gpu.polygon(points,'rgba(0,0,0,.32)');}
  function label(...args){if(replay('label',args))return;if(args[3])labels.push(args);}
  function end(){
@@ -38,5 +39,5 @@ export function createWorldView(canvas){
   calls.length=0;labels.length=0;
  }
  function visible(x,y,margin=2){return Math.abs(x-cx)<=width/(2*scale)+margin&&Math.abs(y-cy)<=height/(1.52*scale)+margin;}
- return {begin,end,ground,box,shadow,label,visible,dispose:()=>gpu.dispose()};
+ return {begin,end,ground,box,model,shadow,label,visible,motion:t=>gpu.motion(t),dispose:()=>gpu.dispose()};
 }

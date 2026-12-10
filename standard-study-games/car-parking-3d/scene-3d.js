@@ -81,9 +81,9 @@ export function createScene3D(canvas){
     const eye=[camera.cam.x-a[0],camera.cam.y-a[1],camera.cam.z-a[2]];
     return n.reduce((sum,value,i)=>sum+value*eye[i],0)>0;
   }
-  function box(car,cx,cy,z,w,l,h,colors){
+  function box(car,cx,cy,z,w,l,h,colors,asset=false){
     const angle=car.heading*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
-    if(gpuActive){gpu.box(car.x+cx*c-cy*s,car.y+cx*s+cy*c,z,w,l,h,colors,angle);return;}
+    if(gpuActive){gpu.box(car.x+cx*c-cy*s,car.y+cx*s+cy*c,z,w,l,h,colors,angle,asset);return;}
     const transform=(x,y,height)=>[car.x+x*c-y*s,car.y+x*s+y*c,height];
     const vertices=[];
     const base=[[-w/2,-l/2],[w/2,-l/2],[w/2,l/2],[-w/2,l/2]];
@@ -115,9 +115,9 @@ export function createScene3D(canvas){
   }
   function model(car,colors,w=50,l=82,visual=null){
     const sx=w/50,sy=l/82;
-    const part=(x,y,z,a,b,h,color)=>box(car,x*sx,y*sy,z,a*sx,b*sy,h,color);
+    const part=(x,y,z,a,b,h,color,asset=false)=>box(car,x*sx,y*sy,z,a*sx,b*sy,h,color,asset);
     for(const x of [-19,19])for(const y of [-25,25]){if(visual)wheel(car,x*sx,y*sy,sx,sy,visual.wheelPhase||0,y<0?(visual.steer||0)*.32:0);else part(x,y,1,12,19,15,palette.rubber);}
-    part(0,0,7,40,82,17,colors);
+    part(0,0,7,40,82,17,colors,true);
     part(0,4,24,33,38,20,palette.glass);
     part(0,5,44,31,28,3,colors);
     for(const x of [-13,13]){part(x,-38,23,9,4,2,palette.light);part(x,38,20,9,4,3,visual?.braking?bright:visual&&car.speed< -2?palette.light:rear);}

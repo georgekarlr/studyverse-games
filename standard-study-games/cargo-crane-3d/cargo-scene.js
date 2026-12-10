@@ -25,9 +25,9 @@ export function createCargoScene(canvas){
     for(const [i,c] of yard.cargo.entries()){
       const p=run.positions.get(c.id);
       if(!p||!view.visible(p.x,p.y))continue;
-      const goal=run.holding===c.id?.66:0;let lift=lifts.get(c.id);if(!lift){lift={z:goal,from:goal,to:goal,t:1};lifts.set(c.id,lift);}if(lift.to!==goal){lift.from=lift.z;lift.to=goal;lift.t=0;}lift.t=reduced?1:Math.min(1,lift.t+dt/.32);lift.z=blend(lift.from,lift.to,ease(lift.t));const z=lift.z;if(run.holding===c.id)hookHeight=z+.43;
+      const goal=run.holding===c.id?.66:0;let lift=lifts.get(c.id);if(!lift){lift={z:goal,from:goal,to:goal,t:1};lifts.set(c.id,lift);}if(lift.to!==goal){lift.from=lift.z;lift.to=goal;lift.t=0;}lift.t=reduced?1:Math.min(1,lift.t+dt/.32);lift.z=blend(lift.from,lift.to,view.motion(lift.t));const z=lift.z;if(run.holding===c.id)hookHeight=z+.43;
       view.shadow(p.x,p.y,.74,.74);
-      const colors=containerColors[i%containerColors.length];view.box(p.x,p.y,z,.69,.69,.43,colors);
+      const colors=containerColors[i%containerColors.length];view.model(p.x,p.y,z,.69,.69,.43,colors);
       for(let rib=-2;rib<=2;rib++)view.box(p.x+rib*.12,p.y+.35,z+.04,.022,.025,.35,[colors[0],colors[2],colors[1]]);
       view.box(p.x,p.y,z+.43,.63,.63,.025,colors);
       view.label(p.x,p.y,z+.47,'C'+c.number);

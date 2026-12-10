@@ -8,7 +8,7 @@ export function createMazeScene(canvas){
     const reduced=instant||reducedMotion();clock+=reduced?0:dt;
     if(!pose||reduced)pose={x:position.x,y:position.y,fromX:position.x,fromY:position.y,toX:position.x,toY:position.y,t:1,dx:0,dy:-1};
     if(pose.toX!==position.x||pose.toY!==position.y){const dx=position.x-pose.toX,dy=position.y-pose.toY;pose={x:pose.toX,y:pose.toY,fromX:pose.toX,fromY:pose.toY,toX:position.x,toY:position.y,t:Math.abs(dx)+Math.abs(dy)===1?0:1,dx,dy};}
-    pose.t=Math.min(1,pose.t+dt/.12);const k=ease(pose.t);pose.x=blend(pose.fromX,pose.toX,k);pose.y=blend(pose.fromY,pose.toY,k);
+    pose.t=Math.min(1,pose.t+dt/.12);const k=view.motion(pose.t);pose.x=blend(pose.fromX,pose.toX,k);pose.y=blend(pose.fromY,pose.toY,k);
     if(!view.begin({x:pose.x,y:pose.y,cell,background:'#091b25'}))return;
     // The procedural terrain, visited cells and collision rules belong to main.js.
     for(let y=0;y<world.size;y++)for(let x=0;x<world.size;x++){
@@ -16,7 +16,7 @@ export function createMazeScene(canvas){
       const [kind,label]=tileView(x,y,false);
       view.ground(x,y,1,1,kind==='start'?'#235d58':kind==='target'?'#734597':kind==='gate'?'#40366c':'#243f49','#152d37');
       if(kind==='stone'||kind==='wall'){
-        view.box(x,y,0,.98,.98,.48,['#a9bac3','#536d7d','#728995']);view.box(x,y,.48,.99,.99,.11,['#b6c5c7','#627b87','#849ba4']);
+        view.model(x,y,0,.98,.98,.48,['#a9bac3','#536d7d','#728995']);view.box(x,y,.48,.99,.99,.11,['#b6c5c7','#627b87','#849ba4']);
       }else if(kind==='gate'||kind==='target'){
         const colors=kind==='target'?['#da9cf8','#8644af','#b777d2']:['#a79bdc','#54477e','#8174b5'];
         view.box(x-.34,y-.26,0,.2,.22,.77,colors);
