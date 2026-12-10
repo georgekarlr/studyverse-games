@@ -1,8 +1,8 @@
 # Boss Arena 3D — asset-based optimization
 ## Implementation plan and living tracker
 
-**Status:** B01 and B03 source complete; B02, B04, B05 and B06 in progress  
-**Progress:** 16 / 40 implementation tasks (40.0%)  
+**Status:** B01, B03, B06 and B07 source complete within documented scope; B02, B04, B05, B08 and B10 in progress  
+**Progress:** 25 / 40 implementation tasks (62.5%)  
 **Target:** `georgekarlr/studyverse-games/stage-1`, `study-session-games/boss-arena-3d`  
 **Baseline:** [0bfec73](https://github.com/georgekarlr/studyverse-games/commit/0bfec7371c1107002477594b631078a10354713b)  
 **Last updated:** 2026-12-10  
@@ -69,7 +69,7 @@ flowchart TD
 
 ### UI details
 
-Maintain the existing HUD, joystick, camera menu, skill controls, guide, pause overlays and official finish/review handoff. Retain Auto/Low/Medium/High/Ultra and reduced motion. Target Low 30 FPS at 60% scale, Medium 30–60 FPS at 80%, High/Ultra up to 60 FPS at 100%; these are proposed presentation targets, not commitments about any device. Auto must consider deliberate frame caps so it does not degrade quality solely because of throttled rendering. Keep the current 2.5M pixel guard unless an explicitly justified replacement is made. If optional assets are absent, use the original renderer and preserve the existing graphics recovery notice. Update the in-game guide only for actual user-visible logic changes.
+Maintain the existing HUD, joystick, camera menu, skill controls, guide, pause overlays and official finish/review handoff. Retain Auto/Low/Medium/High/Ultra and reduced motion. Implemented presentation targets: Low up to 30 FPS at 60% scale, Medium up to 60 FPS at 80%, High/Ultra up to 60 FPS at 100%. These are scheduling targets, not guaranteed achieved FPS on any device. Auto must consider deliberate frame caps so it does not degrade quality solely because of throttled rendering. Keep the current 2.5M pixel guard unless an explicitly justified replacement is made. If optional assets are absent, use the original renderer and preserve the existing graphics recovery notice. Update the in-game guide only for actual user-visible logic changes.
 
 ## 4. Implementation phases
 
@@ -82,11 +82,11 @@ Each phase has four source tasks. Check only completed source requirements; no d
 | B03 | Reusable animation representation | 4/4 |
 | B04 | Environment asset consolidation | 3/4 |
 | B05 | Optimized asset-backed renderer | 1/4 |
-| B06 | Lighting, effects and presentation batching | 1/4 |
-| B07 | Adaptive frame pacing and quality | 0/4 |
-| B08 | Resource ownership and pooling | 0/4 |
+| B06 | Lighting, effects and presentation batching | 4/4 |
+| B07 | Adaptive frame pacing and quality | 4/4 |
+| B08 | Resource ownership and pooling | 1/4 |
 | B09 | Gameplay and study invariants | 0/4 |
-| B10 | Documentation and source closure | 0/4 |
+| B10 | Documentation and source closure | 1/4 |
 
 ### B01 — Audit
 - [x] B01.01 Inventory current mesh/shader/renderer and quality code.
@@ -120,19 +120,19 @@ Each phase has four source tasks. Check only completed source requirements; no d
 
 ### B06 — Effects
 - [x] B06.01 Reduce redundant normal-matrix work with equivalent transforms.
-- [ ] B06.02 Batch compatible decorative particles and project visuals.
-- [ ] B06.03 Reuse effects geometry and preserve all visual signals and transparency ordering.
-- [ ] B06.04 Retain current reduced-motion and graphics quality behavior; record source-level cost reductions.
+- [x] B06.02 Batch compatible decorative particles and project visuals.
+- [x] B06.03 Reuse effects geometry and preserve all visual signals and transparency ordering.
+- [x] B06.04 Retain current reduced-motion and graphics quality behavior; record source-level cost reductions.
 
 ### B07 — Frame pacing
-- [ ] B07.01 Decouple rendering cadence from existing simulation updates.
-- [ ] B07.02 Add frame-budget-aware quality adaptation and resolution bounds.
-- [ ] B07.03 Avoid redundant HUD writes and inactive frame work.
-- [ ] B07.04 Retain resize, orientation, focus/visibility, menus and camera controls.
+- [x] B07.01 Decouple rendering cadence from existing simulation updates.
+- [x] B07.02 Add frame-budget-aware quality adaptation and resolution bounds.
+- [x] B07.03 Avoid redundant HUD writes and inactive frame work.
+- [x] B07.04 Retain resize, orientation, focus/visibility, menus and camera controls.
 
 ### B08 — Resources
 - [ ] B08.01 Track asset, GPU, audio and listener ownership with composable lifecycle helpers.
-- [ ] B08.02 Reuse temporary allocations and bounded effect objects where useful.
+- [x] B08.02 Reuse temporary allocations and bounded effect objects where useful.
 - [ ] B08.03 Abort pending reads, release guest URLs and dispose GPU objects on teardown.
 - [ ] B08.04 Recover context loss without resetting study or encounter state.
 
@@ -143,7 +143,7 @@ Each phase has four source tasks. Check only completed source requirements; no d
 - [ ] B09.04 Reconcile all graphics quality options and fallback against existing controls/UI.
 
 ### B10 — Closure
-- [ ] B10.01 Update in-game guide for actual changed presentation behavior only.
+- [x] B10.01 Update in-game guide for actual changed presentation behavior only.
 - [ ] B10.02 Document asset preparation, generated resources, import instructions and supported formats.
 - [ ] B10.03 Record source improvements and unresolved device/runtime limitations, without invented benchmarks.
 - [ ] B10.04 Reconcile tracker, direct commit links, changed paths and remaining work.
@@ -179,6 +179,15 @@ Layout bounds: 96 parts, 65,535 vertices, 16 cached layouts total and 8 MiB cach
 - Batched normals use an inverse-transpose matrix prepared once per part on the CPU. The normal matrix columns are uploaded with the model/material block; the batched vertex shader no longer calculates a matrix inverse per vertex. Non-finite or singular transforms reject batching and use the previous draw path. The original single and static-instanced shader still computes its original inverse-transpose. The new uniform block is 13.5 KiB, below WebGL2's minimum 16 KiB block capacity; actual shader linking and numerical visual parity remain unverified.
 - Cache entry count was expanded to 16 for the additional pillar layouts, while retaining the same 8 MiB geometry-byte limit. Ordered actor command array is reused; per-command allocations and full uniform block upload still occur. Per-pillar draw submissions and per-vertex inverses are reduced on the eligible batched path; no measured performance gain is claimed.
 
+### Effect batching and presentation pacing (B06 / B07)
+
+- The original opaque visual commands now use ordered batches for project visuals, warning and charging indicators, familiars and radiance effects. Batches split at 96 parts; unsupported layouts use the existing single-draw path. A reusable capture array and up to 192 pooled command records reduce allocation churn. Temporary transform arrays and cache misses remain. The two transparent domes retain their sorted, depth-write-disabled blend pass.
+- Ambient particles retain the original ball geometry, positions, scale, material, animation and counts (High 19, Ultra 38; disabled for Low/Medium or reduced motion). An instanced draw streams only up to 2,432 bytes of matrix data for 38 particles; it does not duplicate sphere vertices in the consolidated cache. GPU objects are disposed by the existing renderer lifecycle.
+- `arena-frame-pacing.js` provides presentation deadlines independent of the original RAF simulation updates and dt bound. Low targets 30 FPS; Medium/High/Ultra target 60 FPS; inactive visible views retain 125 ms cadence. Missed deadlines skip presentations instead of issuing catch-up renders. No rendering while document hidden. Visibility, quality change, reduced motion and graphics restoration invalidate presentation deadlines. Camera and viewport sizing retain existing behavior, with redraw on the next eligible presentation.
+- Auto still observes RAF intervals rather than the intentionally capped presentation rate, adding a conservative CPU submission-duration heuristic. This is not GPU timing, and no actual FPS or battery benefit is established. The 2.5M-pixel cap and original resolution scales remain unchanged.
+- Continuous HUD refresh is throttled to approximately 30 Hz, subject to display cadence; phase/blocking changes and existing explicit action/host callbacks update immediately. Hidden tabs skip periodic HUD writes. Simulation, host submission and handoff timing are unchanged. The in-game graphics guide reflects the implemented frame targets.
+- Known limits: the opaque effect layout cache can churn for changing effect counts; WebGL allocation errors and device behavior have not been exercised; frame cadence may not achieve the target. Further static consolidation, persisted assembled asset generation and comprehensive lifecycle ownership remain open.
+
 ## 6. Progress ledger
 
 | Date | Tasks | Commit | Status |
@@ -190,6 +199,9 @@ Layout bounds: 96 parts, 65,535 vertices, 16 cached layouts total and 8 MiB cach
 | 2026-12-10 | B03.01–B03.04 | [469bb76](https://github.com/georgekarlr/studyverse-games/commit/469bb76a4af5c1d6ee9a986e1d76a93e0346490d) | Reusable original scalar pose clips, exact continuous interpolation, reusable cast target, immutable quality budgets and reused left gait samples. Existing guardian formulas and state blends retained. Source only. |
 | 2026-12-10 | B04.01, B04.03, B04.04, B06.01 | [79db0db](https://github.com/georgekarlr/studyverse-games/commit/79db0db3b3e47208c94085e85017344e0c41caaa) | Extracted environment definitions, ordered visibility-filtered pillar batching, CPU inverse-transpose normal palette for rigid batches. Original fallback and existing static instances retained. Source only. |
 
+| 2026-12-10 | B06.02–B06.04, B08.02 | [feeba88](https://github.com/georgekarlr/studyverse-games/commit/feeba886f93c7f8980b94df5e7c3a63f83a40a5f) | Ordered opaque effect batches, original-sphere particle instancing, bounded command reuse, unchanged transparent pass. Source only. |
+| 2026-12-10 | B07.01–B07.04, B10.01 | [1cb06a7](https://github.com/georgekarlr/studyverse-games/commit/1cb06a752317ec5d3cd5147ff0c304a2f75ec6e2) | Independent frame pacing and HUD refresh, CPU submission heuristic, visibility/graphics reset and updated in-game graphics guide. Source only. |
+
 ## 7. Risks and open decisions
 
 - Native narrow GLB reader and GPU rigid-part assembly are implemented. Asset validity in StudyVerse's actual strict Session decoder, shader compilation and visual equivalence are unverified. Persisted fully assembled character models and reusable animation clips remain open.
@@ -199,4 +211,4 @@ Layout bounds: 96 parts, 65,535 vertices, 16 cached layouts total and 8 MiB cach
 - The production app's existing CAS ownership/GC concurrency limitations remain a separate maintenance concern; do not change app storage from this game project.
 - Actual device FPS, memory pressure, browser import and deployment have not been measured. Keep original source and fallback.
 
-**Next:** B02.03 reproducible consolidated character assets (current consolidated layouts are generated at runtime, not exported as assembled character GLBs); B04.02 additional static consolidation, B05 renderer integration and B06 effect batching. Then independent render pacing and resource lifecycle. Retain exact original silhouettes and no aesthetic redesign.
+**Next:** B02.03 reproducible consolidated character assets (current consolidated layouts are generated at runtime, not exported as assembled character GLBs); B04.02 additional static consolidation, B05 renderer closure, B08 lifecycle, B09 invariant review and B10 documentation closure. Retain original silhouettes and no aesthetic redesign.
