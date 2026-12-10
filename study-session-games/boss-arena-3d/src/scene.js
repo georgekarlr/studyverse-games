@@ -15,7 +15,7 @@ import {createGpuScope,assertGpuUpload} from './arena-gpu-scope.js';
 import {createBakedLayoutSource} from './arena-baked-layouts.js';
 import {createGpuPerformance} from './arena-gpu-performance.js';
 import {createFrustum,sceneryBounds} from './arena-visibility.js';
-import {buildOrnamentMeshes,loadOrnamentMeshes} from './arena-detail-assets.js';
+import {buildOrnamentMeshes,loadOrnamentMeshes,ornamentMeshesMatch} from './arena-detail-assets.js';
 import {createMaterialDetail,readMaterialDetail} from './arena-material-atlas.js';
 const VERTEX=`#version 300 es
 precision highp float;
@@ -138,7 +138,7 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
     if(!commands.length)return;
     let drawn=false;
     if(rigBatch&&commands.length>1){
-      try{drawn=rigBatch.draw(commands,vp,eye,{immutable,assetGroup,detailStrength:budget.materialStrength});}catch{rigBatch.dispose();rigBatch=null;}
+      try{drawn=rigBatch.draw(commands,vp,eye,{immutable,assetGroup});}catch{rigBatch.dispose();rigBatch=null;rigProgram=null;}
       // Rebind the original pipeline even after a failed batch allocation.
       gl.useProgram(p);gl.bindVertexArray(null);boundVao=null;materialKey='';gl.uniform1i(uniforms.instanced,0);
     }
@@ -191,7 +191,7 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
     const placement=cameraPlacement(camera,anchor,boss,canvas.clientWidth<canvas.clientHeight,framing);eye=placement.eye;const target=placement.target;
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);frustum.update(vp);
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);boundVao=null;materialKey='';gl.uniform1i(uniforms.instanced,0);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);
-    if(rigProgram){gl.useProgram(rigProgram);detailMap.bind(rigProgram,budget.materialStrength);gl.useProgram(p);}
+    if(rigBatch&&rigProgram){rigBatch.setQuality(quality);gl.useProgram(rigProgram);detailMap.bind(rigProgram,budget.materialStrength);gl.useProgram(p);}
     // Clear color is the entire exterior backdrop: no sky mesh or outside scenery.
     for(const b of batches){if(b.s.detail>budget.detail)continue;if(!frustum.visible(b.bounds)){metrics.cull(b.count||b.fallback.length);continue;}
       if(b.fallback){gl.uniform1i(uniforms.instanced,0);for(const s of b.fallback)draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);continue;}
@@ -205,7 +205,7 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
       drawOrdered(group.commands[budget.detail],true);
     }
     const guardianPhase=world.phase===2||world.phase===3?world.phase:1;
-    if(rigBatch){layoutSource.selectPhase(guardianPhase);rigBatch.setQuality(quality);}
+    if(rigBatch)layoutSource.selectPhase(guardianPhase);
     captureOpaque(()=>guardian(boss,t,!settings.eligible,world),guardianPhase);
     captureOpaque(()=>hero(player,t,world),'hero');
     const ga=world.guardianAction,magicColor=world.phase===3?'gold':world.phase===2?'violet':[1,.38,.08],magicAccent=world.phase===3?'ivory':world.phase===2?'ice':[1,.85,.30];
@@ -238,7 +238,7 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
     }finally{metrics.end({width:w,height:h,quality,layoutBytes:rigBatch?.cacheBytes()??0});}
   }
   let closed=false;
-  return {render,performance:metrics.view,useMaterialDetail(bytes){if(!closed)detailMap.upload(bytes);},useAuthoredMeshes(next){if(!closed)Object.assign(geometry,next);},dispose({lost=false}={}){if(closed)return;closed=true;metrics.dispose(lost);rigBatch?.dispose({lost});rigBatch=null;commandPool.length=0;actorCommands.length=0;scope.dispose({lost});}};
+  return {render,performance:metrics.view,useMaterialDetail(bytes){if(!closed)detailMap.upload(bytes);},useOrnamentMeshes(next){if(!closed)Object.assign(geometry,next);},useAuthoredMeshes(next){if(!closed)Object.assign(geometry,next);},dispose({lost=false}={}){if(closed)return;closed=true;metrics.dispose(lost);rigBatch?.dispose({lost});rigBatch=null;commandPool.length=0;actorCommands.length=0;scope.dispose({lost});}};
   }catch(error){metrics.dispose();rigBatch?.dispose();scope.dispose();throw error;}
 }
 
@@ -249,8 +249,8 @@ export function createScene(canvas,onLost,onContext=()=>{}){
  const assetAbort=new AbortController();
  // Start immediately with exact procedural geometry; validated equivalent assets feed future layouts and restoration.
  void loadRigidMeshLibrary(authored,assetAbort.signal).then(meshes=>{if(!disposed&&meshes){authored=meshes;renderer?.useAuthoredMeshes(meshes);}}).catch(()=>{});
- // The optional baked ornament asset supplies subsequent renderer generations; current GPU geometry stays stable.
- void loadOrnamentMeshes(assetAbort.signal).then(meshes=>{if(!disposed&&meshes)ornaments=meshes;}).catch(()=>{});
+ // Identical baked geometry replaces CPU-side source for subsequent rigid layouts and context restoration.
+ void loadOrnamentMeshes(assetAbort.signal).then(meshes=>{if(!disposed&&meshes&&ornamentMeshesMatch(ornaments,meshes)){ornaments=meshes;renderer?.useOrnamentMeshes(meshes);}}).catch(()=>{});
  void readMaterialDetail(assetAbort.signal).then(bytes=>{if(!disposed&&bytes){materialBytes=bytes;renderer?.useMaterialDetail(bytes);}}).catch(()=>{});
  const lose=e=>{e.preventDefault();if(disposed||lost)return;lost=true;renderer?.dispose({lost:true});renderer=null;onContext(true);};
  const restore=()=>{if(disposed||!lost)return;try{renderer=createRenderer(canvas,authored,layoutSource,ornaments,materialBytes);lost=false;onContext(false);}catch(e){onLost(e instanceof Error?e.message:'Arena graphics could not recover.');}};

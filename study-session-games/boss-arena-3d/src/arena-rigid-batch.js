@@ -52,7 +52,7 @@ export function createRigidBatchRenderer(gl,program,geometry,palette,layoutSourc
  const uniforms={vp:gl.getUniformLocation(program,'vp'),eye:gl.getUniformLocation(program,'eye')};
  const scope=createGpuScope(gl);
  const staging=new Float32Array(bytes/4),cache=new Map(),staticBlocks=new Map();
- let cacheBytes=0,disposed=false,buffer,cacheBudget=16*1024*1024,layoutBudget=32;
+ let cacheBytes=0,disposed=false,buffer,cacheBudget=16*1024*1024,layoutBudget=32,lastQuality=null;
  try{
    buffer=scope.buffer();gl.uniformBlockBinding(program,block,0);gl.bindBuffer(gl.UNIFORM_BUFFER,buffer);gl.bufferData(gl.UNIFORM_BUFFER,bytes,gl.DYNAMIC_DRAW);assertGpuUpload(gl,'Rigid uniform buffer');
  }catch(error){scope.dispose();throw error;}
@@ -121,5 +121,5 @@ export function createRigidBatchRenderer(gl,program,geometry,palette,layoutSourc
    gl.bindVertexArray(null);gl.bindBufferBase(gl.UNIFORM_BUFFER,0,null);gl.bindBuffer(gl.UNIFORM_BUFFER,null);
    return true;
  }
- return {draw,cacheBytes:()=>cacheBytes,setQuality(quality){const bytes=quality==='Low'?8:quality==='Medium'?12:quality==='Ultra'?32:20;cacheBudget=Math.min(MAX_CACHE_BYTES,bytes*1024*1024);layoutBudget=Math.min(MAX_LAYOUTS,quality==='Low'?16:quality==='Medium'?24:48);while(cache.size>layoutBudget||cacheBytes>cacheBudget){const key=cache.keys().next().value;if(key===undefined)break;release(cache.get(key));cache.delete(key);}},dispose({lost=false}={}){if(disposed)return;disposed=true;cache.clear();staticBlocks.clear();cacheBytes=0;scope.dispose({lost});if(!lost)gl.deleteProgram(program);}};
+ return {draw,cacheBytes:()=>cacheBytes,setQuality(quality){if(quality===lastQuality)return;lastQuality=quality;const bytes=quality==='Low'?8:quality==='Medium'?12:quality==='Ultra'?32:20;cacheBudget=Math.min(MAX_CACHE_BYTES,bytes*1024*1024);layoutBudget=Math.min(MAX_LAYOUTS,quality==='Low'?16:quality==='Medium'?24:48);while(cache.size>layoutBudget||cacheBytes>cacheBudget){const key=cache.keys().next().value;if(key===undefined)break;release(cache.get(key));cache.delete(key);}},dispose({lost=false}={}){if(disposed)return;disposed=true;cache.clear();staticBlocks.clear();cacheBytes=0;scope.dispose({lost});if(!lost)gl.deleteProgram(program);}};
 }

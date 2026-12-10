@@ -37,6 +37,9 @@ export function decodeOrnamentMeshes(buffer){
  if(at!==buffer.byteLength)throw Error('Unexpected ornament data.');
  return out;
 }
+export function ornamentMeshesMatch(original,next){
+ return IDS.every(id=>{const a=original[id],b=next[id];return a.vertices.length===b.vertices.length&&a.indices.length===b.indices.length&&a.vertices.every((v,i)=>Math.abs(v-b.vertices[i])<2e-7)&&a.indices.every((v,i)=>v===b.indices[i]);});
+}
 export async function loadOrnamentMeshes(signal){
  const api=window.StudyVerseAssets;
  if(!api?.has?.(PATH)||typeof api.readArrayBuffer!=='function')return null;
