@@ -10,18 +10,21 @@ export function createTemple(layout){
  add('plinth','slate',0,-.55,0,r+.3,.54,r+.3,0,0,.12,0);
  // Circular top extends beyond the octagonal base, with a gold rim and slate inlays.
  add('disc','stone',0,0,0,r,1,r,0,0,.1,0);
+ for(let i=0;i<24;i++){const a=i*Math.PI/12,rr=r-.65;add('reliefSeal','gold',Math.cos(a)*rr,.033,Math.sin(a)*rr,.23,.022,.23,a,.04,.6,1);}
  for(const v of [3.0,layout.waveRadius,r-.15])add('ring',v===layout.waveRadius?'violet':'gold',0,.025,0,v,.16,v,0,v===layout.waveRadius?.32:.08,.55,1);
  for(let i=0;i<16;i++){
   const a=i*Math.PI/8,x=Math.cos(a)*(r+.65),z=Math.sin(a)*(r+.65),h=i%2?2.2:3.1;
   add('plinth','gold',x,.16,z,.65,.16,.65,a,0,.65,1);
-  add('column','slate',x,h*.5+.25,z,.37,h*.5,.37,a,0,.15,0);
+  add('templeColumn','slate',x,h*.5+.25,z,.44,h*.5,.44,a,0,.22,0);
+  add('reliefSeal','gold',x,h*.67,z,.47,.045,.47,a,0,.75,1);
   for(const y of [.43,h*.65,h+.18])add('plinth','gold',x,y,z,.48,.09,.48,a,0,.7,1);
   add('crystal',i%4===0?'violet':'ice',x,h+.58,z,.17,.37,.17,a,.62,.2,3);
   const b=a+.12;add('facet','gold',Math.cos(b)*(r-2),.045,Math.sin(b)*(r-2),.16,.035,.52,-b,0,.6,1);
  }
- add('plinth','gold',0,.18,0,1.44,.18,1.44,0,0,.7,1);
+ add('altarCrown','gold',0,.26,0,1.44,.26,1.44,0,0,.7,1);
+ add('reliefSeal','silver',0,.56,0,1.15,.055,1.15,0,0,.75,1);
  add('plinth','slate',0,.48,0,.83,.25,.83,Math.PI/8,0,.4,0);
- add('crystal','ice',0,1.17,0,.34,.68,.34,Math.PI/8,.7,.3,3);
+ add('answerGem','ice',0,1.17,0,.34,.68,.34,Math.PI/8,.7,.3,3);
  add('ring','ice',0,.77,0,.9,.16,.9,0,.4,.3,3);
  return commands;
 }
@@ -30,9 +33,9 @@ export function dynamicScene(view,reduced=false,crystalVisuals=[]){
  const pose=playerPose(p,reduced),held=view.crystals.some(c=>c.owner==='player');
  const actor=(mesh,color,dx,y,dz,sx,sy,sz,glow=0,metal=.3,pitch=0)=>add(mesh,color,p.x+dx*Math.cos(a)+dz*Math.sin(a),y+pose.body,p.z-dx*Math.sin(a)+dz*Math.cos(a),sx,sy,sz,a,glow,metal,2,pitch);
  add('disc','dark',p.x,.008,p.z,.52,1,.34,0,0,0,0);
- actor('chest','indigo',0,.98,0,.29,.36,.19,0,.3,pose.lean);
+ actor('heroCuirass','indigo',0,.98,0,.29,.36,.19,0,.3,pose.lean);
  actor('guardianPlate','gold',0,1.08,.12,.28,.27,.09,0,.8,pose.lean);
- actor('helmet','gold',0,1.49,0,.22,.24,.21,0,.75);
+ actor('heroHelm','gold',0,1.49,0,.22,.24,.21,0,.75);
  actor('facet','ice',0,1.49,.19,.13,.035,.035,.65,.2);
  for(const side of [-1,1]){
   const leg=side*pose.leg,arm=held?-.30:side*-pose.arm,lift=Math.max(0,side*pose.stride)*pose.footLift;
@@ -43,7 +46,7 @@ export function dynamicScene(view,reduced=false,crystalVisuals=[]){
  }
  if(!reduced)for(const e of p.effects){const t=1-e.remaining/e.life,r=.42+t*(e.kind==='blink'?1.05:.6);add('ring',e.kind==='blink'?'violet':'ice',e.x,.055,e.z,r,.35,r,0,.8*(1-t),.3,3);}
  const guardian=view.hazards.guardian;
- add('guardianPlate','gold',guardian.x,1.25,guardian.z,.62,.65,.42,0,0,.75,2);
+ add('guardianCarapace','gold',guardian.x,1.25,guardian.z,.62,.65,.42,0,0,.75,2);
  add('guardianCrown','gold',guardian.x,2.11,guardian.z,.38,.45,.34,0,0,.7,2);
  add('crystal','ice',guardian.x,1.35,guardian.z+.42,.17,.28,.09,0,.7,.35,3);
  for(const side of [-1,1])add('shoulder','gold',guardian.x+side*.77,1.42,guardian.z,.27,.3,.34,0,0,.6,2);
@@ -55,7 +58,7 @@ export function dynamicScene(view,reduced=false,crystalVisuals=[]){
    if(aimed)add('ring','ice',ground.x,.025,ground.z,.65,.34,.65,0,.95,.3,3);
    else if(!crystal.pickupReady)add('ring','gold',ground.x,.025,ground.z,.46,.24,.46,0,.50,.3,1);
   }
-  add('crystal','ice',crystal.x,crystal.y,crystal.z,crystal.sx,crystal.sy,crystal.sz,crystal.angle,aimed?.9:.55,.30,3);
+  add('answerGem','ice',crystal.x,crystal.y,crystal.z,crystal.sx,crystal.sy,crystal.sz,crystal.angle,aimed?.9:.55,.30,3);
  }
  if(target?.kind==='deposit'||target?.kind==='manage')add('ring','ice',0,.045,0,1.94,.28,1.94,0,.9,.3,3);
  renderHazards(view,reduced,add);renderWraith(view,reduced,add);

@@ -39,6 +39,7 @@ export function decodeMeshLibrary(buffer,names){
 }
 
 const RIG=['helmet','chest','shoulder','greave','guardianCrown','guardianPlate','plinth','crystal'],TEMPLE=['disc','ring','column','facet'];
+const DETAIL=["wraithCowl","wraithCowlLow","wraithMantle","wraithMantleLow","wraithSleeve","wraithSleeveLow","heroCuirass","heroCuirassLow","heroHelm","heroHelmLow","guardianCarapace","guardianCarapaceLow","templeColumn","templeColumnLow","altarCrown","altarCrownLow","reliefSeal","reliefSealLow","answerGem","answerGemLow"];
 async function read(path,limit,signal){
  if(signal.aborted)throw Error('Graphics loading cancelled.');
  const api=window.StudyVerseAssets;let value;
@@ -56,6 +57,7 @@ async function read(path,limit,signal){
 export async function loadArenaAssets(signal){
  const rig=decodeMeshLibrary(await read('assets/rig-mesh-library.glb',512*1024,signal),RIG);
  const temple=decodeMeshLibrary(await read('assets/temple-mesh-library.glb',512*1024,signal),TEMPLE);
+ const detail=decodeMeshLibrary(await read('assets/crystal-detail.glb',512*1024,signal),DETAIL);
  const material=await read('assets/celestial-material-array.bin',262144,signal);if(material.byteLength!==262144)throw Error('Incomplete arena materials.');
- return {meshes:{...rig,...temple},material:new Uint8Array(material)};
+ return {meshes:{...rig,...temple,...detail},material:new Uint8Array(material)};
 }
