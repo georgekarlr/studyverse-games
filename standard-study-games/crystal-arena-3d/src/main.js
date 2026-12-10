@@ -9,12 +9,13 @@ import {createArenaCamera} from './rendering/camera.js';
 import {createArenaAudio} from './audio/arena-audio.js';
 import {createSceneCues} from './audio/scene-cues.js';
 import {createUiPreferences} from './ui/preferences.js';
+import {createGraphicsQuality} from './rendering/graphics-quality.js';
 const root=document.querySelector('.ca-game'),field=root.querySelector('.ca-world'),abort=new AbortController(),signal=abort.signal;
-const session=createStudyContract(window.GameSDK?.module),hud=createHud(root),camera=createArenaCamera(),audio=createArenaAudio(signal),sceneCues=createSceneCues(audio),preferences=createUiPreferences(root);
+const session=createStudyContract(window.GameSDK?.module),hud=createHud(root),camera=createArenaCamera(),audio=createArenaAudio(signal),sceneCues=createSceneCues(audio),preferences=createUiPreferences(root),quality=createGraphicsQuality();
 let state=null,controls=null,controller=null,renderer=null,item=null,disposed=false,hidden=document.hidden,exitPending=false,graphicsBlocked=true;
 const ui=name=>root.querySelector('[data-ui="'+name+'"]');
 const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal});
-function updatePause(){if(state)state.pause(hidden||dialogs.isOpen()||exitPending||graphicsBlocked);controls?.release();controller?.resetClock();audio.pause(!state?.active());}
+function updatePause(){if(state)state.pause(hidden||dialogs.isOpen()||exitPending||graphicsBlocked);controls?.release();controller?.resetClock();quality.resetClock();audio.pause(!state?.active());}
 const dialogs=createDialogs(root,{onOpen:updatePause,onClose:updatePause,onExit:exit,signal});
 function openQuestion(){if(item&&state)dialogs.question(item,state);}
 function useSkill(kind){if(!state?.active()||!state.useSkill(kind))return;audio.play(kind);controller?.invalidate();hud.render(state);}
@@ -37,7 +38,7 @@ listen(window,'pagehide',e=>{if(e.persisted){hidden=true;updatePause();}else dis
 listen(window,'pageshow',()=>{hidden=document.hidden;updatePause();});
 listen(document,'visibilitychange',()=>{hidden=document.hidden;updatePause();});
 listen(root,'pointerdown',()=>audio.unlock());listen(root,'keydown',()=>audio.unlock());
-listen(ui('settings'),'click',()=>dialogs.settings(session.hosted,camera,patch=>{camera.set(patch);controller?.invalidate();},audio,preferences));
+listen(ui('settings'),'click',()=>dialogs.settings(session.hosted,camera,patch=>{camera.set(patch);controller?.invalidate();},audio,preferences,quality,()=>controller?.invalidate()));
 for(const k of ['dash','blink'])listen(ui(k),'click',()=>useSkill(k));
 listen(ui('question'),'click',openQuestion);
 listen(ui('collection'),'click',()=>{if(state)dialogs.collection(state);});
@@ -47,9 +48,9 @@ ui('question').disabled=ui('collection').disabled=true;
 async function start(){
  try{
   item=await session.load();if(disposed||!root.isConnected)return;
-  state=createArenaState(item);updatePause();renderer=await createGpuScene({canvas:root.querySelector('canvas'),labels:root.querySelector('[data-world-labels]'),layout:state.layout,signal,camera,onAvailability(ok,message){graphicsBlocked=!ok;updatePause();controller?.invalidate();hud.announce(message);}});if(disposed||!root.isConnected){renderer.dispose();return;}graphicsBlocked=false;
+  state=createArenaState(item);updatePause();renderer=await createGpuScene({canvas:root.querySelector('canvas'),labels:root.querySelector('[data-world-labels]'),layout:state.layout,signal,camera,quality,onAvailability(ok,message){graphicsBlocked=!ok;updatePause();controller?.invalidate();hud.announce(message);}});if(disposed||!root.isConnected){renderer.dispose();return;}graphicsBlocked=false;
   controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onSelect:select,onQuestion:openQuestion,onSkill:useSkill,enabled:()=>state.active()&&!hidden,signal});
-  controller=createArenaController({state,draw:renderer.draw,onFrame:()=>{hud.render(state);sceneCues.frame(state.view());for(const e of state.drainEvents()){sceneCues.event(e);if(e.kind==='wraith-stolen')hud.announce('Wraith · Crystal '+e.letter+' stolen.');else if(e.kind==='wraith-relocated')hud.announce('Wraith · Crystal '+e.letter+' relocated.');else if(e.kind==='wraith-appeared'||e.kind==='wraith-hidden'){/* compact countdown already shows cycle */}else{const source=e.kind==='wave'?'Energy wave':e.kind==='wraith'?'Wraith':'Fireball';hud.announce(e.letter?source+' · Crystal '+e.letter+' dropped.':source+' · Recover and keep moving.');}}},onDisconnect:dispose,root});
+  controller=createArenaController({state,draw:renderer.draw,onFrame:view=>{hud.render(state);sceneCues.frame(view);for(const e of state.drainEvents()){sceneCues.event(e);if(e.kind==='wraith-stolen')hud.announce('Wraith · Crystal '+e.letter+' stolen.');else if(e.kind==='wraith-relocated')hud.announce('Wraith · Crystal '+e.letter+' relocated.');else if(e.kind==='wraith-appeared'||e.kind==='wraith-hidden'){/* compact countdown already shows cycle */}else{const source=e.kind==='wave'?'Energy wave':e.kind==='wraith'?'Wraith':'Fireball';hud.announce(e.letter?source+' · Crystal '+e.letter+' dropped.':source+' · Recover and keep moving.');}}},onDisconnect:dispose,root});
   ui('question').disabled=ui('collection').disabled=false;dialogs.question(item,state,true);updatePause();controller.start();hud.announce(session.hosted?'Collect crystals inside the marked region and deposit them at the core.':'Sample round · No grade. Collect crystals and deposit them at the core.');
  }catch(e){if(!disposed){graphicsBlocked=true;updatePause();const message=e instanceof Error?e.message:'Could not prepare the 3D arena.';hud.announce(message);dialogs.result(message);}}
 }

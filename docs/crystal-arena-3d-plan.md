@@ -33,9 +33,10 @@ Simulation-time blended rigid joint curves for running, carrying, dash and recov
 ## Phase 9 (implemented on feature branch)
 Preserved four-corner HUD with safe-area-aware widths, responsive touch targets, neutral contextual highlights, stable selected-letter strip and descriptive accessibility labels. Added session-local touch size, reading size and high-contrast options in grouped settings; retained reduced motion. Question opens paused on entry so reading consumes no encounter time. Review repeats the question, lists deposited answers and locks controls while submitting; modal focus restoration returns to the arena if the original control is unavailable. No difficulty or encounter changes. Touch size is constrained on short landscape screens to avoid overlap. No tests, CI, benchmarks or device verification.
 
+## Phase 10 (implemented on feature branch)
+Render-only quality controller with Auto/Low/Medium/High/Ultra, bounded resolution, sustained-pressure adaptation, projected-size authored LOD for dynamic meshes and preset-based static LOD, conservative frustum bounds, static instance caching, reusable dynamic and offscreen-shadow batches, on-demand GPU mesh residency and 180-rendered-frame eviction. Preserve offscreen shadow casters when refreshing the depth map. Low disables dynamic shadows; Medium uses 512-square single-sample shadows every other rendered frame, High 1024-square PCF and Ultra 1536-square PCF. Optional asynchronous GPU timer query, diagnostics for estimated FPS, GPU/CPU submission time, draw calls, submitted triangles, culling, simplified instances, resolution and tracked buffer/texture memory (not total GPU memory). Controller shares one read-only frame snapshot with scene cues. Mandatory WebGL2 and all graphics assets remain unchanged; no alternate renderer. Quality settings are session-local, no measured performance claim, no tests, CI, benchmarks or device verification.
+
 ## Remaining phases
-8. Animated character/effect presentation and optional offline audio.
-10. GPU batching, authored LOD, adaptive resolution, resource lifecycle and diagnostics.
 11. Host integration review, independent packaging and user documentation.
 
 ## Invariants / causes and solutions
