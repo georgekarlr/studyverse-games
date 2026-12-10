@@ -1,4 +1,4 @@
-import {playerPose} from './player-pose.js';
+import {renderAmbient,renderMobility,renderTransfer} from './presentation-effects.js';
 import {renderHazards} from './hazard-visuals.js';
 import {renderWraith} from './wraith-visuals.js';
 // Immutable celestial architecture plus dynamic character/crystal commands.
@@ -28,28 +28,35 @@ export function createTemple(layout){
  add('ring','ice',0,.77,0,.9,.16,.9,0,.4,.3,3);
  return commands;
 }
-export function dynamicScene(view,reduced=false,crystalVisuals=[]){
+export function dynamicScene(view,reduced=false,crystalVisuals=[],pose){
  const c=[],add=(...a)=>c.push(cmd(...a)),p=view.player,a=p.heading;
- const pose=playerPose(p,reduced),held=view.crystals.some(c=>c.owner==='player');
+ const held=view.crystals.some(c=>c.owner==='player');
  const actor=(mesh,color,dx,y,dz,sx,sy,sz,glow=0,metal=.3,pitch=0)=>add(mesh,color,p.x+dx*Math.cos(a)+dz*Math.sin(a),y+pose.body,p.z-dx*Math.sin(a)+dz*Math.cos(a),sx,sy,sz,a,glow,metal,2,pitch);
  add('disc','dark',p.x,.008,p.z,.52,1,.34,0,0,0,0);
  actor('heroCuirass','indigo',0,.98,0,.29,.36,.19,0,.3,pose.lean);
  actor('guardianPlate','gold',0,1.08,.12,.28,.27,.09,0,.8,pose.lean);
  actor('heroHelm','gold',0,1.49,0,.22,.24,.21,0,.75);
  actor('facet','ice',0,1.49,.19,.13,.035,.035,.65,.2);
- for(const side of [-1,1]){
-  const leg=side*pose.leg,arm=held?-.30:side*-pose.arm,lift=Math.max(0,side*pose.stride)*pose.footLift;
-  actor('shoulder','gold',side*.36,1.16,0,.17,.16,.19,0,.7,arm);
-  actor('greave','slate',side*.34,.82,-Math.sin(arm)*.17,.105,.25,.105,0,.3,arm);
-  actor('greave','gold',side*.14,.34+lift,Math.sin(leg)*.27,.13,.31,.15,0,.6,leg);
-  actor('plinth','slate',side*.14,.09+lift,Math.sin(leg)*.38+.09,.14,.08,.22,0,.3);
+ for(const limb of pose.arms){
+  const {side,shoulder,elbow}=limb,sy=1.18,sz=0,upper=.23,lower=.21;
+  const ey=sy-upper*Math.cos(shoulder),ez=sz-upper*Math.sin(shoulder),angle=shoulder-elbow;
+  actor('shoulder','gold',side*.35,sy,sz,.16,.15,.18,0,.7,shoulder);
+  actor('greave','slate',side*.36,(sy+ey)*.5,(sz+ez)*.5,.10,upper*.62,.105,0,.3,shoulder);
+  actor('greave','gold',side*.36,ey-lower*Math.cos(angle)*.5,ez-lower*Math.sin(angle)*.5,.09,lower*.61,.10,0,.6,angle);
  }
- if(!reduced)for(const e of p.effects){const t=1-e.remaining/e.life,r=.42+t*(e.kind==='blink'?1.05:.6);add('ring',e.kind==='blink'?'violet':'ice',e.x,.055,e.z,r,.35,r,0,.8*(1-t),.3,3);}
+ for(const limb of pose.legs){
+  const {side,thigh,knee,lift}=limb,hip=.73,upper=.31,lower=.30,ky=hip-upper*Math.cos(thigh),kz=-upper*Math.sin(thigh),ankle=thigh+knee;
+  actor('greave','slate',side*.14,(hip+ky)*.5,kz*.5,.12,upper*.63,.14,0,.3,thigh);
+  actor('greave','gold',side*.14,ky-lower*Math.cos(ankle)*.5,kz-lower*Math.sin(ankle)*.5,.12,lower*.66,.13,0,.65,ankle);
+  actor('plinth','slate',side*.14,Math.max(.09,ky-lower*Math.cos(ankle))+lift,kz-lower*Math.sin(ankle)+.09,.14,.08,.21,0,.3);
+ }
+ renderMobility(view,reduced,add);
  const guardian=view.hazards.guardian;
- add('guardianCarapace','gold',guardian.x,1.25,guardian.z,.62,.65,.42,0,0,.75,2);
+ const cast=view.hazards.orbWarning||view.hazards.wave?.warning,breath=reduced?0:Math.sin(view.elapsed*2)*.025;
+ add('guardianCarapace','gold',guardian.x,1.25+breath,guardian.z,.62,.65,.42,0,cast?.12:0,.75,2,cast&&!reduced?-.10:0);
  add('guardianCrown','gold',guardian.x,2.11,guardian.z,.38,.45,.34,0,0,.7,2);
  add('crystal','ice',guardian.x,1.35,guardian.z+.42,.17,.28,.09,0,.7,.35,3);
- for(const side of [-1,1])add('shoulder','gold',guardian.x+side*.77,1.42,guardian.z,.27,.3,.34,0,0,.6,2);
+ for(const side of [-1,1]){add('shoulder','gold',guardian.x+side*.77,1.42+breath,guardian.z,.27,.3,.34,0,0,.6,2);add('greave','gold',guardian.x+side*.83,cast?1.23:.98,guardian.z+(cast?.32:0),.17,.36,.19,0,cast?.15:0,.6,2,cast&&!reduced?-.65:0);}
  const target=view.interaction;
  for(const crystal of crystalVisuals){
   const aimed=target?.kind==='pickup'&&target.id===crystal.id;
@@ -61,6 +68,6 @@ export function dynamicScene(view,reduced=false,crystalVisuals=[]){
   add('answerGem','ice',crystal.x,crystal.y,crystal.z,crystal.sx,crystal.sy,crystal.sz,crystal.angle,aimed?.9:.55,.30,3);
  }
  if(target?.kind==='deposit'||target?.kind==='manage')add('ring','ice',0,.045,0,1.94,.28,1.94,0,.9,.3,3);
- renderHazards(view,reduced,add);renderWraith(view,reduced,add);
+ renderHazards(view,reduced,add);renderWraith(view,reduced,add);renderAmbient(view,reduced,add);renderTransfer(view,crystalVisuals,reduced,add);
  return c;
 }

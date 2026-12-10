@@ -22,13 +22,13 @@ export function createCrystalPresentation(){
    const target=destination(c,view,reduced);let record=cache.get(c.id);
    if(!record){record={owner:c.owner,position:target,from:null,start:view.elapsed};cache.set(c.id,record);}
    else if(record.owner!==c.owner){record.from={...record.position};record.start=view.elapsed;record.owner=c.owner;}
-   let position=target;
+   let position=target,transition=0;
    if(record.from&&!reduced){
     const t=clamp((view.elapsed-record.start)/.23);
-    if(t<1){position={};for(const k of ['x','y','z','sx','sy','sz','angle'])position[k]=mix(record.from[k],target[k],smooth(t));position.y+=Math.sin(t*Math.PI)*.21;}
+    if(t<1){transition=t;position={};for(const k of ['x','y','z','sx','sy','sz','angle'])position[k]=mix(record.from[k],target[k],smooth(t));position.y+=Math.sin(t*Math.PI)*.21;}
     else record.from=null;
    }else record.from=null;
-   record.position=position;return {...c,...position};
+   record.position=position;return {...c,...position,transition};
   });
  }
  return {frame,clear(){cache.clear();}};
