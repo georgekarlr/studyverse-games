@@ -7,6 +7,7 @@ export function createCrystalSystem(options,layout){
  let revision=0,clock=0;
  const held=()=>crystals.find(c=>c.owner==='player')||null;
  const core=()=>crystals.filter(c=>c.owner==='core');
+ const stolen=()=>crystals.find(c=>c.owner==='thief')||null;
  const snapshot=()=>core().map(c=>c.id);
  const atCore=p=>Math.hypot(p.x,p.z)<=CORE_RADIUS+.35;
  function nearestWorld(p){let result=null,best=INTERACT_RADIUS;for(const c of crystals){if(c.owner!=='world'||c.availableAt>clock)continue;const d=distance(p,c);if(d<best||d===best&&!result){best=d;result=c;}}return result;}
@@ -58,7 +59,31 @@ export function createCrystalSystem(options,layout){
   const c=held();if(!c)return null;
   transfer(c,'world',groundPoint(p,c),DROP_PROTECTION);return c.letter;
  }
+ function claim(id,position){
+  if(stolen())return null;
+  const c=crystals.find(v=>v.id===id&&v.owner==='world'&&v.availableAt<=clock);
+  if(!c||distance(c,position)>1.05)return null;
+  return transfer(c,'thief');
+ }
+ // Explicit arcade contact transfers a held crystal through the ground state
+ // before the wraith takes possession. The player cannot duplicate it.
+ function claimDropped(id,position){
+  if(stolen())return null;
+  const c=crystals.find(v=>v.id===id&&v.owner==='world');
+  if(!c||distance(c,position)>3.1)return null;
+  return transfer(c,'thief');
+ }
+ function stealCore(position){
+  if(stolen()||!atCore(position))return null;
+  const c=core()[0];return c?transfer(c,'thief'):null;
+ }
+ function releaseThief(position){const c=stolen();return c?transfer(c,'world',groundPoint(position,c),DROP_PROTECTION):null;}
+ function relocationFor(position){
+  const candidates=layout.relocation.map(q=>groundPoint(q,stolen()));
+  candidates.sort((a,b)=>distance(b,position)-distance(a,position));
+  return {...candidates[0]};
+ }
  function tick(dt){if(Number.isFinite(dt)&&dt>0)clock+=dt;}
- return {carried:()=>copy(held()),selected:()=>core().map(copy),snapshot,atCore,nearest:p=>copy(nearestWorld(p)),interaction,target,interact,withdraw,drop,tick,
+ return {carried:()=>copy(held()),selected:()=>core().map(copy),snapshot,atCore,nearest:p=>copy(nearestWorld(p)),interaction,target,interact,withdraw,drop,tick,thiefHeld:()=>copy(stolen()),claim,claimDropped,stealCore,releaseThief,relocationFor,
   revision:()=>revision,view:()=>crystals.map(c=>({...c,pickupReady:c.owner==='world'&&c.availableAt<=clock}))};
 }

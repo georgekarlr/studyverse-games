@@ -5,8 +5,8 @@ export function createRecovery({player,crystals,mobility}){
  function tick(dt){left=Math.max(0,left-dt);}
  function contact(kind){
   if(left>0||player.protected)return false;
-  const letter=crystals.drop(player);left=RECOVERY.protection;mobility.stagger(RECOVERY.stagger);
-  events.push({kind,letter});if(events.length>8)events.shift();return true;
+  const carried=crystals.carried(),letter=crystals.drop(player);left=RECOVERY.protection;mobility.stagger(RECOVERY.stagger);
+  const event={kind,letter,id:carried?.id??null};events.push(event);if(events.length>8)events.shift();return event;
  }
  return {tick,contact,remaining:()=>left,drain(){const result=events;events=[];return result;}};
 }

@@ -1,5 +1,6 @@
 import {playerPose} from './player-pose.js';
 import {renderHazards} from './hazard-visuals.js';
+import {renderWraith} from './wraith-visuals.js';
 // Immutable celestial architecture plus dynamic character/crystal commands.
 export const palette={slate:[.20,.27,.32],stone:[.33,.40,.43],gold:[.72,.54,.29],silver:[.64,.72,.74],ice:[.29,.78,.96],violet:[.56,.34,.79],indigo:[.17,.23,.38],dark:[.08,.13,.17],ivory:[.84,.80,.65],amber:[.96,.43,.12]};
 const cmd=(mesh,color,x,y,z,sx,sy,sz,angle=0,glow=0,metal=0,layer=0,pitch=0)=>({mesh,color:palette[color],x,y,z,sx,sy,sz,angle,glow,metal,layer,pitch});
@@ -57,6 +58,6 @@ export function dynamicScene(view,reduced=false,crystalVisuals=[]){
   add('crystal','ice',crystal.x,crystal.y,crystal.z,crystal.sx,crystal.sy,crystal.sz,crystal.angle,aimed?.9:.55,.30,3);
  }
  if(target?.kind==='deposit'||target?.kind==='manage')add('ring','ice',0,.045,0,1.94,.28,1.94,0,.9,.3,3);
- renderHazards(view,reduced,add);
+ renderHazards(view,reduced,add);renderWraith(view,reduced,add);
  return c;
 }

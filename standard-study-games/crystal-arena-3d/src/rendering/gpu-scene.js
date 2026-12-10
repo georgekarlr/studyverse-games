@@ -72,7 +72,7 @@ function backend(gl,assets,staticCommands){
 export async function createGpuScene({canvas,labels,layout,signal,onAvailability,camera=createArenaCamera()}){
  const gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true,powerPreference:'high-performance'});if(!gl)throw Error('Crystal Arena requires WebGL 2. Return to Study Standard on unsupported devices.');
  const assets=await loadArenaAssets(signal);if(signal.aborted)throw Error('Graphics loading cancelled.');
- const staticCommands=createTemple(layout),nodes=new Map(),coreLabelKey=Symbol('core-label'),crystalPresentation=createCrystalPresentation();let engine=null,closed=false,reported=false,unavailable=false;
+ const staticCommands=createTemple(layout),nodes=new Map(),coreLabelKey=Symbol('core-label'),wraithLabelKey=Symbol('wraith-label'),crystalPresentation=createCrystalPresentation();let engine=null,closed=false,reported=false,unavailable=false;
  function lost(e){e.preventDefault();engine?.dispose(true);engine=null;unavailable=true;for(const n of nodes.values())n.hidden=true;onAvailability(false,'3D graphics interrupted. Waiting for WebGL 2 to recover.');}
  function restored(){if(closed)return;try{engine=backend(gl,assets,staticCommands);reported=false;unavailable=false;onAvailability(true,'3D graphics restored.');}catch{unavailable=true;onAvailability(false,'3D graphics could not recover. Return to Study Standard.');}}
  engine=backend(gl,assets,staticCommands);
@@ -88,10 +88,11 @@ export async function createGpuScene({canvas,labels,layout,signal,onAvailability
   for(const c of visuals){
    if(c.owner==='core')continue;
    const aimed=view.interaction?.kind==='pickup'&&view.interaction.id===c.id;
-   label(c.id,c.letter,{x:c.x,y:c.y+c.sy+.17,z:c.z},c.owner==='player'?'carried':aimed?'target':!c.pickupReady?'protected':'neutral');
+   label(c.id,c.letter,{x:c.x,y:c.y+c.sy+.17,z:c.z},c.owner==='player'?'carried':c.owner==='thief'?'stolen':aimed?'target':!c.pickupReady?'protected':'neutral');
   }
   // A dedicated key cannot collide with arbitrary host choice IDs.
   label(coreLabelKey,'CORE',{x:0,y:2.0,z:0},view.interaction?.kind==='deposit'?'target':'core');
+  if(view.wraith.active)label(wraithLabelKey,'WRAITH',{x:view.wraith.x,y:2.35,z:view.wraith.z},'stolen');
   for(const [id,n] of nodes)if(!seen.has(id))n.hidden=true;
  }
  function draw(view){
