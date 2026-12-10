@@ -12,8 +12,10 @@ HTML entry, metadata, public item validation, one-owner crystal store, bounded c
 ## Phase 2 (implemented on feature branch)
 Reused the original Boss Arena rigid mesh library, celestial material array and perspective math; authored a local temple mesh library and a dedicated instanced WebGL 2 scene for the new layout. All meshes and the texture atlas are mandatory. Removed the planar renderer completely at the user's direction; no Canvas2D fallback. Context loss pauses the same simulation and restoration rebuilds the same renderer; unrecoverable graphics errors stop play. Static temple transforms are uploaded once and dynamic instances use reusable buffers. Labels remain accessible through the question dialog and neutral world overlays. Camera is fixed perspective for now; follow/orbit and ability movement are Phase 3. Initial backing resolution capped at 2 million pixels. No benchmarks or runtime verification.
 
+## Phase 3 (implemented on feature branch)
+Composed movement and mobility controller: normalized analog and keyboard movement, acceleration/deceleration, smooth heading, bounded Dash (3-second cooldown) and Blink (8-second cooldown), simulation-time protection flag for upcoming hazards. Rigid articulated travel-driven poses, lightweight ring effects and three perspective camera modes. Camera settings and reduced motion are session-local. Ability cooldown rings and numeric countdowns remain in the bottom-right HUD; selected crystal letters and all four corner positions remain unchanged. No alternate renderer. Motion is a first-pass rigid pose system, not skeletal animation; hazard protection will be consumed in Phase 5. No tests, CI or runtime performance measurements.
+
 ## Remaining phases
-3. Responsive movement, natural locomotion, camera, Dash and Blink.
 4. Complete crystal collection visuals, interaction, core and safe withdrawal/drop.
 5. Animated fictional energy waves and fireballs, warnings and recovery.
 6. Rift Wraith: 8 seconds active / 8 seconds absent, relocates crystals inside the region, drops carried crystal on magical impact, safe despawn; proposed core theft remains subject to balance.

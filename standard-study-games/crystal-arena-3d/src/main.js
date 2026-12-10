@@ -5,14 +5,16 @@ import {createControls} from './ui/controls.js';
 import {createHud} from './ui/hud.js';
 import {createDialogs} from './ui/dialogs.js';
 import {createGpuScene} from './rendering/gpu-scene.js';
+import {createArenaCamera} from './rendering/camera.js';
 const root=document.querySelector('.ca-game'),field=root.querySelector('.ca-world'),abort=new AbortController(),signal=abort.signal;
-const session=createStudyContract(window.GameSDK?.module),hud=createHud(root);
+const session=createStudyContract(window.GameSDK?.module),hud=createHud(root),camera=createArenaCamera();
 let state=null,controls=null,controller=null,renderer=null,item=null,disposed=false,hidden=document.hidden,exitPending=false,graphicsBlocked=true;
 const ui=name=>root.querySelector('[data-ui="'+name+'"]');
 const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal});
 function updatePause(){if(state)state.pause(hidden||dialogs.isOpen()||exitPending||graphicsBlocked);controls?.release();controller?.resetClock();}
 const dialogs=createDialogs(root,{onOpen:updatePause,onClose:updatePause,onExit:exit,signal});
 function openQuestion(){if(item)dialogs.question(item,state);}
+function useSkill(kind){if(!state?.active()||!state.useSkill(kind))return;controller?.invalidate();hud.render(state);}
 function select(){
  if(!state?.active())return;const result=state.crystals.interact(state.player);
  if(result.kind==='pickup')hud.announce('Carrying crystal '+result.letter+'. Bring it to the core.');
@@ -30,7 +32,8 @@ function dispose(){if(disposed)return;disposed=true;controls?.release();controll
 listen(window,'pagehide',e=>{if(e.persisted){hidden=true;updatePause();}else dispose();});
 listen(window,'pageshow',()=>{hidden=document.hidden;updatePause();});
 listen(document,'visibilitychange',()=>{hidden=document.hidden;updatePause();});
-listen(ui('settings'),'click',()=>dialogs.settings(session.hosted));
+listen(ui('settings'),'click',()=>dialogs.settings(session.hosted,camera,patch=>{camera.set(patch);controller?.invalidate();}));
+for(const k of ['dash','blink'])listen(ui(k),'click',()=>useSkill(k));
 listen(ui('question'),'click',openQuestion);
 listen(ui('collection'),'click',()=>{if(state)dialogs.collection(state);});
 listen(ui('select'),'click',select);
@@ -39,8 +42,8 @@ ui('question').disabled=ui('collection').disabled=true;
 async function start(){
  try{
   item=await session.load();if(disposed||!root.isConnected)return;
-  state=createArenaState(item);updatePause();renderer=await createGpuScene({canvas:root.querySelector('canvas'),labels:root.querySelector('[data-world-labels]'),layout:state.layout,signal,onAvailability(ok,message){graphicsBlocked=!ok;updatePause();controller?.invalidate();hud.announce(message);}});if(disposed||!root.isConnected){renderer.dispose();return;}graphicsBlocked=false;
-  controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onSelect:select,onQuestion:openQuestion,enabled:()=>state.active()&&!hidden,signal});
+  state=createArenaState(item);updatePause();renderer=await createGpuScene({canvas:root.querySelector('canvas'),labels:root.querySelector('[data-world-labels]'),layout:state.layout,signal,camera,onAvailability(ok,message){graphicsBlocked=!ok;updatePause();controller?.invalidate();hud.announce(message);}});if(disposed||!root.isConnected){renderer.dispose();return;}graphicsBlocked=false;
+  controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onSelect:select,onQuestion:openQuestion,onSkill:useSkill,enabled:()=>state.active()&&!hidden,signal});
   controller=createArenaController({state,draw:renderer.draw,onFrame:()=>hud.render(state),onDisconnect:dispose,root});
   ui('question').disabled=ui('collection').disabled=false;updatePause();controller.start();hud.announce(session.hosted?'Collect crystals inside the marked region and deposit them at the core.':'Sample round · No grade. Collect crystals and deposit them at the core.');
  }catch(e){if(!disposed){graphicsBlocked=true;updatePause();const message=e instanceof Error?e.message:'Could not prepare the 3D arena.';hud.announce(message);dialogs.result(message);}}

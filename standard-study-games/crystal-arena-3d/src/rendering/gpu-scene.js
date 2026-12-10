@@ -1,5 +1,5 @@
 import {loadArenaAssets} from './asset-loader.js';
-import {arenaCamera,projectLabel} from './camera.js';
+import {createArenaCamera,projectLabel} from './camera.js';
 import {createTemple,dynamicScene} from './temple-scene.js';
 const VS=`#version 300 es
 precision highp float;
@@ -10,10 +10,11 @@ layout(location=3) in vec3 size;
 layout(location=4) in vec2 turn;
 layout(location=5) in vec3 tint;
 layout(location=6) in vec3 params;
+layout(location=7) in float pitch;
 uniform mat4 vp;
 out vec3 world,n,local;
 flat out vec3 color,material;
-void main(){mat2 r=mat2(turn.x,-turn.y,turn.y,turn.x);vec3 p=pos*size;vec3 nn=normal/size;p.xz=r*p.xz;nn.xz=r*nn.xz;world=p+origin;n=normalize(nn);local=pos;color=tint;material=params;gl_Position=vp*vec4(world,1.);}
+void main(){mat2 r=mat2(turn.x,-turn.y,turn.y,turn.x);vec3 p=pos*size;vec3 nn=normal/size;float c=cos(pitch),s=sin(pitch);mat2 tilt=mat2(c,s,-s,c);p.yz=tilt*p.yz;nn.yz=tilt*nn.yz;p.xz=r*p.xz;nn.xz=r*nn.xz;world=p+origin;n=normalize(nn);local=pos;color=tint;material=params;gl_Position=vp*vec4(world,1.);}
 `;
 const FS=`#version 300 es
 precision highp float;
@@ -24,7 +25,7 @@ uniform highp sampler2DArray atlas;
 out vec4 frag;
 void main(){vec3 N=normalize(n),L=normalize(vec3(-.48,.84,.34)),V=normalize(eye-world);vec3 H=normalize(L+V);float diff=max(dot(N,L),0.);float spec=pow(max(dot(N,H),0.),mix(18.,75.,material.y))*material.y*.45;vec3 a=abs(N);vec2 uv=a.y>max(a.x,a.z)?world.xz*.55:a.x>a.z?local.zy*1.6:local.xy*1.6;float grain=(texture(atlas,vec3(uv,material.z)).r-.5)*.32;vec3 base=color*(.47+.53*diff+grain)+vec3(spec)+color*material.x*.58;float fog=smoothstep(45.,90.,length(eye-world));frag=vec4(mix(base,vec3(.07,.11,.16),fog*.45),1.);}
 `;
-const STRIDE=14;
+const STRIDE=15;
 function backend(gl,assets,staticCommands){
  const cleanup=[];let closed=false;
  function own(obj,del){if(!obj)throw Error('Graphics allocation failed.');cleanup.push(()=>del.call(gl,obj));return obj;}
@@ -36,12 +37,12 @@ function backend(gl,assets,staticCommands){
  const texture=own(gl.createTexture(),gl.deleteTexture);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.R8,256,256,4,0,gl.RED,gl.UNSIGNED_BYTE,assets.material);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);
  const groups=new Map();
  function groupCommands(commands){const map=new Map();for(const c of commands){if(!map.has(c.mesh))map.set(c.mesh,[]);map.get(c.mesh).push(c);}return map;}
- function pack(commands,dst){for(let i=0;i<commands.length;i++){const c=commands[i],o=i*STRIDE;dst.set([c.x,c.y,c.z,c.sx,c.sy,c.sz,Math.cos(c.angle),Math.sin(c.angle),...c.color,c.glow,c.metal,c.layer],o);}return dst;}
+ function pack(commands,dst){for(let i=0;i<commands.length;i++){const c=commands[i],o=i*STRIDE;dst.set([c.x,c.y,c.z,c.sx,c.sy,c.sz,Math.cos(c.angle),Math.sin(c.angle),...c.color,c.glow,c.metal,c.layer,c.pitch||0],o);}return dst;}
  function batch(vbo,ibo,usage,commands=[]){
   const vao=own(gl.createVertexArray(),gl.deleteVertexArray),instances=own(gl.createBuffer(),gl.deleteBuffer);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
   for(const [loc,offset] of [[0,0],[1,12]]){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,24,offset);}
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bindBuffer(gl.ARRAY_BUFFER,instances);
-  for(const [loc,size,offset] of [[2,3,0],[3,3,12],[4,2,24],[5,3,32],[6,3,44]]){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,STRIDE*4,offset);gl.vertexAttribDivisor(loc,1);}
+  for(const [loc,size,offset] of [[2,3,0],[3,3,12],[4,2,24],[5,3,32],[6,3,44],[7,1,56]]){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,STRIDE*4,offset);gl.vertexAttribDivisor(loc,1);}
   const data=new Float32Array(Math.max(1,commands.length)*STRIDE);gl.bufferData(gl.ARRAY_BUFFER,pack(commands,data),usage);return {vao,instances,data,count:commands.length};
  }
  const statics=groupCommands(staticCommands);
@@ -67,7 +68,7 @@ function backend(gl,assets,staticCommands){
  return {draw,dispose};
  }catch(e){dispose();throw e;}
 }
-export async function createGpuScene({canvas,labels,layout,signal,onAvailability}){
+export async function createGpuScene({canvas,labels,layout,signal,onAvailability,camera=createArenaCamera()}){
  const gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true,powerPreference:'high-performance'});if(!gl)throw Error('Crystal Arena requires WebGL 2. Return to Study Standard on unsupported devices.');
  const assets=await loadArenaAssets(signal);if(signal.aborted)throw Error('Graphics loading cancelled.');
  const staticCommands=createTemple(layout),nodes=new Map();let engine=null,closed=false,reported=false,unavailable=false;
@@ -85,8 +86,8 @@ export async function createGpuScene({canvas,labels,layout,signal,onAvailability
   try{
    const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),d=Math.min(1.6,window.devicePixelRatio||1,Math.sqrt(2000000/(w*h)));
    const bw=Math.max(1,Math.round(w*d)),bh=Math.max(1,Math.round(h*d));if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
-   const camera=arenaCamera(layout,w,h);engine.draw(camera,dynamicScene(view));if(!reported){reported=true;if(gl.getError()!==gl.NO_ERROR)throw Error('3D rendering failed.');}
-   updateLabels(view,camera,w,h);
+   const cameraFrame=camera.frame(view,w,h);engine.draw(cameraFrame,dynamicScene(view,cameraFrame.reduced));if(!reported){reported=true;if(gl.getError()!==gl.NO_ERROR)throw Error('3D rendering failed.');}
+   updateLabels(view,cameraFrame,w,h);
   }catch{unavailable=true;onAvailability(false,'3D rendering failed. Return to Study Standard.');}
  }
  return {draw,dispose(){if(closed)return;closed=true;engine?.dispose(gl.isContextLost());engine=null;labels.replaceChildren();nodes.clear();}};
