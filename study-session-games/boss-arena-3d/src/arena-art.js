@@ -47,17 +47,20 @@ export function renderSize(width,height,dpr,quality){
 
 // C06: optional frame-time adaptation. No timers, device fingerprinting or gameplay changes.
 export function createAdaptiveQuality(){
- const levels=['Low','Medium','High'];let index=1,seconds=0,frames=0,stable=0;
- return {observe(dt,active){
-  if(!active){seconds=0;frames=0;stable=0;return levels[index];}
+ const levels=['Low','Medium','High'];let index=1,seconds=0,frames=0,stable=0,cost=0;
+ return {observe(dt,active,submissionSeconds=0){
+  if(!active){seconds=0;frames=0;stable=0;cost=0;return levels[index];}
   if(!Number.isFinite(dt)||dt<=0)return levels[index];
   seconds+=Math.min(.25,dt);frames++;
-  if(seconds>=2){const mean=seconds/Math.max(1,frames);
-   if(mean>.028){index=Math.max(0,index-1);stable=0;}
-   else if(mean<.019){stable+=seconds;if(stable>=4){index=Math.min(levels.length-1,index+1);stable=0;}}
+  cost+=Math.max(0,Math.min(.25,Number.isFinite(submissionSeconds)?submissionSeconds:0));
+  if(seconds>=2){const mean=seconds/Math.max(1,frames),submission=cost/Math.max(1,frames);
+   // RAF interval, not intentionally capped present frequency. Submission cost
+   // is a CPU-side heuristic, not a GPU timer or measured device capability.
+   if(mean>.028||submission>.024){index=Math.max(0,index-1);stable=0;}
+   else if(mean<.019&&submission<.012){stable+=seconds;if(stable>=4){index=Math.min(levels.length-1,index+1);stable=0;}}
    else stable=0;
-   seconds=0;frames=0;
+   seconds=0;frames=0;cost=0;
   }
   return levels[index];
- },view:()=>levels[index],reset(){index=1;seconds=0;frames=0;stable=0;}};
+ },view:()=>levels[index],reset(){index=1;seconds=0;frames=0;stable=0;cost=0;}};
 }
