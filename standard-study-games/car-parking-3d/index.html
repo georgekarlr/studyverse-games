@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="./focus-layout.css">
   <link rel="stylesheet" href="./parking-3d.css">
   <link rel="stylesheet" href="./operator-ui.css">
+  <link rel="stylesheet" href="./driving-presentation.css">
 </head>
 <body>
   <main class="game-shell" aria-labelledby="game-title">
@@ -25,6 +26,7 @@
       </div>
       <div class="hud-actions" role="group" aria-label="Game menu">
         <button id="info" aria-keyshortcuts="I" class="info-button" type="button" aria-label="View full question and answer choices" aria-haspopup="dialog" aria-controls="question-modal" title="Question and choices"><span aria-hidden="true">?</span><span class="question-button-label">Question</span></button>
+        <button id="camera-mode" class="camera-mode" type="button" aria-label="Switch to overhead camera">View</button>
         <button id="exit" class="exit-button is-hidden" type="button" aria-label="Exit game to Study Standard">×</button>
       </div>
     </header>
@@ -33,6 +35,7 @@
 
     <div class="game-controls" role="group" aria-label="Driving and parking controls">
       <div class="joystick-wrap">
+        <button id="input-mode" class="input-mode" type="button" aria-pressed="false">Wheel mode</button>
         <div id="joystick" class="joystick" role="group" aria-label="Eight-direction driving joystick. Drag up or down to drive, left or right to steer; diagonals combine both." aria-disabled="true">
           <span class="joy-arrow joy-up" data-command="forward" aria-hidden="true">↑</span>
           <span class="joy-arrow joy-left" data-command="left" aria-hidden="true">←</span>
@@ -40,9 +43,11 @@
           <span class="joy-arrow joy-down" data-command="reverse" aria-hidden="true">↓</span>
           <span id="joystick-thumb" class="joystick-thumb" aria-hidden="true"></span>
         </div>
-        <span class="joystick-caption" aria-hidden="true">DRIVE / STEER</span>
+        <div id="steering-wheel" class="steering-wheel is-hidden" role="group" aria-label="Hold left or right side to steer" aria-disabled="true"><span id="wheel-rim" aria-hidden="true"><span>◀</span><span>●</span><span>▶</span></span></div>
+        <span id="drive-caption" class="joystick-caption" aria-hidden="true">DRIVE / STEER</span>
       </div>
       <div class="parking-actions">
+        <div class="pedals is-hidden" id="pedals" role="group" aria-label="Arcade driving pedals"><button type="button" id="reverse-pedal" disabled>Reverse</button><button type="button" id="accelerator-pedal" disabled>Accelerate</button></div>
         <button id="drive-brake" aria-keyshortcuts="Space B" class="brake-button" type="button" aria-label="Hold to brake" disabled>■ Brake</button>
         <button id="park" aria-keyshortcuts="Enter P" class="park-button" type="button" disabled><span class="park-symbol" aria-hidden="true">P</span><span id="park-label">PARK</span></button>
         <button id="reset-car" aria-keyshortcuts="R" class="reset-button" type="button" aria-label="Reset car to starting position" disabled>↺<span class="action-label"> Reset</span></button>
@@ -60,7 +65,7 @@
           <p class="modal-label">PARKING BAYS · ANSWER CHOICES</p>
           <ul id="modal-options" class="option-list" aria-label="Complete answer choices, numbered by parking bay"></ul>
           <p id="modal-description" class="modal-note">The number next to each choice matches a numbered bay in the driving game. Choosing a bay is not an answer submission: you must park inside it. Correct choices are never revealed here.</p>
-          <div class="how-to"><h3>Driving controls</h3><p>Keyboard: <strong>↑ / W</strong> accelerate, <strong>↓ / S</strong> reverse, <strong>← / A · → / D</strong> steer, <strong>Space / B</strong> brake, <strong>Enter / P</strong> park, <strong>R</strong> reset, <strong>I</strong> question, <strong>Esc</strong> close. When a button has focus, Enter or Space activates that button. Touchscreen: drag the circular joystick. Diagonals drive and steer together; use another finger to hold Brake. Tap a numbered bay for optional assisted driving, then park yourself.</p></div>
+          <div class="how-to"><h3>Driving controls</h3><p>Keyboard: <strong>↑ / W</strong> accelerate, <strong>↓ / S</strong> reverse, <strong>← / A · → / D</strong> steer, <strong>Space / B</strong> brake, <strong>Enter / P</strong> park, <strong>R</strong> reset, <strong>I</strong> question, <strong>Esc</strong> close. When a button has focus, Enter or Space activates that button. Touchscreen: drag the circular joystick, or switch to Wheel mode for separate steering and forward/reverse pedals. Hold Brake with another finger. View switches between chase and overhead cameras. Tap a numbered bay for optional assisted driving, then park yourself.</p></div>
           <div class="assist-picker"><label for="assist-bay">Optional assisted driving</label><div><select id="assist-bay" disabled><option value="">Choose a bay</option></select><button type="button" id="assist-go" disabled>Drive to bay</button></div></div>
           <div class="modal-session-actions" aria-label="Sample driving options">
             <button id="demo" class="session-button is-hidden" type="button">Try a sample drive</button>

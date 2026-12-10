@@ -1,14 +1,17 @@
 # Standard Study Games — UI and UX, phase 1
 
-The three 3D games remain standalone imports. Each retains its current Canvas2D renderer, study contract, input bindings, and underlying simulation. The 2D games are unchanged.
+The three 3D games remain standalone imports. Each retains its current Canvas2D renderer, study contract, keyboard bindings, and underlying simulation. Phase 2 adds optional game-specific controls and presentation animation. The 2D games are unchanged.
 
 ## Car Parking 3D
-The driving dashboard now includes a simulated speed meter, gear, readiness state and an on-screen parking guidance panel. Question opens the existing question and answer-bay dialog. The Park button identifies the bay when parking is ready. Assistance never submits automatically. Existing joystick, brake and keyboard controls remain available.
+The driving dashboard now includes a simulated speed meter, gear, readiness state and an on-screen parking guidance panel. Question opens the existing question and answer-bay dialog. The Park button identifies the bay when parking is ready. Assistance never submits automatically. Existing joystick, brake and keyboard controls remain available. Wheel mode separates steering from hold-to-drive forward/reverse pedals; it uses the same arcade input commands. View switches between chase and overhead perspectives. The vehicle wheels, steering and brake/reverse lights reflect the simulated state.
 
 ## Cargo Crane 3D
-The industrial dashboard shows delivery count, current load, tracked bay and lift/lower alignment. Manifest tracking does not validate a match. Lift/Lower retains the existing cargo action and Submit is available only after all cargo has been delivered. The existing directional and keyboard controls are retained.
+The industrial dashboard shows delivery count, current load, tracked bay and lift/lower alignment. Manifest tracking does not validate a match. Lift/Lower retains the existing cargo action and Submit is available only after all cargo has been delivered. The existing directional and keyboard controls are retained. Lift/Lower now interpolates visual cargo height, with a crane spreader and cables; cargo locations and delivery state remain authoritative immediately.
 
 ## Maze Quest 3D
-The explorer interface shows the tracked gate, approximate compass bearing, corridor step count, explored-area meter and gate readiness. Question choices track a destination without submitting; Enter gate is the explicit submission action. Map and movement retain the existing rules.
+The explorer interface shows the tracked gate, approximate compass bearing, corridor step count, explored-area meter and gate readiness. Question choices track a destination without submitting; Enter gate is the explicit submission action. Map and movement retain the existing rules. The explorer now interpolates each adjacent grid step with walking limbs, camera following and animated portal details; reset and collision snap to the authoritative cell.
 
-The visuals use separate game-specific overlay styles and a small self-contained HUD adapter. No external dependencies, binary assets, GPU renderer changes, automated tests or CI workflows are included in this phase. No browser verification or performance claim is made. Later phases can add smooth presentation, new input modes, native WebGL and offline assets without changing host-owned answer validation.
+The visuals use separate game-specific overlay styles and a small self-contained HUD adapter. No external dependencies, binary assets, GPU renderer changes, automated tests or CI workflows are included in this phase. No browser verification or performance claim is made. Later phases can add native WebGL and offline assets without changing host-owned answer validation.
+
+## Phase 2 — realistic presentation
+All animation uses existing frame loops; pause/visibility and reset handling remain in place. Reduced-motion preference snaps camera and maze/hoist interpolation. The optional wheel is a digital arcade steering control, not a realistic vehicle physics or training simulator. No changes to answer validation, collision rules, or the 2D alternatives. No automated tests, CI, browser or device verification were performed.

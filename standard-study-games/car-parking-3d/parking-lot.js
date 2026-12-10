@@ -6,7 +6,7 @@ import {createScene3D} from './scene-3d.js';
 
 export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onCollision}){
   const scene=createScene3D(canvas);
-  let track=null,vehicle=null,options=[],buttons=[],movingCars=[],locked=true,paused=false;
+  let track=null,vehicle=null,options=[],buttons=[],movingCars=[],locked=true,paused=false,cameraMode='chase',visualDt=0,resetView=true,wheelPhase=0;
   let waypoints=[],assistedIndex=-1,raf=0,previousFrame=0,previousReport=0,lastGuide='',lastReady=false;
   const input=new Map(['forward','reverse','left','right','brake'].map(command=>[command,false]));
   const clearInput=()=>{for(const key of input.keys())input.set(key,false);};
@@ -17,7 +17,7 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
   function render(now=0){
     if(!track||!vehicle)return;
     const parking=parkingStatus(vehicle,track);
-    const anchors=scene.draw(track,vehicle,movingCars,parking);
+    const anchors=scene.draw(track,vehicle,movingCars,parking,{dt:visualDt,reset:resetView,mode:cameraMode,braking:input.get('brake'),steer:Number(input.get('right'))-Number(input.get('left')),wheelPhase});visualDt=0;resetView=false;
     const visible=[];
     buttons.forEach((button,index)=>{
       const point=anchors[index];
@@ -38,21 +38,22 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
     raf=0;
     if(locked||paused||!track||!vehicle)return;
     const dt=Math.min((now-(previousFrame||now))/1000,.05);
-    previousFrame=now;
+    previousFrame=now;visualDt=Math.max(0,dt);
     movingCars=stepTraffic(movingCars,dt,track);
     if(waypoints.length){
       const next=driveAssisted(vehicle,waypoints,dt);
       vehicle=next.car;waypoints=next.waypoints;if(!waypoints.length)assistedIndex=-1;
     }else vehicle=stepDriving(vehicle,Object.fromEntries(input),dt,track);
+    wheelPhase=(wheelPhase+vehicle.speed*dt/8)%(Math.PI*2);
     if(hitTraffic(vehicle,movingCars)){
-      vehicle=startingCar(track);clearInput();waypoints=[];assistedIndex=-1;onCollision?.();
+      vehicle=startingCar(track);resetView=true;wheelPhase=0;clearInput();waypoints=[];assistedIndex=-1;onCollision?.();
     }
     render(now);startFrame();
   }
   function stopFrame(){if(raf)cancelAnimationFrame(raf);raf=0;previousFrame=0;}
   function startFrame(){if(!raf&&!locked&&!paused)raf=requestAnimationFrame(frame);}
   function mount(offeredOptions){
-    lock();options=[...offeredOptions];track=buildTrack(options.length);vehicle=startingCar(track);
+    lock();options=[...offeredOptions];track=buildTrack(options.length);vehicle=startingCar(track);resetView=true;wheelPhase=0;
     movingCars=createTraffic(track);
     buttons=options.map((option,index)=>{
       const button=document.createElement('button');button.type='button';button.className='bay-target';
@@ -83,7 +84,7 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
   }
   function reset(){
     if(locked||paused||!track)return;
-    vehicle=startingCar(track);waypoints=[];assistedIndex=-1;clearInput();render();startFrame();
+    vehicle=startingCar(track);resetView=true;wheelPhase=0;waypoints=[];assistedIndex=-1;clearInput();render();startFrame();
   }
   function parkingChoice(){
     if(locked||paused||!track||!vehicle)return null;
@@ -97,6 +98,6 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
   const onResize=()=>{scene.resize();render();};
   if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(onResize);observer.observe(scroller);}
   else window.addEventListener('resize',onResize);
-  return {mount,setDrive,releaseControls:clearInput,setPaused,reset,parkingChoice,park,lock,assistTo,
+  return {mount,setCamera(mode){cameraMode=mode==='overhead'?'overhead':'chase';resetView=true;render();},setDrive,releaseControls:clearInput,setPaused,reset,parkingChoice,park,lock,assistTo,
     canPark:()=>parkingChoice()!==null,canDrive:()=>!locked&&!paused&&Boolean(track&&vehicle),state:snapshot};
 }
