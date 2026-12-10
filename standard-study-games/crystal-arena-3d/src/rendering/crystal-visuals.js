@@ -7,6 +7,7 @@ function destination(c,view,reduced){
  if(c.owner==='player'){
   const a=p.heading,dx=.36,dz=.26;return {x:p.x+dx*Math.cos(a)+dz*Math.sin(a),y:1.08,z:p.z-dx*Math.sin(a)+dz*Math.cos(a),sx:.18,sy:.33,sz:.18,angle:a};
  }
+ if(c.owner==='thief'){const w=view.wraith,a=w.heading;return {x:w.x+.34*Math.cos(a)+.24*Math.sin(a),y:1.32,z:w.z-.34*Math.sin(a)+.24*Math.cos(a),sx:.19,sy:.36,sz:.19,angle:a};}
  if(c.owner==='core'){
   const ring=Math.floor(c.slot/20),n=Math.min(20,view.crystals.length-ring*20),a=(c.slot%20)*Math.PI*2/Math.max(1,n),r=.87+ring*.105;
   return {x:Math.cos(a)*r,y:.41+ring*.14,z:Math.sin(a)*r,sx:.085,sy:.16,sz:.085,angle:a};
