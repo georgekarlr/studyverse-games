@@ -6,4 +6,3 @@ export function lightMatrix(radius){
  const view=new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,0,0,-d,1]);
  const ortho=new Float32Array([1/extent,0,0,0,0,1/extent,0,0,0,0,-2/(far-near),0,0,0,-(far+near)/(far-near),1]);return multiply(ortho,view);
 }
-export const SHADOW_SIZE=1024;

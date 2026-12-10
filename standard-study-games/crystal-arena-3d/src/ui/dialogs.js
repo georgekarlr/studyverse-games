@@ -1,4 +1,5 @@
 // Accessible paused dialogs; settings sections share small composable controls.
+import {QUALITY_NAMES} from '../rendering/graphics-quality.js';
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn,disabled=false){const b=el('button',text);b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b;}
 function section(title){const s=el('section',undefined,'ca-setting-section');s.append(el('h3',title));return s;}
@@ -33,13 +34,14 @@ export function createDialogs(root,{onOpen,onClose,onExit,signal}){
   body.append(el('p','Confirm to send only these deposited answers to StudyVerse.','ca-hint'));
   footer.append(button('Continue playing',close),button('Confirm',()=>{if(locked)return;locked=true;panel.setAttribute('aria-busy','true');closeButton.disabled=true;for(const b of footer.querySelectorAll('button'))b.disabled=true;footer.lastElementChild.textContent='Submitting…';panel.focus();void onConfirm();},!state.crystals.snapshot().length));
  }
- function settings(hosted,camera,onCamera,audio,preferences){
+ function settings(hosted,camera,onCamera,audio,preferences,quality,onGraphics){
   open('settings','Settings');const current=camera.view(),sound=audio.view(),prefs=preferences.view();
   const cam=section('Camera & motion');cam.append(choice('Camera view',[['follow','Follow player'],['wide','Wide arena'],['overhead','Overhead']],current.mode,mode=>onCamera({mode})),range('Camera distance',80,140,5,current.zoom,zoom=>onCamera({zoom})),toggle('Reduced motion',current.reduced,reduced=>onCamera({reduced})));
   const ui=section('Interface');ui.append(choice('Touch control size',[['compact','Compact'],['standard','Standard'],['large','Large']],prefs.size,size=>preferences.set({size})),choice('Reading text size',[['standard','Standard'],['large','Large']],prefs.text,text=>preferences.set({text})),toggle('High-contrast labels and HUD',prefs.contrast,contrast=>preferences.set({contrast})));
   const aud=section('Sound');aud.append(toggle('Sound effects',sound.enabled,enabled=>audio.set({enabled})),range('Sound volume',0,100,5,Math.round(sound.volume*100),volume=>audio.set({volume:volume/100})));if(!sound.available)aud.append(el('p','Sound effects are unavailable on this device.','ca-hint'));
   const help=section('Controls & help');help.append(el('p','WASD, arrows or joystick: Move. Shift: Dash. 1 or E: Blink. F: Select (collect, deposit or place down). I: Question.'),el('p','Magical waves and fireballs can drop a carried crystal. Dash and Blink briefly protect the avatar. The Wraith alternates eight seconds active and eight hidden, and may relocate crystals. Confirm only the answers you want to submit.','ca-hint'),el('p','Native WebGL 2 is required.','ca-hint'));
-  body.append(cam,ui,aud,help);if(hosted)footer.append(button('Exit to Study Standard',()=>void onExit()));done();
+  const graphics=section('Graphics');const report=el('p',undefined,'ca-hint');function refresh(){const q=quality.view(),s=q.stats;if(!s){report.textContent='Performance data will appear after rendering.';return;}const fps=s.frameMs?Math.round(1000/s.frameMs)+' FPS estimate':'FPS not sampled yet',gpu=s.gpuMs===null?'GPU timing unavailable':s.gpuMs.toFixed(1)+' ms GPU';report.textContent=[s.tier+' · '+s.width+' × '+s.height,fps+' · '+gpu+' · '+s.cpuMs.toFixed(1)+' ms CPU submission',s.calls+' scene draws · '+s.shadowCalls+' shadow draws · '+Math.round(s.triangles+s.shadowTriangles).toLocaleString()+' submitted triangles',s.culled+' culled · '+s.simplified+' lower-detail instances',s.meshes+' resident meshes · ~'+Math.round(s.residentBytes/1024).toLocaleString()+' KiB tracked GPU buffers/textures',s.shadow?s.shadow+' × '+s.shadow+' shadow map':'Dynamic shadows off'].join('\n');report.style.whiteSpace='pre-line';}graphics.append(choice('Graphics quality',QUALITY_NAMES.map(n=>[n,n]),quality.view().mode,value=>{quality.set(value);onGraphics();refresh();}),el('p','Auto adjusts render quality from frame pacing. All presets keep the same gameplay, controls and native 3D renderer.','ca-hint'),report,button('Refresh performance data',refresh));refresh();
+  body.append(graphics,cam,ui,aud,help);if(hosted)footer.append(button('Exit to Study Standard',()=>void onExit()));done();
  }
  function result(message){locked=false;open('result','Round status');body.append(el('p',message));done('Close');}
  closeButton.addEventListener('click',close,{signal});
