@@ -10,6 +10,7 @@ export function createGpuScope(gl){
  function release(handle){const fn=owned.get(handle);if(!fn)return;owned.delete(handle);try{fn(handle);}catch{}}
  return {
    buffer:()=>own(gl.createBuffer(),v=>gl.deleteBuffer(v)),
+   texture:()=>own(gl.createTexture(),v=>gl.deleteTexture(v)),
    vertexArray:()=>own(gl.createVertexArray(),v=>gl.deleteVertexArray(v)),
    program:handle=>own(handle,v=>gl.deleteProgram(v)),
    release,

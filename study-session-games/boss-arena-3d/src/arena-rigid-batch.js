@@ -1,7 +1,7 @@
 import {createGpuScope,assertGpuUpload} from './arena-gpu-scope.js';
 // One ordered opaque draw per actor, using rigid part transforms (not skeletal skinning).
 // Unit-coordinate geometry is retained so the original procedural material grain is unchanged.
-const MAX_PARTS=96,MAX_VERTICES=65535,MAX_CACHE_BYTES=8*1024*1024,MAX_LAYOUTS=16,MAX_STATIC_BLOCKS=64;
+const MAX_PARTS=96,MAX_VERTICES=65535,MAX_CACHE_BYTES=32*1024*1024,MAX_LAYOUTS=48,MAX_STATIC_BLOCKS=64;
 const MATRIX_FLOATS=MAX_PARTS*16,COLOR_FLOATS=MAX_PARTS*4,NORMAL_FLOATS=MAX_PARTS*12;
 const NORMAL_OFFSET=MATRIX_FLOATS+COLOR_FLOATS*2;
 // Inverse transpose of the affine upper-left 3x3, stored as std140 vec4 columns.
@@ -45,14 +45,14 @@ void main(){
 export function rigFragment(source){
  return source.replace('uniform vec3 eye,color;','uniform vec3 eye;\nflat in vec3 color;').replace('uniform float glow,metal,ground,opacity;','flat in float glow,metal,ground,opacity;');
 }
-export function createRigidBatchRenderer(gl,program,geometry,palette,layoutSource){
+export function createRigidBatchRenderer(gl,program,geometry,palette,layoutSource,metrics){
  const block=gl.getUniformBlockIndex(program,'RigParts');
  const bytes=(NORMAL_OFFSET+NORMAL_FLOATS)*4;
  if(block===gl.INVALID_INDEX||gl.getParameter(gl.MAX_UNIFORM_BLOCK_SIZE)<bytes||gl.getActiveUniformBlockParameter(program,block,gl.UNIFORM_BLOCK_DATA_SIZE)!==bytes)throw Error('Rigid batch uniform budget unavailable.');
  const uniforms={vp:gl.getUniformLocation(program,'vp'),eye:gl.getUniformLocation(program,'eye')};
  const scope=createGpuScope(gl);
  const staging=new Float32Array(bytes/4),cache=new Map(),staticBlocks=new Map();
- let cacheBytes=0,disposed=false,buffer;
+ let cacheBytes=0,disposed=false,buffer,cacheBudget=16*1024*1024,layoutBudget=32;
  try{
    buffer=scope.buffer();gl.uniformBlockBinding(program,block,0);gl.bindBuffer(gl.UNIFORM_BUFFER,buffer);gl.bufferData(gl.UNIFORM_BUFFER,bytes,gl.DYNAMIC_DRAW);assertGpuUpload(gl,'Rigid uniform buffer');
  }catch(error){scope.dispose();throw error;}
@@ -62,7 +62,7 @@ export function createRigidBatchRenderer(gl,program,geometry,palette,layoutSourc
    let count=0,indexCount=0;
    for(const c of commands){const g=geometry[c.shape];if(!g)return null;count+=g.vertices.length/6;indexCount+=g.indices.length;}
    const byteLength=count*28+indexCount*2;
-   if(count>MAX_VERTICES||byteLength>MAX_CACHE_BYTES||indexCount===0)return null;
+   if(count>MAX_VERTICES||byteLength>cacheBudget||indexCount===0)return null;
    // Matching persisted records already contain the interleaved part-index mesh.
    // Dynamic/missing variants retain exact source assembly.
    if(baked&&(baked.vertices.length!==count*7||baked.indices.length!==indexCount))baked=null;
@@ -74,7 +74,7 @@ export function createRigidBatchRenderer(gl,program,geometry,palette,layoutSourc
        for(const n of g.indices)indices[index++]=start+n;
      });
    }
-   while(cache.size>=MAX_LAYOUTS||cacheBytes+byteLength>MAX_CACHE_BYTES){const key=cache.keys().next().value;if(key===undefined)return null;release(cache.get(key));cache.delete(key);}
+   while(cache.size>=layoutBudget||cacheBytes+byteLength>cacheBudget){const key=cache.keys().next().value;if(key===undefined)return null;release(cache.get(key));cache.delete(key);}
    let vao,vbo,ibo;
    try{
      vao=scope.vertexArray();vbo=scope.buffer();ibo=scope.buffer();
@@ -117,9 +117,9 @@ export function createRigidBatchRenderer(gl,program,geometry,palette,layoutSourc
    if(!selected){if(!fill(commands))return false;selected=buffer;gl.bindBuffer(gl.UNIFORM_BUFFER,buffer);gl.bufferSubData(gl.UNIFORM_BUFFER,0,staging);}
    gl.useProgram(program);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
    gl.bindBufferBase(gl.UNIFORM_BUFFER,0,selected);
-   gl.bindVertexArray(layout.vao);gl.drawElements(gl.TRIANGLES,layout.count,gl.UNSIGNED_SHORT,0);
+   gl.bindVertexArray(layout.vao);gl.drawElements(gl.TRIANGLES,layout.count,gl.UNSIGNED_SHORT,0);metrics?.draw(layout.count);
    gl.bindVertexArray(null);gl.bindBufferBase(gl.UNIFORM_BUFFER,0,null);gl.bindBuffer(gl.UNIFORM_BUFFER,null);
    return true;
  }
- return {draw,dispose({lost=false}={}){if(disposed)return;disposed=true;cache.clear();staticBlocks.clear();cacheBytes=0;scope.dispose({lost});if(!lost)gl.deleteProgram(program);}};
+ return {draw,cacheBytes:()=>cacheBytes,setQuality(quality){const bytes=quality==='Low'?8:quality==='Medium'?12:quality==='Ultra'?32:20;cacheBudget=Math.min(MAX_CACHE_BYTES,bytes*1024*1024);layoutBudget=Math.min(MAX_LAYOUTS,quality==='Low'?16:quality==='Medium'?24:48);while(cache.size>layoutBudget||cacheBytes>cacheBudget){const key=cache.keys().next().value;if(key===undefined)break;release(cache.get(key));cache.delete(key);}},dispose({lost=false}={}){if(disposed)return;disposed=true;cache.clear();staticBlocks.clear();cacheBytes=0;scope.dispose({lost});if(!lost)gl.deleteProgram(program);}};
 }

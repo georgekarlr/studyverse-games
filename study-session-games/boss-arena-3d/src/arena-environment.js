@@ -17,6 +17,9 @@ export function createArenaEnvironment(){
     prop('plinth','stone',x,.13,z,.88,.13,.88,a,0,0,0,.25,0,1);
     prop('ring','silver',x,h*.52,z,.59,.18,.59,0,0,0,.03,.7,0,2);
     decorateTemplePillar(prop,{x,z,h,a,index:i});
+    const ix=x-Math.cos(a)*.61,iz=z-Math.sin(a)*.61;
+    prop('templeFiligree','gold',ix,h*.63,iz,.29,.36,.16,-a-Math.PI/2,0,0,.04,.65,0,2);
+    prop('crystalMount','silver',x,h+.34,z,.34,.34,.20,a,Math.PI/2,0,.05,.6,0,2);
     obstruction=null;prop('floor','dark',x,.016,z,.9,1,.9);
   }
   return scenery;

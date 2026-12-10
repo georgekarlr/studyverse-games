@@ -36,31 +36,33 @@ export function createPoseBlend(){
    return {...world,...state,player:{...world.player,heading:heads.player},boss:{...world.boss,heading:heads.boss},castPose:{...cast},guardianPose:{...guardianPose}};
  }};
 }
-const VISUAL_BUDGETS=Object.freeze(Object.fromEntries(Object.entries({Low:{detail:0,particles:0,scale:.6},Medium:{detail:1,particles:0,scale:.8},High:{detail:2,particles:19,scale:1},Ultra:{detail:2,particles:38,scale:1}}).map(([name,value])=>[name,Object.freeze(value)])));
+const VISUAL_BUDGETS=Object.freeze(Object.fromEntries(Object.entries({Low:{detail:0,particles:0,scale:.6,materialStrength:0},Medium:{detail:1,particles:0,scale:.8,materialStrength:0},High:{detail:2,particles:19,scale:1,materialStrength:.12},Ultra:{detail:2,particles:38,scale:1,materialStrength:.20}}).map(([name,value])=>[name,Object.freeze(value)])));
 export function getVisualBudget(quality){return Object.hasOwn(VISUAL_BUDGETS,quality)?VISUAL_BUDGETS[quality]:VISUAL_BUDGETS.High;}
-export function renderSize(width,height,dpr,quality){
- const scale=getVisualBudget(quality).scale;
+export function renderSize(width,height,dpr,quality,resolutionScale=1){
+ const scale=getVisualBudget(quality).scale*clamp(Number.isFinite(resolutionScale)?resolutionScale:1,.72,1);
  const w=Math.max(1,Math.round(width*Math.min(2,Math.max(1,dpr||1))*scale)),h=Math.max(1,Math.round(height*Math.min(2,Math.max(1,dpr||1))*scale));
  const cap=Math.min(1,Math.sqrt(2500000/(w*h)));
  return {w:Math.max(1,Math.floor(w*cap)),h:Math.max(1,Math.floor(h*cap))};
 }
 
-// C06: optional frame-time adaptation. No timers, device fingerprinting or gameplay changes.
+// Auto uses measured GPU duration where available and frame/submission time otherwise.
 export function createAdaptiveQuality(){
- const levels=['Low','Medium','High'];let index=1,seconds=0,frames=0,stable=0,cost=0;
- return {observe(dt,active,submissionSeconds=0){
-  if(!active){seconds=0;frames=0;stable=0;cost=0;return levels[index];}
+ const levels=['Low','Medium','High'];let index=1,seconds=0,frames=0,stable=0,cost=0,gpuSum=0,gpuCount=0,scale=1;
+ function clear(){seconds=frames=cost=gpuSum=gpuCount=0;}
+ return {observe(dt,active,submissionSeconds=0,gpuMs=null){
+  if(!active){clear();stable=0;return levels[index];}
   if(!Number.isFinite(dt)||dt<=0)return levels[index];
-  seconds+=Math.min(.25,dt);frames++;
-  cost+=Math.max(0,Math.min(.25,Number.isFinite(submissionSeconds)?submissionSeconds:0));
-  if(seconds>=2){const mean=seconds/Math.max(1,frames),submission=cost/Math.max(1,frames);
-   // RAF interval, not intentionally capped present frequency. Submission cost
-   // is a CPU-side heuristic, not a GPU timer or measured device capability.
-   if(mean>.028||submission>.024){index=Math.max(0,index-1);stable=0;}
-   else if(mean<.019&&submission<.012){stable+=seconds;if(stable>=4){index=Math.min(levels.length-1,index+1);stable=0;}}
+  seconds+=Math.min(.25,dt);frames++;cost+=Math.max(0,Math.min(.25,Number.isFinite(submissionSeconds)?submissionSeconds:0));
+  if(Number.isFinite(gpuMs)&&gpuMs>=0){gpuSum+=gpuMs;gpuCount++;}
+  if(seconds>=1.5){
+   const mean=seconds/frames,submission=cost/frames,gpu=gpuCount?gpuSum/gpuCount:null;
+   const slow=(gpu!==null&&gpu>17.5)||mean>.028||submission>.024;
+   const fast=(gpu===null||gpu<11)&&mean<.019&&submission<.012;
+   if(slow){stable=0;if(scale>.73)scale=Math.max(.72,scale-.07);else if(index>0){index--;scale=.90;}}
+   else if(fast){stable+=seconds;if(stable>=4){if(scale<.99)scale=Math.min(1,scale+.04);else if(index<levels.length-1){index++;scale=.90;}stable=0;}}
    else stable=0;
-   seconds=0;frames=0;cost=0;
+   clear();
   }
   return levels[index];
- },view:()=>levels[index],reset(){index=1;seconds=0;frames=0;stable=0;cost=0;}};
+ },view:()=>levels[index],resolutionScale:()=>scale,reset(){index=1;scale=1;stable=0;clear();}};
 }
