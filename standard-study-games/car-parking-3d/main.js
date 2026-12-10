@@ -3,6 +3,7 @@ import {createParkingLot} from './parking-lot.js';
 import {createQuestionDialog} from './question-dialog.js';
 import {createDrivingControls} from './driving-controls.js';
 import {gameplayKey,nativeActivation} from './keyboard-controls.js';
+import {setText,setMeter,setTone} from './hud-view.js';
 
 const byId=id=>document.getElementById(id);
 const ui={
@@ -36,9 +37,13 @@ const lot=createParkingLot({
   },
   onChange(state){
     if(!state.car)return;
-    ui.gear.textContent=state.car.speed>2?'D':state.car.speed< -2?'R':'N';
-    ui.speed.textContent=String(Math.min(60,Math.round(Math.abs(state.car.speed)*60/190)));
-    ui.drivingState.textContent=state.parking.ready?'PARK READY':state.assisted?'AUTO DRIVE':state.parking.index>=0?'IN BAY':'DRIVING';
+    const speed=Math.min(60,Math.round(Math.abs(state.car.speed)*60/190));
+    setText(ui.gear,state.car.speed>2?'D':state.car.speed< -2?'R':'N');setText(ui.speed,speed);setMeter(byId('speed-meter'),speed,60);
+    setText(ui.drivingState,state.parking.ready?'PARK READY':state.assisted?'AUTO DRIVE':state.parking.index>=0?'IN BAY':speed?'DRIVING':'STOPPED');
+    const bay=state.parking.index>=0?state.parking.index+1:null;
+    setText(byId('parking-objective'),state.locked?'Study parking':state.parking.ready?'Bay '+bay+' · Ready to park':state.assisted?'Assisted drive':bay?'Bay '+bay+' · Align vehicle':'Find your answer bay');
+    setTone(byId('drive-assist'),state.parking.ready?'ready':state.parking.index>=0?'attention':'neutral');
+    setText(byId('park-label'),state.parking.ready?'PARK '+bay:'PARK');
     if(state.guide!==latestGuide){latestGuide=state.guide;ui.guide.textContent=state.guide;}
     refreshControls();
   }
@@ -84,7 +89,7 @@ function showSampleFallback(message){
   setDialogItem(null);
   ui.mode.textContent='SAMPLE AVAILABLE';
   setVisible(ui.demo,true);setVisible(ui.again,false);setVisible(ui.exit,false);
-  ui.guide.textContent='Open ⓘ for how to drive, or start a sample game.';
+  ui.guide.textContent='Open Question for driving help or a sample game.';
   announce(message,'error');
 }
 async function start(nextSession){
