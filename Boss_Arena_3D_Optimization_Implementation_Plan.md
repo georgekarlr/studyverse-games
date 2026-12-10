@@ -1,0 +1,185 @@
+# Boss Arena 3D — asset-based optimization
+## Implementation plan and living tracker
+
+**Status:** B01 source audit complete; B02 started  
+**Progress:** 5 / 40 implementation tasks (12.5%)  
+**Target:** `georgekarlr/studyverse-games/stage-1`, `study-session-games/boss-arena-3d`  
+**Baseline:** [0bfec73](https://github.com/georgekarlr/studyverse-games/commit/0bfec7371c1107002477594b631078a10354713b)  
+**Last updated:** 2026-12-10  
+**Verification:** Source inspection and generated asset creation only; no tests, builds, CI, benchmarks or device runs. Production deployment and FPS improvement are unverified.
+
+## 1. Goals and decisions
+
+- Preserve the existing arena interior, dark exterior backdrop, hero and guardian silhouettes, armor colors, phase changes, familiars, magic presentation, camera behavior, controls, menus and study rules. Do not restore removed outside scenery.
+- Reduce render submissions, GPU vertex work, temporary allocations and unnecessary frame rendering rather than merely replace procedural geometry with files.
+- Keep native WebGL2 initially. Use original source-authored geometry, reusable rigid/skinned resources and existing shaders; consider a registered engine only when there is a concrete advantage. No Unity/Godot, additional runtime selector, CDN or network dependency.
+- Use the StudyVerse Universal Runtime scoped asset broker for optional local binary resources. Preserve synchronous game entry and trusted host progression; async resource preparation and cleanup belong inside the existing lifecycle.
+- Keep the existing Universal IDE and game UI. Functional extensions should use established styling, controls and layout, not redesign the application.
+- Direct source commits to stage-1. No test/CI/manual build execution for this workflow. Mark source completion separately from measured performance.
+
+## 2. Specific baseline audit
+
+| Source area | Observed cause / current behavior | Proposed solution |
+|---|---|---|
+| `scene.js` | Mesh buffers uploaded once, material and VAO caches already present. Each articulated part submits a draw; static non-obstructing scenery already instanced. | Preserve useful caching; combine rigid geometry per material/joint or use instance buffers; retain order where overlap matters. |
+| `arena-assets.js` | Eight original hard-surface profiles generate mesh vertices and normals once. | Bake original geometry to local GLB as reusable source assets, then consolidate into assembled character/environment meshes. Retain deterministic fallback. |
+| `arena-rig.js`, `arena-combo.js`, `arena-art.js` | Locomotion and action poses interpolated each render; blend state depends on world time and movement. | Keep authoritative pose parameters and phase; sample precomputed visual tracks only where equivalent; use joint palette for GPU transforms. |
+| `arena-character-style.js`, `arena-celestial-visuals.js` | Armor, mantle, phase details and magical accents have independent transforms/materials. | Preserve articulated and state-dependent layers; batch compatible rigid parts, leave changing visuals separate where necessary. |
+| `scene.js` vertex shader | Inverse-transpose matrix computed per vertex; nonuniform transforms require correct normals. | Supply precomputed inverse-transpose matrices per draw/joint or mathematically equivalent instance attributes; preserve lighting under nonuniform scales. |
+| Perimeter geometry | Camera-obstructing pillar pieces are individually submitted; visibility uses per-pillar hysteresis. | Batch visible pillar pieces by compatible shape/material/detail while retaining existing per-pillar obstruction decisions. |
+| `main.js`, `arena-art.js` | Active RAF rendering; HUD updated each RAF; quality controls scale and particles; idle rendering limited to 125 ms; render size capped at 2.5M pixels. | Decouple simulation/HUD from present cadence; explicit frame budget and adaptive scale with cap-aware observation; never alter study/action timing. |
+| Context loss | Current renderer rebuilds GPU resources; host state lives outside graphics. | Keep recovery and disposal; retain validated CPU assets or reread scoped bytes without losing study state. |
+
+The existing source does not establish measured draw counts, GPU/CPU timing, memory usage or FPS on any device. Geometry files alone do not eliminate per-frame rendering or guarantee speedup.
+
+## 3. Before / after design
+
+| Component | Before | Intended after |
+|---|---|---|
+| Character geometry | Separate original rigid parts drawn individually | Reusable consolidated rigid/skinned character resources with state-dependent accents |
+| Animation | Existing procedural interpolation and child-joint matrices | Baked or equivalent sampled pose tracks plus runtime blending; movement/skill timing unchanged |
+| Environment | Static instances plus individual obstructing pieces | Consolidated/batched static geometry with identical camera occlusion |
+| Materials | Original procedural mineral/metal shader | Shared material batches and equivalent normal transforms; texture maps only when needed |
+| Frame loop | Active RAF render, per-RAF HUD | Independent simulation and render pacing, throttled unchanged HUD |
+| Resource lifecycle | Native VAO/VBO/IBO ownership | Scoped async asset preparation, reusable buffers, abort/dispose and restore |
+| UI | Current controls and menus | Existing graphics settings, same appearance and interaction; no new configuration wizard |
+
+### General and specific logic
+
+Game state and trusted StudyVerse acknowledgment remain authoritative. Presentation consumes snapshots, never mutates progression, encounter rules, or accepted study responses. Asset decoding is scoped to this project: no fetch of external URLs or model-dependent gameplay. Use original procedural geometry on missing or rejected optional visual assets; never silently drop essential UI, pose or progression.
+
+Specific renderer path: prepare validated local resources → create immutable mesh geometry → evaluate existing pose state → upload joint/instance transforms and render batches → draw state-dependent effects → draw transparent domes in original back-to-front order. Preserve original local coordinates used by the shader's procedural grain. Do not merge distinct materials or transparencies when it would alter appearance.
+
+### Architecture
+
+```mermaid
+flowchart TD
+    Host[StudyVerse trusted Session host] --> Controller[Existing game controller and study flow]
+    Input[Existing controls and settings] --> Controller
+    Controller --> Snapshot[Presentation-only world snapshot]
+    Assets[Project-local GLB resources] --> Loader[Scoped asset preparation]
+    Original[Original mesh source fallback] --> Loader
+    Loader --> GPU[Reusable WebGL2 buffers and joint palettes]
+    Snapshot --> Pose[Character pose and camera]
+    Pose --> Renderer[Opaque batches and original effect passes]
+    GPU --> Renderer
+    Renderer --> Canvas[Existing arena canvas]
+    Controller --> HUD[Existing HUD and review flow]
+```
+
+### UI details
+
+Maintain the existing HUD, joystick, camera menu, skill controls, guide, pause overlays and official finish/review handoff. Retain Auto/Low/Medium/High/Ultra and reduced motion. Target Low 30 FPS at 60% scale, Medium 30–60 FPS at 80%, High/Ultra up to 60 FPS at 100%; these are proposed presentation targets, not commitments about any device. Auto must consider deliberate frame caps so it does not degrade quality solely because of throttled rendering. Keep the current 2.5M pixel guard unless an explicitly justified replacement is made. If optional assets are absent, use the original renderer and preserve the existing graphics recovery notice. Update the in-game guide only for actual user-visible logic changes.
+
+## 4. Implementation phases
+
+Each phase has four source tasks. Check only completed source requirements; no device performance inference.
+
+| Phase | Goal | Progress |
+|---|---|---:|
+| B01 | Source audit and invariants | 4/4 |
+| B02 | Original character geometry extraction and consolidation | 1/4 |
+| B03 | Reusable animation representation | 0/4 |
+| B04 | Environment asset consolidation | 0/4 |
+| B05 | Optimized asset-backed renderer | 0/4 |
+| B06 | Lighting, effects and presentation batching | 0/4 |
+| B07 | Adaptive frame pacing and quality | 0/4 |
+| B08 | Resource ownership and pooling | 0/4 |
+| B09 | Gameplay and study invariants | 0/4 |
+| B10 | Documentation and source closure | 0/4 |
+
+### B01 — Audit
+- [x] B01.01 Inventory current mesh/shader/renderer and quality code.
+- [x] B01.02 Inspect original character geometry, pose and material paths.
+- [x] B01.03 Identify existing instancing, camera occlusion, frame-loop and lifecycle boundaries.
+- [x] B01.04 Record visual/UI/study invariants and source-only baseline, without invented FPS.
+
+### B02 — Geometry
+- [x] B02.01 Extract character presentation from scene ownership; bake original eight rigid profiles into an uncompressed local GLB library.
+- [ ] B02.02 Build assembled hero/guardian rigid-joint mesh layout and material groups from original transforms, including detail/phase/ascension variants; preserve original local shading coordinates.
+- [ ] B02.03 Generate consolidated character assets with bounded vertices, indices, joints and GPU memory; record generation reproducibility and asset metadata.
+- [ ] B02.04 Integrate scoped async loader and exact source fallback for the new character data; keep unchanged behavior when asset loading fails.
+
+### B03 — Animation
+- [ ] B03.01 Extract idle, locomotion, and existing action pose tracks; keep original durations and interpolation semantics.
+- [ ] B03.02 Represent visual joint animation through reusable clips/pose tables with bounded interpolation.
+- [ ] B03.03 Blend locomotion, transitions and special presentation states; preserve reduced-motion behavior.
+- [ ] B03.04 Bind render-only animation time to world snapshots; verify source boundaries against existing study and action contracts.
+
+### B04 — Environment
+- [ ] B04.01 Extract arena floor, rings and perimeter prop definitions with original materials and placement.
+- [ ] B04.02 Consolidate compatible static mesh groups while retaining procedural grain coordinates.
+- [ ] B04.03 Batch obstruction-dependent pillars after existing camera visibility decisions.
+- [ ] B04.04 Preserve interior details, quality-specific geometry and the empty dark exterior.
+
+### B05 — Rendering
+- [ ] B05.01 Implement native mesh/instance/joint rendering adapters with reusable GPU buffers.
+- [ ] B05.02 Integrate character and environment resources into existing scene lifecycle.
+- [ ] B05.03 Reduce opaque draw submissions; preserve depth, normals, material behavior and transparent ordering.
+- [ ] B05.04 Maintain source fallback and WebGL context restoration; avoid introducing engine overhead without evidence.
+
+### B06 — Effects
+- [ ] B06.01 Reduce redundant normal-matrix work with equivalent transforms.
+- [ ] B06.02 Batch compatible decorative particles and project visuals.
+- [ ] B06.03 Reuse effects geometry and preserve all visual signals and transparency ordering.
+- [ ] B06.04 Retain current reduced-motion and graphics quality behavior; record source-level cost reductions.
+
+### B07 — Frame pacing
+- [ ] B07.01 Decouple rendering cadence from existing simulation updates.
+- [ ] B07.02 Add frame-budget-aware quality adaptation and resolution bounds.
+- [ ] B07.03 Avoid redundant HUD writes and inactive frame work.
+- [ ] B07.04 Retain resize, orientation, focus/visibility, menus and camera controls.
+
+### B08 — Resources
+- [ ] B08.01 Track asset, GPU, audio and listener ownership with composable lifecycle helpers.
+- [ ] B08.02 Reuse temporary allocations and bounded effect objects where useful.
+- [ ] B08.03 Abort pending reads, release guest URLs and dispose GPU objects on teardown.
+- [ ] B08.04 Recover context loss without resetting study or encounter state.
+
+### B09 — Gameplay invariants
+- [ ] B09.01 Inspect unchanged movement, camera, input, action and cooldown call sites.
+- [ ] B09.02 Preserve all supported study item types, completion/mastery and after-answer checking.
+- [ ] B09.03 Preserve terminal review acknowledgment and accepted study responses.
+- [ ] B09.04 Reconcile all graphics quality options and fallback against existing controls/UI.
+
+### B10 — Closure
+- [ ] B10.01 Update in-game guide for actual changed presentation behavior only.
+- [ ] B10.02 Document asset preparation, generated resources, import instructions and supported formats.
+- [ ] B10.03 Record source improvements and unresolved device/runtime limitations, without invented benchmarks.
+- [ ] B10.04 Reconcile tracker, direct commit links, changed paths and remaining work.
+
+## 5. Initial extracted asset inventory
+
+`assets/rig-mesh-library.glb`: 33,868 bytes (about 33.1 KiB), self-contained glTF 2.0 with interleaved position/normal data and uint16 indices, no external URIs, no textures, no animations, no skin. Contains original unit-coordinate mesh profiles; not yet assembled character models. The shader and state-dependent material palette are still in source.
+
+| Mesh | Vertices | Triangles |
+|---|---:|---:|
+| helmet | 144 | 76 |
+| chest | 144 | 76 |
+| shoulder | 112 | 60 |
+| greave | 112 | 60 |
+| guardianCrown | 144 | 76 |
+| guardianPlate | 144 | 76 |
+| plinth | 112 | 60 |
+| crystal | 144 | 76 |
+| Total | 1,056 | 560 |
+
+The original game continues rendering procedural meshes through the extracted character adapter; the GLB is a preparation artifact, not currently consumed by the renderer. No draw-call or runtime memory reduction is claimed for this step. Preserve the asset outside the source folder when importing the complete game folder. Use the next B02 stages to assemble and consume the resource rather than add redundant copies to memory.
+
+## 6. Progress ledger
+
+| Date | Tasks | Commit | Status |
+|---|---|---|---|
+| 2026-12-10 | B01.01–B01.04 | [0bfec73](https://github.com/georgekarlr/studyverse-games/commit/0bfec7371c1107002477594b631078a10354713b) | Source baseline audited |
+| 2026-12-10 | B02.01 | [285234d](https://github.com/georgekarlr/studyverse-games/commit/285234d30dc213775315894a0a1c39025d98f415) | Original character presentation extracted to `src/arena-characters.js`; eight source-derived profiles baked to GLB. Original rendering retained. |
+
+## 7. Risks and open decisions
+
+- Native GLB reader/rig conversion is not yet implemented. Asset validity in StudyVerse's actual strict Session decoder and visual equivalence are unverified.
+- Rig batching must preserve local shader coordinates, animation blend semantics, material differences and opaque/transparent ordering.
+- Current runtime's scoped asset request, quota, editor and GLB decoder safety bounds apply. No compressed decoder is required for the initial uncompressed resources.
+- An imported geometry file is not inherently faster than the already-uploaded procedural meshes. Performance improvement must come from reduced submissions, allocations, vertices, or present work.
+- The production app's existing CAS ownership/GC concurrency limitations remain a separate maintenance concern; do not change app storage from this game project.
+- Actual device FPS, memory pressure, browser import and deployment have not been measured. Keep original source and fallback.
+
+**Next:** B02.02 assembled rigid-joint character geometry and material grouping, then B02.03–B02.04 generation/loader integration. Begin with exact original silhouettes; avoid aesthetic redesign.
