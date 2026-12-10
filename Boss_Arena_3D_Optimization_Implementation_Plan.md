@@ -1,8 +1,8 @@
 # Boss Arena 3D — asset-based optimization
 ## Implementation plan and living tracker
 
-**Status:** B01, B03, B06 and B07 source complete within documented scope; B02, B04, B05, B08 and B10 in progress  
-**Progress:** 25 / 40 implementation tasks (62.5%)  
+**Status:** B01 and B03–B09 source complete within documented scope; B02 assembled binary assets and B10 final closure remain  
+**Progress:** 38 / 40 implementation tasks (95.0%)  
 **Target:** `georgekarlr/studyverse-games/stage-1`, `study-session-games/boss-arena-3d`  
 **Baseline:** [0bfec73](https://github.com/georgekarlr/studyverse-games/commit/0bfec7371c1107002477594b631078a10354713b)  
 **Last updated:** 2026-12-10  
@@ -80,13 +80,13 @@ Each phase has four source tasks. Check only completed source requirements; no d
 | B01 | Source audit and invariants | 4/4 |
 | B02 | Original character geometry extraction and consolidation | 3/4 |
 | B03 | Reusable animation representation | 4/4 |
-| B04 | Environment asset consolidation | 3/4 |
-| B05 | Optimized asset-backed renderer | 1/4 |
+| B04 | Environment asset consolidation | 4/4 |
+| B05 | Optimized asset-backed renderer | 4/4 |
 | B06 | Lighting, effects and presentation batching | 4/4 |
 | B07 | Adaptive frame pacing and quality | 4/4 |
-| B08 | Resource ownership and pooling | 1/4 |
-| B09 | Gameplay and study invariants | 0/4 |
-| B10 | Documentation and source closure | 1/4 |
+| B08 | Resource ownership and pooling | 4/4 |
+| B09 | Gameplay and study invariants | 4/4 |
+| B10 | Documentation and source closure | 3/4 |
 
 ### B01 — Audit
 - [x] B01.01 Inventory current mesh/shader/renderer and quality code.
@@ -108,15 +108,15 @@ Each phase has four source tasks. Check only completed source requirements; no d
 
 ### B04 — Environment
 - [x] B04.01 Extract arena floor, rings and perimeter prop definitions with original materials and placement.
-- [ ] B04.02 Consolidate compatible static mesh groups while retaining procedural grain coordinates.
+- [x] B04.02 Consolidate compatible static mesh groups while retaining procedural grain coordinates.
 - [x] B04.03 Batch obstruction-dependent pillars after existing camera visibility decisions.
 - [x] B04.04 Preserve interior details, quality-specific geometry and the empty dark exterior.
 
 ### B05 — Rendering
 - [x] B05.01 Implement native mesh/instance/joint rendering adapters with reusable GPU buffers.
-- [ ] B05.02 Integrate character and environment resources into existing scene lifecycle.
-- [ ] B05.03 Reduce opaque draw submissions; preserve depth, normals, material behavior and transparent ordering.
-- [ ] B05.04 Maintain source fallback and WebGL context restoration; avoid introducing engine overhead without evidence.
+- [x] B05.02 Integrate character and environment resources into existing scene lifecycle.
+- [x] B05.03 Reduce opaque draw submissions; preserve depth, normals, material behavior and transparent ordering.
+- [x] B05.04 Maintain source fallback and WebGL context restoration; avoid introducing engine overhead without evidence.
 
 ### B06 — Effects
 - [x] B06.01 Reduce redundant normal-matrix work with equivalent transforms.
@@ -131,21 +131,21 @@ Each phase has four source tasks. Check only completed source requirements; no d
 - [x] B07.04 Retain resize, orientation, focus/visibility, menus and camera controls.
 
 ### B08 — Resources
-- [ ] B08.01 Track asset, GPU, audio and listener ownership with composable lifecycle helpers.
+- [x] B08.01 Track asset, GPU, audio and listener ownership with composable lifecycle helpers.
 - [x] B08.02 Reuse temporary allocations and bounded effect objects where useful.
-- [ ] B08.03 Abort pending reads, release guest URLs and dispose GPU objects on teardown.
-- [ ] B08.04 Recover context loss without resetting study or encounter state.
+- [x] B08.03 Abort pending reads, release guest URLs and dispose GPU objects on teardown.
+- [x] B08.04 Recover context loss without resetting study or encounter state.
 
 ### B09 — Gameplay invariants
-- [ ] B09.01 Inspect unchanged movement, camera, input, action and cooldown call sites.
-- [ ] B09.02 Preserve all supported study item types, completion/mastery and after-answer checking.
-- [ ] B09.03 Preserve terminal review acknowledgment and accepted study responses.
-- [ ] B09.04 Reconcile all graphics quality options and fallback against existing controls/UI.
+- [x] B09.01 Inspect unchanged movement, camera, input, action and cooldown call sites.
+- [x] B09.02 Preserve all supported study item types, completion/mastery and after-answer checking.
+- [x] B09.03 Preserve terminal review acknowledgment and accepted study responses.
+- [x] B09.04 Reconcile all graphics quality options and fallback against existing controls/UI.
 
 ### B10 — Closure
 - [x] B10.01 Update in-game guide for actual changed presentation behavior only.
-- [ ] B10.02 Document asset preparation, generated resources, import instructions and supported formats.
-- [ ] B10.03 Record source improvements and unresolved device/runtime limitations, without invented benchmarks.
+- [x] B10.02 Document asset preparation, generated resources, import instructions and supported formats.
+- [x] B10.03 Record source improvements and unresolved device/runtime limitations, without invented benchmarks.
 - [ ] B10.04 Reconcile tracker, direct commit links, changed paths and remaining work.
 
 ## 5. Initial extracted asset inventory
@@ -188,6 +188,21 @@ Layout bounds: 96 parts, 65,535 vertices, 16 cached layouts total and 8 MiB cach
 - Continuous HUD refresh is throttled to approximately 30 Hz, subject to display cadence; phase/blocking changes and existing explicit action/host callbacks update immediately. Hidden tabs skip periodic HUD writes. Simulation, host submission and handoff timing are unchanged. The in-game graphics guide reflects the implemented frame targets.
 - Known limits: the opaque effect layout cache can churn for changing effect counts; WebGL allocation errors and device behavior have not been exercised; frame cadence may not achieve the target. Further static consolidation, persisted assembled asset generation and comprehensive lifecycle ownership remain open.
 
+### Static geometry and lifecycle completion (B04, B05, B08)
+
+- Adjacent static singleton props share an ordered consolidated layout when compatible. Existing instanced scenery remains instanced, and the original visible-pillar ordering and per-pillar visibility decision remain intact. Layouts retain original local coordinates for the shader's mineral pattern and world coordinates for ground shading.
+- Immutable scenery command arrays now have lazily created static model/material/normal UBOs. Once created, these blocks avoid repetitive CPU inverse-transpose computations and uniform-buffer uploads on every presentation. At most 64 blocks of 13,824 bytes each (864 KiB additional GPU data) are retained, separate from the existing 8 MiB layout cache. Unavailable static blocks use the dynamic staging path. Character/effect palettes still update as needed.
+- `arena-gpu-scope.js` owns renderer-generation buffers, VAOs and the original program, with separate rigid-batch ownership. Base allocations check creation and upload status; optional static instancing and particle allocations fall back to original draws. Partially built layouts release their handles; cache eviction and disposal use the same scope. Context loss abandons invalid GPU handles, and restoration creates a new generation from the retained validated CPU mesh data. No per-frame synchronization or forced GPU completion is added. Drivers may report draw-time failures outside the checked allocation paths; real browser recovery is unverified.
+- `arena-lifetime.js` registers session audio, root removal, listeners, study flow, input, scene, host subscription and animation-frame cleanup in acquisition order. Teardown runs in reverse, isolating failing cleanup callbacks and preventing a new RAF after disposal. The scene aborts pending optional resource reads; it does not create object URLs. Partial initialization now enters the same lifetime cleanup path. Actual failures during construction of nested existing helpers remain unexercised.
+
+### Source invariant reconciliation (B09)
+
+Reviewed the branch comparison from baseline `0bfec73` through `2875684`. The game descriptor, input mappings, control settings, camera definitions, motion/cooldown/difficulty rules, encounter state, skill logic, question renderers, study flow and presentation handoff modules are unchanged. The original seven study item types, Continuous encounter, Completion/Mastery, and Check after answering remain in the descriptor and host gate. The existing victory eligibility/revision and defeat review confirmation callbacks are retained in the session controller. Source changes to the main loop affect presentation deadlines, periodic HUD work, visibility input release, and cleanup only; the active simulation call order and dt bound are retained. Graphics menu options, quality scales, reduced-motion controls, sorted transparent domes, original native WebGL2 fallback and context-recovery messaging are preserved in source. This is a source comparison, not an assertion of browser behavior or visual parity.
+
+### Asset preparation and import (B10.02)
+
+Import the complete Boss Arena project folder into the Study Session IDE using a resource-aware GitHub/folder import, retaining the existing game descriptor and relative source structure. Include the optional local GLB library under the assets directory. It is a 33,868-byte self-contained glTF 2.0 binary generated from the original numeric profiles and octagonal cross sections in `arena-assets.js`; the original generator defines the vertex order, normal calculations, and triangle indices. The narrow reader checks bounded structure, mesh names, exact vertex/normal/index equality and the original mesh validation before accepting bytes. The game starts from procedural fallback geometry, uses matching accepted data in future layouts/restoration, and requires no external decoder, CDN, texture, worker, or additional engine. Current consolidated character layouts are deterministic runtime geometry with part indices and live transform palettes. They are not persisted fully assembled character GLBs or baked skeletal animations. That asset generation/reproducibility task remains B02.03. Save/install the imported project through the existing Universal Runtime workflow; use the supported offline package path for distribution when resources are included. Actual IDE import and installation are unverified. No user-facing layout or manual change is necessary for these internal ownership and static batching changes.
+
 ## 6. Progress ledger
 
 | Date | Tasks | Commit | Status |
@@ -202,6 +217,9 @@ Layout bounds: 96 parts, 65,535 vertices, 16 cached layouts total and 8 MiB cach
 | 2026-12-10 | B06.02–B06.04, B08.02 | [feeba88](https://github.com/georgekarlr/studyverse-games/commit/feeba886f93c7f8980b94df5e7c3a63f83a40a5f) | Ordered opaque effect batches, original-sphere particle instancing, bounded command reuse, unchanged transparent pass. Source only. |
 | 2026-12-10 | B07.01–B07.04, B10.01 | [1cb06a7](https://github.com/georgekarlr/studyverse-games/commit/1cb06a752317ec5d3cd5147ff0c304a2f75ec6e2) | Independent frame pacing and HUD refresh, CPU submission heuristic, visibility/graphics reset and updated in-game graphics guide. Source only. |
 
+| 2026-12-10 | B04.02, B05.02–B05.04, B08.03–B08.04 | [ed88ece](https://github.com/georgekarlr/studyverse-games/commit/ed88ecedc73ff2c8cd62d78f81a544fe2f19b63a) | Static consolidated layout/immutable UBO reuse, GPU allocation scope, partial-failure fallback, context generation cleanup. Source only. |
+| 2026-12-10 | B08.01, B09.01–B09.04, B10.02–B10.03 | [2875684](https://github.com/georgekarlr/studyverse-games/commit/2875684d02211f9c486deaaf7fcafbb33abc8994) | Session lifetime ownership, baseline-to-head invariant review, current asset import and limitation documentation. Source only. |
+
 ## 7. Risks and open decisions
 
 - Native narrow GLB reader and GPU rigid-part assembly are implemented. Asset validity in StudyVerse's actual strict Session decoder, shader compilation and visual equivalence are unverified. Persisted fully assembled character models and reusable animation clips remain open.
@@ -211,4 +229,4 @@ Layout bounds: 96 parts, 65,535 vertices, 16 cached layouts total and 8 MiB cach
 - The production app's existing CAS ownership/GC concurrency limitations remain a separate maintenance concern; do not change app storage from this game project.
 - Actual device FPS, memory pressure, browser import and deployment have not been measured. Keep original source and fallback.
 
-**Next:** B02.03 reproducible consolidated character assets (current consolidated layouts are generated at runtime, not exported as assembled character GLBs); B04.02 additional static consolidation, B05 renderer closure, B08 lifecycle, B09 invariant review and B10 documentation closure. Retain original silhouettes and no aesthetic redesign.
+**Next:** B02.03 reproducible persisted assembled character assets (the current rigid component library and consolidated runtime layouts are not fully assembled character files). Then B10.04 final tracker closure. Retain original silhouettes and no aesthetic redesign. Source completion does not establish mobile performance, visual equivalence or deployment.
