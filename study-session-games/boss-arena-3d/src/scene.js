@@ -9,7 +9,6 @@ import {createAuthoredMeshes} from './arena-assets.js';
 import {renderFamiliar} from './arena-familiar-models.js';
 import {createCelestialVisualMeshes,renderCastFocus,renderHeroMantle,decorateTemplePillar} from './arena-celestial-visuals.js';
 import {heroMaterials,renderHeroDetails,guardianMaterials,renderGuardianPhase} from './arena-character-style.js';
-import {createSanctumMeshes,buildSanctum,renderSanctumAtmosphere} from './arena-sanctum.js';
 import {renderRadiance} from './arena-radiance.js';
 import {heroMobilityPose} from './arena-mobility-visuals.js';
 const VERTEX=`#version 300 es
@@ -28,10 +27,9 @@ const FRAGMENT=`#version 300 es
 precision highp float;
 in vec3 world,n,local;
 uniform vec3 eye,color;
-uniform float glow,metal,ground,opacity,phaseTint;
+uniform float glow,metal,ground,opacity;
 out vec4 frag;
 void main(){
- if(ground<-.5){vec3 dir=normalize(local);float h=clamp(dir.y*.85+.18,0.,1.);vec3 sky=mix(vec3(.115,.16,.26),vec3(.025,.035,.09),h);float ribbon=(dir.y-.12+sin(dir.x*6.)*.13)*6.;float band=exp(-ribbon*ribbon);sky+=mix(vec3(.08,.045,.12),vec3(.13,.085,.027),phaseTint)*band;vec3 cell=floor(dir*145.);float star=step(.996,fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453));sky+=vec3(.42,.48,.62)*star*smoothstep(.0,.5,dir.y);frag=vec4(sky,1.);return;}
  vec3 normal=normalize(n),light=normalize(vec3(-.5,1.,.65)),v=normalize(eye-world);
  float d=max(0.,dot(normal,light)),spec=pow(max(0.,dot(normal,normalize(light+v))),mix(16.,72.,metal));
  float rim=pow(1.-max(0.,dot(normal,v)),3.);
@@ -48,7 +46,7 @@ void main(){
  if(opacity<1.){vec3 q=normalize(local);float u=atan(q.z,q.x),vBand=abs(sin(q.y*12.));float threads=1.-smoothstep(.035,.13,abs(sin(u*6.)));float weave=(1.-smoothstep(.025,.12,vBand))*.35+threads*.20;lit=mix(lit,lit+color*.35,weave);}
  frag=vec4(mix(lit,vec3(.045,.075,.13),fog),opacity<1.?opacity*(.22+.78*rim):1.);
 }`;
-const palette={stone:[.22,.27,.36],slate:[.11,.16,.25],gold:[.82,.56,.23],silver:[.61,.72,.84],blue:[.07,.29,.68],cloth:[.07,.10,.24],cyan:[.15,.75,1],purple:[.60,.18,.92],dark:[.045,.065,.11],green:[.09,.28,.23],marble:[.35,.39,.48],ice:[.54,.86,1],violet:[.78,.48,.98],ivory:[1,.88,.58],deepGold:[.34,.23,.10],indigo:[.085,.15,.36],mountain:[.22,.27,.39],foliage:[.13,.34,.33],water:[.24,.60,.86],mist:[.32,.40,.53]};
+const palette={stone:[.22,.27,.36],slate:[.11,.16,.25],gold:[.82,.56,.23],silver:[.61,.72,.84],blue:[.07,.29,.68],cloth:[.07,.10,.24],cyan:[.15,.75,1],purple:[.60,.18,.92],dark:[.045,.065,.11],green:[.09,.28,.23],marble:[.35,.39,.48],ice:[.54,.86,1],violet:[.78,.48,.98],ivory:[1,.88,.58],deepGold:[.34,.23,.10],indigo:[.085,.15,.36]};
 function program(gl){
   function compile(kind,code){const s=gl.createShader(kind);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error('Arena shader could not compile: '+msg);}return s;}
   const a=compile(gl.VERTEX_SHADER,VERTEX),b=compile(gl.FRAGMENT_SHADER,FRAGMENT),p=gl.createProgram();gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);
@@ -57,7 +55,7 @@ function program(gl){
 function createRenderer(canvas){
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
   if(!gl)throw Error('This game needs WebGL 2. Try Study Standard on this device.');
-  const p=program(gl),uniforms=Object.fromEntries(['model','vp','eye','color','glow','metal','ground','opacity','instanced','phaseTint'].map(k=>[k,gl.getUniformLocation(p,k)]));
+  const p=program(gl),uniforms=Object.fromEntries(['model','vp','eye','color','glow','metal','ground','opacity','instanced'].map(k=>[k,gl.getUniformLocation(p,k)]));
   function mesh(data){
     const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
     gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data.vertices,gl.STATIC_DRAW);
@@ -67,7 +65,7 @@ function createRenderer(canvas){
     gl.bindVertexArray(null);return {vao,vbo,ibo,count:data.indices.length};
   }
   const shapes={ball:mesh(sphere()),facet:mesh(sphere(5,8)),column:mesh(pillar()),spike:mesh(pillar(.02,1,7)),ring:mesh(ring()),floor:mesh(disc())};
-  for(const [id,data] of Object.entries({...createAuthoredMeshes(),...createCelestialVisualMeshes(),...createSanctumMeshes()}))shapes[id]=mesh(data);
+  for(const [id,data] of Object.entries({...createAuthoredMeshes(),...createCelestialVisualMeshes()}))shapes[id]=mesh(data);
   gl.enable(gl.DEPTH_TEST);
   let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(),framing=createCameraFraming();let budget=getVisualBudget(quality);
   let boundVao=null,materialKey='';
@@ -99,7 +97,6 @@ function createRenderer(canvas){
     decorateTemplePillar(prop,{x,z,h,a,index:i});
     obstruction=null;prop('floor','dark',x,.016,z,.9,1,.9);
   }
-  buildSanctum((shape,color,x,y,z,...args)=>{const nearArch=Math.hypot(x,z)<19&&['sanctumArch','column','plinth'].includes(shape);obstruction=nearArch?{x,z,radius:shape==='sanctumArch'?3.2:.85}:null;prop(shape,color,x,y,z,...args);obstruction=null;});
   // Static, unobstructed scenery with identical material shares one instanced draw.
   const groups=new Map(),singles=[],batches=[],occluded=new WeakMap();
   for(const s of scenery){if(s.obstruction){singles.push(s);continue;}const key=[s.shape,s.color,s.glow,s.metal,s.ground,s.detail].join('|');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(s);}
@@ -207,12 +204,11 @@ function createRenderer(canvas){
     framing.prepare(elapsed,world.reducedMotion);
     const placement=cameraPlacement(camera,anchor,boss,canvas.clientWidth<canvas.clientHeight,framing);eye=placement.eye;const target=placement.target;
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);
-    gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);boundVao=null;materialKey='';gl.uniform1i(uniforms.instanced,0);gl.uniform1f(uniforms.phaseTint,world.phase>=3?1:world.phase===2?.45:0);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
-    gl.depthMask(false);try{draw('ball',transform(eye[0],eye[1],eye[2],58,58,58),'dark',0,0,-1);}finally{gl.depthMask(true);}
+    gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);boundVao=null;materialKey='';gl.uniform1i(uniforms.instanced,0);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
+    // Clear color is the entire exterior backdrop: no sky mesh or outside scenery.
     gl.uniform1i(uniforms.instanced,1);for(const b of batches){if(b.s.detail>budget.detail)continue;material(b.s.color,b.s.glow,b.s.metal,b.s.ground,1);bind(b.vao);gl.drawElementsInstanced(gl.TRIANGLES,b.m.count,gl.UNSIGNED_SHORT,0,b.count);}gl.uniform1i(uniforms.instanced,0);
     const frameOcclusion=new Map(),viewEye={x:eye[0],z:eye[2]};
     for(const s of singles){if(s.detail>budget.detail)continue;if(s.obstruction){const o=s.obstruction;if(!frameOcclusion.has(o)){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);frameOcclusion.set(o,hide);}if(frameOcclusion.get(o))continue;}draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);}
-    renderSanctumAtmosphere({draw,t,detail:budget.detail,reducedMotion:world.reducedMotion,phase:world.phase});
     guardian(boss,t,!settings.eligible,world);
     hero(player,t,world);
     const ga=world.guardianAction,magicColor=world.phase===3?'gold':world.phase===2?'violet':[1,.38,.08],magicAccent=world.phase===3?'ivory':world.phase===2?'ice':[1,.85,.30];
