@@ -15,8 +15,10 @@ Reused the original Boss Arena rigid mesh library, celestial material array and 
 ## Phase 3 (implemented on feature branch)
 Composed movement and mobility controller: normalized analog and keyboard movement, acceleration/deceleration, smooth heading, bounded Dash (3-second cooldown) and Blink (8-second cooldown), simulation-time protection flag for upcoming hazards. Rigid articulated travel-driven poses, lightweight ring effects and three perspective camera modes. Camera settings and reduced motion are session-local. Ability cooldown rings and numeric countdowns remain in the bottom-right HUD; selected crystal letters and all four corner positions remain unchanged. No alternate renderer. Motion is a first-pass rigid pose system, not skeletal animation; hazard protection will be consumed in Phase 5. No tests, CI or runtime performance measurements.
 
+## Phase 4 (implemented on feature branch)
+Single authoritative crystal store now exposes copies rather than mutable ownership references. Contextual Select picks up, deposits, opens core management, or explicitly places a carried crystal down away from the core. Ground placement is bounded inside the energy-wave collection region, avoids the core and prefers separated positions; a 0.35-second simulation-time pickup protection prevents immediate recollection. Rendering consumes read-only interpolated ownership transitions, stable core slots, held/world labels, and neutral target rings. Top-right selected letters derive exclusively from deposited ownership. Review warns about an unselected carried crystal and freezes the authoritative selection. This phase adds voluntary drop as a necessary complement to withdrawing an unwanted answer. Hazard-driven drops can use the same API; thief ownership is deferred to Phase 6. No tests, CI or runtime measurements.
+
 ## Remaining phases
-4. Complete crystal collection visuals, interaction, core and safe withdrawal/drop.
 5. Animated fictional energy waves and fireballs, warnings and recovery.
 6. Rift Wraith: 8 seconds active / 8 seconds absent, relocates crystals inside the region, drops carried crystal on magical impact, safe despawn; proposed core theft remains subject to balance.
 7. Detailed assets, materials, lighting and shadows.
