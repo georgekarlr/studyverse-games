@@ -1,8 +1,8 @@
 # Boss Arena 3D — asset-based optimization
 ## Implementation plan and living tracker
 
-**Status:** B01 source audit complete; B02 started  
-**Progress:** 5 / 40 implementation tasks (12.5%)  
+**Status:** B01 source audit complete; B02 geometry and B05 renderer integration in progress  
+**Progress:** 8 / 40 implementation tasks (20.0%)  
 **Target:** `georgekarlr/studyverse-games/stage-1`, `study-session-games/boss-arena-3d`  
 **Baseline:** [0bfec73](https://github.com/georgekarlr/studyverse-games/commit/0bfec7371c1107002477594b631078a10354713b)  
 **Last updated:** 2026-12-10  
@@ -78,10 +78,10 @@ Each phase has four source tasks. Check only completed source requirements; no d
 | Phase | Goal | Progress |
 |---|---|---:|
 | B01 | Source audit and invariants | 4/4 |
-| B02 | Original character geometry extraction and consolidation | 1/4 |
+| B02 | Original character geometry extraction and consolidation | 3/4 |
 | B03 | Reusable animation representation | 0/4 |
 | B04 | Environment asset consolidation | 0/4 |
-| B05 | Optimized asset-backed renderer | 0/4 |
+| B05 | Optimized asset-backed renderer | 1/4 |
 | B06 | Lighting, effects and presentation batching | 0/4 |
 | B07 | Adaptive frame pacing and quality | 0/4 |
 | B08 | Resource ownership and pooling | 0/4 |
@@ -96,9 +96,9 @@ Each phase has four source tasks. Check only completed source requirements; no d
 
 ### B02 — Geometry
 - [x] B02.01 Extract character presentation from scene ownership; bake original eight rigid profiles into an uncompressed local GLB library.
-- [ ] B02.02 Build assembled hero/guardian rigid-joint mesh layout and material groups from original transforms, including detail/phase/ascension variants; preserve original local shading coordinates.
+- [x] B02.02 Build assembled hero/guardian rigid-joint mesh layout and material groups from original transforms, including detail/phase/ascension variants; preserve original local shading coordinates.
 - [ ] B02.03 Generate consolidated character assets with bounded vertices, indices, joints and GPU memory; record generation reproducibility and asset metadata.
-- [ ] B02.04 Integrate scoped async loader and exact source fallback for the new character data; keep unchanged behavior when asset loading fails.
+- [x] B02.04 Integrate scoped async loader and exact source fallback for the new character data; keep unchanged behavior when asset loading fails.
 
 ### B03 — Animation
 - [ ] B03.01 Extract idle, locomotion, and existing action pose tracks; keep original durations and interpolation semantics.
@@ -113,7 +113,7 @@ Each phase has four source tasks. Check only completed source requirements; no d
 - [ ] B04.04 Preserve interior details, quality-specific geometry and the empty dark exterior.
 
 ### B05 — Rendering
-- [ ] B05.01 Implement native mesh/instance/joint rendering adapters with reusable GPU buffers.
+- [x] B05.01 Implement native mesh/instance/joint rendering adapters with reusable GPU buffers.
 - [ ] B05.02 Integrate character and environment resources into existing scene lifecycle.
 - [ ] B05.03 Reduce opaque draw submissions; preserve depth, normals, material behavior and transparent ordering.
 - [ ] B05.04 Maintain source fallback and WebGL context restoration; avoid introducing engine overhead without evidence.
@@ -164,7 +164,13 @@ Each phase has four source tasks. Check only completed source requirements; no d
 | crystal | 144 | 76 |
 | Total | 1,056 | 560 |
 
-The original game continues rendering procedural meshes through the extracted character adapter; the GLB is a preparation artifact, not currently consumed by the renderer. No draw-call or runtime memory reduction is claimed for this step. Preserve the asset outside the source folder when importing the complete game folder. Use the next B02 stages to assemble and consume the resource rather than add redundant copies to memory.
+The optional GLB is now read through StudyVerseAssets.readArrayBuffer and a narrowly scoped reader. Its vertices, normals and indices must exactly equal the canonical procedural profiles. The original renderer starts immediately and remains the fallback; accepted data supplies future rigid layout construction and context restoration without a redundant initial GPU upload. Preserve assets when importing the complete game folder. No model skin or baked animation is present in this library.
+
+### Runtime rigid batch architecture (B02.02 / B05.01)
+
+The character adapter emits the existing ordered opaque draw commands, including contact shadows, quality branches, ascension/phase materials and current dynamic accents. A consolidated vertex/index layout retains each original local position/normal and adds a part index. The WebGL2 shader receives one std140 uniform block with 96 matrices and two vec4 material arrays (9,216 bytes). This retains original shading and ordered primitive submission rather than changing material or pose semantics. A successful eligible batch uses one indexed draw per actor; the original path remains available if shader setup, geometry bounds or batch creation fails. No measured draw counts or timing claims.
+
+Layout bounds: 96 parts, 65,535 vertices, 8 cached layouts total and 8 MiB cached geometry, with LRU eviction. The bound is for new layout geometry only, not all GPU/JS memory. The original base meshes remain uploaded for scenery/effects/fallback, and the pose math still executes per rendered frame. Layout rebuild/upload on a cache miss and extra shader/UBO overhead may offset benefits on some devices. Source inspection only; WebGL behavior, allocation pressure and visual parity are unverified. Fully offline baked assembled rigs are not claimed.
 
 ## 6. Progress ledger
 
@@ -172,14 +178,15 @@ The original game continues rendering procedural meshes through the extracted ch
 |---|---|---|---|
 | 2026-12-10 | B01.01–B01.04 | [0bfec73](https://github.com/georgekarlr/studyverse-games/commit/0bfec7371c1107002477594b631078a10354713b) | Source baseline audited |
 | 2026-12-10 | B02.01 | [285234d](https://github.com/georgekarlr/studyverse-games/commit/285234d30dc213775315894a0a1c39025d98f415) | Original character presentation extracted to `src/arena-characters.js`; eight source-derived profiles baked to GLB. Original rendering retained. |
+| 2026-12-10 | B02.02, B02.04, B05.01 | [f82fbbef](https://github.com/georgekarlr/studyverse-games/commit/f82fbbefc8b5150fdaaea2859bb1073072d5a90a) | Narrow optional GLB reader with exact canonical profile verification and cancellable scoped load; ordered per-actor consolidated mesh layouts, rigid transform/material UBO, bounded cache, legacy draw fallback and restore/disposal wiring. Runtime unverified. |
 
 ## 7. Risks and open decisions
 
-- Native GLB reader/rig conversion is not yet implemented. Asset validity in StudyVerse's actual strict Session decoder and visual equivalence are unverified.
+- Native narrow GLB reader and GPU rigid-part assembly are implemented. Asset validity in StudyVerse's actual strict Session decoder, shader compilation and visual equivalence are unverified. Persisted fully assembled character models and reusable animation clips remain open.
 - Rig batching must preserve local shader coordinates, animation blend semantics, material differences and opaque/transparent ordering.
 - Current runtime's scoped asset request, quota, editor and GLB decoder safety bounds apply. No compressed decoder is required for the initial uncompressed resources.
 - An imported geometry file is not inherently faster than the already-uploaded procedural meshes. Performance improvement must come from reduced submissions, allocations, vertices, or present work.
 - The production app's existing CAS ownership/GC concurrency limitations remain a separate maintenance concern; do not change app storage from this game project.
 - Actual device FPS, memory pressure, browser import and deployment have not been measured. Keep original source and fallback.
 
-**Next:** B02.02 assembled rigid-joint character geometry and material grouping, then B02.03–B02.04 generation/loader integration. Begin with exact original silhouettes; avoid aesthetic redesign.
+**Next:** B02.03 reproducible consolidated character assets (current consolidated layouts are generated at runtime, not exported as assembled character GLBs), then B03 reusable pose/animation representation and B04 perimeter batching. Retain exact original silhouettes and no aesthetic redesign.
