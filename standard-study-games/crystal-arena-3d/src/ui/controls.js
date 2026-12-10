@@ -1,0 +1,23 @@
+// One pointer may control movement while other pointers activate UI actions.
+export function createControls({joystick,thumb,field,onMove,onSelect,onQuestion,enabled,signal}){
+ const keys=new Set();let pointer=null,axis={x:0,z:0};
+ const vectors={arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0],arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1]};
+ const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal});
+ function publish(){let x=axis.x,z=axis.z;for(const k of keys){x+=vectors[k][0];z+=vectors[k][1];}onMove(x,z);}
+ function thumbAt(x,z){thumb.style.transform='translate('+x+'px,'+z+'px)';}
+ function release(){keys.clear();const old=pointer;pointer=null;if(old!==null){try{joystick.releasePointerCapture(old);}catch{}}axis={x:0,z:0};thumbAt(0,0);publish();}
+ function update(e){const b=joystick.getBoundingClientRect(),r=Math.max(1,Math.min(b.width,b.height)*.34),x=(e.clientX-b.left-b.width/2)/r,z=(e.clientY-b.top-b.height/2)/r,n=Math.max(1,Math.hypot(x,z));axis={x:x/n,z:z/n};thumbAt(axis.x*r,axis.z*r);publish();}
+ listen(joystick,'pointerdown',e=>{if(!enabled()||pointer!==null||e.button!==0)return;e.preventDefault();pointer=e.pointerId;try{joystick.setPointerCapture(pointer);}catch{}update(e);});
+ listen(joystick,'pointermove',e=>{if(e.pointerId===pointer&&enabled())update(e);});
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(joystick,type,e=>{if(e.pointerId===pointer){pointer=null;axis={x:0,z:0};thumbAt(0,0);publish();}});
+ listen(window,'keydown',e=>{
+  if(!enabled()||e.ctrlKey||e.altKey||e.metaKey||e.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
+  const k=e.key.toLowerCase();
+  if(Object.hasOwn(vectors,k)){e.preventDefault();keys.add(k);publish();return;}
+  if(e.repeat)return;
+  if(k==='f'){e.preventDefault();onSelect();}else if(k==='i'){e.preventDefault();onQuestion();}
+ });
+ listen(window,'keyup',e=>{if(keys.delete(e.key.toLowerCase()))publish();});
+ listen(window,'blur',release);
+ return {release,focus(){field.focus({preventScroll:true});}};
+}

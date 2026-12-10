@@ -1,0 +1,11 @@
+{
+  "name": "Crystal Arena 3D",
+  "bundle_name": "Standard Study Games 3D",
+  "description": "Collect and select answer crystals in a celestial arena.",
+  "game_type": "standard_study",
+  "framework": "vanilla",
+  "supported_types": [
+    "multiple_select"
+  ],
+  "entry_file": "index.html"
+}
