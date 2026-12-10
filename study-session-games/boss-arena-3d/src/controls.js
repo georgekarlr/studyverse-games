@@ -1,11 +1,11 @@
 import {createArenaCamera,cameraRelativeMovement} from './arena-camera.js';
 export function createControls(root,stick,thumb,canvas,actions,viewCamera=createArenaCamera()){
-  const keys=new Set(),listeners=[],pointer={id:null,x:0,z:0},camera={id:null,x:0,y:0};
+  const keys=new Set(),listeners=[],actionPointers=new Map(),pointer={id:null,x:0,z:0},camera={id:null,x:0,y:0};
   const physicalKeys={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright',KeyQ:'q',KeyE:'e',KeyF:'f',Space:' ',ShiftLeft:'shift',ShiftRight:'shift',Digit1:'1',Digit2:'2',Digit3:'3',KeyR:'r'};
   const movementKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e']);
   const keyFor=e=>physicalKeys[e.code]??String(e.key||'').toLowerCase();
   const editable=target=>target instanceof HTMLElement&&Boolean(target.closest('input,select,textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'));
-  const focusCanvas=()=>canvas.focus({preventScroll:true});
+  const focusCanvas=()=>{if(document.activeElement!==canvas)canvas.focus({preventScroll:true});};
   const canPlay=()=>actions.canPlay?.()!==false;
   const on=(target,name,fn,opts)=>{target.addEventListener(name,fn,opts);listeners.push(()=>target.removeEventListener(name,fn,opts));};
   const capture=(el,id)=>{try{el.setPointerCapture(id);}catch{}};
@@ -24,10 +24,25 @@ export function createControls(root,stick,thumb,canvas,actions,viewCamera=create
   on(canvas,'pointerdown',e=>{if(!canPlay()||camera.id!==null||(e.pointerType==='mouse'&&e.button!==0))return;focusCanvas();camera.id=e.pointerId;camera.x=e.clientX;camera.y=e.clientY;capture(canvas,e.pointerId);});
   on(canvas,'pointermove',e=>{if(camera.id!==e.pointerId)return;if(canPlay())viewCamera.rotate(-(e.clientX-camera.x)*.52,(e.clientY-camera.y)*.17);camera.x=e.clientX;camera.y=e.clientY;});
   for(const evt of ['pointerup','pointercancel','lostpointercapture'])on(canvas,evt,e=>{if(camera.id===e.pointerId)camera.id=null;});
-  function release(){keys.clear();resetStick();const id=camera.id;camera.id=null;if(id!==null){try{if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}catch{}}}
+  // Each physical pointer owns only its own control. Do not wait for the browser's primary-touch click.
+  for(const {button,activate} of actions.buttons??[]){
+    on(button,'pointerdown',e=>{
+      if(!canPlay()||button.disabled||(e.pointerType!=='touch'&&e.button!==0)||actionPointers.has(e.pointerId)||pointer.id===e.pointerId||camera.id===e.pointerId)return;
+      e.preventDefault();actionPointers.set(e.pointerId,button);focusCanvas();activate();
+    });
+    // Native keyboard / assistive-technology activation remains available; physical presses already fired.
+    on(button,'click',e=>{if(e.detail!==0||e.pointerType||e.sourceCapabilities?.firesTouchEvents)return;if(canPlay()&&!button.disabled)activate();});
+  }
+  for(const evt of ['pointerup','pointercancel'])on(window,evt,e=>{actionPointers.delete(e.pointerId);},true);
+  function release(){keys.clear();actionPointers.clear();resetStick();const id=camera.id;camera.id=null;if(id!==null){try{if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}catch{}}}
   on(window,'blur',release);on(window,'pagehide',release);on(document,'visibilitychange',release);
   on(root,'focusin',e=>{if(editable(e.target))release();});
-  on(root,'focusout',e=>{if(!e.relatedTarget||!root.contains(e.relatedTarget))release();});
+  on(root,'focusout',e=>{
+    if(e.relatedTarget&&root.contains(e.relatedTarget))return;
+    // A touch can transiently clear DOM focus. Preserve other active fingers; window blur still releases everything.
+    if(!e.relatedTarget&&(pointer.id!==null||camera.id!==null||actionPointers.size)){keys.clear();return;}
+    release();
+  });
   on(window,'keydown',e=>{
     if(!canPlay()){release();return;}
     if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||editable(e.target))return;

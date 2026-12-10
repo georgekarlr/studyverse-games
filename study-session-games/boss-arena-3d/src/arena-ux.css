@@ -31,6 +31,8 @@
 .ba-root button.ba-round-control{position:relative;display:grid;place-items:center;isolation:isolate;flex:none;min-width:0;width:44px;height:44px;min-height:44px;aspect-ratio:1;padding:0;border-radius:50%;border:1px solid #a5bfdf99;background:radial-gradient(circle at 38% 28%,#314b6bdc,#101d30e0 70%);color:#e3efff;box-shadow:inset 0 0 0 3px #ffffff09,0 3px 9px #0006;pointer-events:auto;touch-action:manipulation}
 .ba-root button.ba-round-control:active:not(:disabled){filter:brightness(1.25);transform:scale(.96)}
 .ba-root button.ba-round-control:disabled{opacity:.76;cursor:default}
+/* Direct pointer activation supports simultaneous joystick, camera and ability touches. */
+.ba-root .ba-skill-bar button{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .ba-root .ba-skill-bar button.ba-skill{width:var(--orb-size);height:var(--orb-size);min-height:44px;--tone:#7dc9f6;--ring-angle:360deg;color:var(--tone);border-color:#6c8aa6aa;background:radial-gradient(circle at 38% 25%,#284866d9,#101e30e3 76%);overflow:hidden}
 .ba-root .ba-skill-bar button[data-skill=blink]{--tone:#acb8ff;grid-column:1;grid-row:1}
 .ba-root .ba-skill-bar button[data-skill=dash]{--tone:#7dd3fc;grid-column:1;grid-row:2}

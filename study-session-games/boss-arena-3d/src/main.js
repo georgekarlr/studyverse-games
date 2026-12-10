@@ -87,19 +87,18 @@ export function renderSession(ctx){
   const motion=createArenaMotion({player,boss,onHit:studyHit,onDamage:skills.receive,guardianReady:skills.canGuardian,guardianUsed:skills.markGuardian,getPacing:skills.motionPacing,getPlayerPacing:skills.playerPacing,getFamiliarTarget:skills.familiarTarget,onFamiliar:id=>{if(skills.dispelFamiliar(id))audio.cue('pulse');}});
   function setArenaDifficulty(value){if(!Object.hasOwn(DIFFICULTIES,value))return;if(value!=='Relaxed')lastActiveDifficulty=value;skills.setDifficulty(value);encounter.setRelaxed(value==='Relaxed');drawHud();}
   function activate(id){if(!blocking()&&canUse()){if(skills.use(id,input?.read(0)))audio.cue(id==='barrier'?'aegis':id==='awakening'?'ascension':id);drawHud();}}
-  const skillBar=createSkillBar(activate);rightDock.append(skillBar.root);skillBar.root.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
+  const skillBar=createSkillBar();rightDock.append(skillBar.root);
   function attack(){if(!blocking()&&canUse())motion.attack();}
   function accessibleStudy(){if(blocking()||!canUse()||!encounter.view().relaxed)return;if(!studyHit())motion.resetActions();}
   function perfect(){if(!blocking()&&encounter.finishPerfect()){motion.resetActions();skills.resetTransient();victoryTime=t;}}
   function requestVictory(){if(disposed||failed||graphicsLost||document.hidden||encounter.view().phase!=='victory'||!overlay.hidden)return false;const sent=finishHandoff.request(t);drawHud();return sent;}
   function requestDefeatReview(){if(disposed||document.hidden||latest?.encounter?.defeatPending||encounter.view().phase!=='defeat')return false;const sent=defeatHandoff.request(t);drawHud();return sent;}
-  const attackButton=button('Attack',()=>attack()),perfectButton=button('Perfect finish',perfect),studyButton=button('Study assist',accessibleStudy);
+  const attackButton=button('Attack',null),perfectButton=button('Perfect finish',perfect),studyButton=button('Study assist',accessibleStudy);
   iconButton(attackButton,'attack','Attack combo');attackButton.setAttribute('aria-keyshortcuts','Space F');attackButton.classList.add('ba-primary-action');const comboPips=element('span','ba-combo-pips');comboPips.setAttribute('aria-hidden','true');const pips=Array.from({length:5},()=>element('span','ba-combo-pip'));comboPips.append(...pips);attackButton.append(comboPips);
   iconButton(perfectButton,'finish','Perfect finish');iconButton(studyButton,'study','Study assist');
   const reviewButton=button('Continue to results',requestVictory);reviewButton.className='ba-finish-retry';reviewButton.hidden=true;
   const defeatReviewButton=button('Finish & Review',requestDefeatReview);defeatReviewButton.className='ba-finish-retry';defeatReviewButton.hidden=true;
   const finishNotice=element('span','ba-ux-sr');finishNotice.setAttribute('role','status');root.append(finishNotice);
-  attackButton.addEventListener('click',e=>{if(e.detail>0&&!blocking())canvas.focus({preventScroll:true});});
   const encounterStatus=createEncounterStatus();hud.statusSlot.append(encounterStatus.root);actions.append(perfectButton,studyButton,reviewButton,defeatReviewButton);skillBar.setPrimary(attackButton);
   function resumeMenu(){if(encounter.view().phase==='defeat'||latest?.encounter?.defeatPending){requestDefeatReview();return;}paused=false;close();canvas.focus({preventScroll:true});drawHud();}
   function showMenu(){
@@ -173,7 +172,7 @@ export function renderSession(ctx){
   function keytrap(e){if(e.key!=='Tab')return;const scope=!overlay.hidden?panel:cameraOpen?cameraPanel.root:null;if(!scope)return;const nodes=Array.from(scope.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,a[href],[tabindex="0"]')).filter(n=>!n.closest('[hidden]')&&n.getClientRects().length);if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes[nodes.length-1],focused=document.activeElement;if(e.shiftKey&&(focused===first||focused===scope||!scope.contains(focused))){e.preventDefault();last.focus();}else if(!e.shiftKey&&(focused===last||!scope.contains(focused))){e.preventDefault();first.focus();}}
   root.addEventListener('keydown',keytrap);
   function dispose(){if(disposed)return;disposed=true;audio.dispose();document.removeEventListener('visibilitychange',onAudioVisibility);root.removeEventListener('pointerdown',unlockAudio);root.removeEventListener('keydown',unlockAudio);studyFlow.dispose();cancelAnimationFrame(frame);unsubscribe?.();input?.dispose();scene?.dispose();root.removeEventListener('keydown',keytrap);root.removeEventListener('keydown',menuKey);root.remove();}
-  try{input=createControls(root,stick,thumb,canvas,{attack,skill:activate,canPlay:()=>!blocking()&&canUse(),getSensitivity:()=>controlSettings.view().sensitivity},camera);scene=createScene(canvas,graphicsFailure,graphicsContext);unsubscribe=ctx.subscribe(stateChanged);drawHud();frame=requestAnimationFrame(loop);}
+  try{input=createControls(root,stick,thumb,canvas,{attack,skill:activate,buttons:[{button:attackButton,activate:attack},...skillBar.actionButtons.map(({id,button})=>({button,activate:()=>activate(id)}))],canPlay:()=>!blocking()&&canUse(),getSensitivity:()=>controlSettings.view().sensitivity},camera);scene=createScene(canvas,graphicsFailure,graphicsContext);unsubscribe=ctx.subscribe(stateChanged);drawHud();frame=requestAnimationFrame(loop);}
   catch(e){dispose();throw e;}
   return dispose;
 }

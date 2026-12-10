@@ -62,7 +62,7 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
  }
  return {use,reward,receive,tick,canGuardian,markGuardian,resetTransient,phase:()=>phase,familiarTarget:()=>familiars.nearest(player),dispelFamiliar:id=>familiars.dispel(id,player),motionPacing:()=>guardianPacing(difficulty,phase),playerPacing:()=>({move:awaken>0?ABILITY_RULES.awakenMove:1,tempo:awaken>0?ABILITY_RULES.awakenTempo:1}),absorbGuardianHit:aegis.absorb,noteImpact(shielded){effect(shielded?'shieldImpact':'impact',boss,.32);},hitScale:()=>awaken>0?ABILITY_RULES.awakenPower:1,setDifficulty(v){if(Object.hasOwn(DIFFICULTIES,v)){difficulty=v;familiars.trim(config().cap);}},view(){const guardianAegis=aegis.view();return {heroCooldowns:hero.view(),guardianCooldowns:guardian.view(),difficulty,energy,barrier,awaken,blockedFlash,shield:guardianAegis.active?guardianAegis.remaining:0,guardianAegis,phase,phaseTransition,dashing:!!dash,summons:familiars.view(),effects:effects.map(e=>({...e})),specialWarning:pending?{...pending}:null};}};
 }
-export function createSkillBar(activate){
+export function createSkillBar(){
  const root=document.createElement('div');root.className='ba-ability-controls';
  const live=document.createElement('span');live.className='ba-ux-sr';live.setAttribute('role','status');live.setAttribute('aria-live','polite');
  const bar=document.createElement('div');bar.className='ba-skill-bar';bar.setAttribute('aria-label','Special abilities');root.append(bar,live);
@@ -71,11 +71,11 @@ export function createSkillBar(activate){
   const timer=document.createElement('span');timer.className='ba-orb-number';timer.setAttribute('aria-hidden','true');timer.hidden=true;
   const activity=document.createElement('span');activity.className='ba-orb-activity';activity.setAttribute('aria-hidden','true');activity.hidden=true;
   const stateLabel=document.createElement('span');stateLabel.className='ba-orb-state';stateLabel.setAttribute('aria-hidden','true');stateLabel.hidden=true;
-  b.append(arenaIcon(s.id),timer,activity,stateLabel);b.onclick=()=>activate(s.id);bar.append(b);return {s,b,timer,activity,stateLabel};
+  b.append(arenaIcon(s.id),timer,activity,stateLabel);bar.append(b);return {s,b,timer,activity,stateLabel};
  });
  let lastNotice='',lastFlash=false,lastReady=false;
  const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
- return {root,setPrimary(button){bar.append(button);},update(v,blocked){
+ return {root,actionButtons:buttons.map(({s,b})=>({id:s.id,button:b})),setPrimary(button){bar.append(button);},update(v,blocked){
   const energy=Math.max(0,Math.min(100,v.energy)),ready=energy===100&&v.heroCooldowns.awakening<=0,flash=v.blockedFlash>0;
   const notice=flash&&!lastFlash?'Aegis protected your vitality':ready&&!lastReady?'Ascension ready':'';
   if(notice&&notice!==lastNotice){setText(live,notice);lastNotice=notice;}else if(!notice&&lastNotice){setText(live,'');lastNotice='';}
