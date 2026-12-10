@@ -1,7 +1,9 @@
+import {MOBILITY} from '../gameplay/player-mobility.js';
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 export function createHud(root){
  const strip=root.querySelector('[data-selected-strip]'),select=root.querySelector('[data-ui="select"]'),review=root.querySelector('[data-ui="review"]'),status=root.querySelector('.ca-status');
- let prior=null;
+ const skills=Object.fromEntries(['dash','blink'].map(k=>[k,root.querySelector('[data-ui="'+k+'"]')]));
+ let prior=null;const cooldownCache={};
  function render(state){
   const revision=state.crystals.revision();
   if(revision!==prior){
@@ -11,6 +13,7 @@ export function createHud(root){
   }
   const kind=state.crystals.interaction(state.player),active=state.active();
   select.disabled=!active||!kind;review.disabled=!active||!state.crystals.snapshot().length;
+  const timers=state.cooldowns();for(const k of Object.keys(skills)){const b=skills[k],left=timers[k],label=left>0?String(Math.ceil(left)):'',ratio=Math.round(100*left/MOBILITY[k].cooldown);b.disabled=!state.skillReady(k);if(cooldownCache[k]!==label+'|'+ratio){cooldownCache[k]=label+'|'+ratio;b.style.setProperty('--ca-cooldown',ratio+'%');b.querySelector('[data-cooldown]').textContent=label;b.setAttribute('aria-label',k==='dash'?'Dash'+(label?', '+label+' seconds remaining':' ready'):'Blink'+(label?', '+label+' seconds remaining':' ready'));}}
   select.setAttribute('aria-label',kind==='deposit'?'Select carried crystal':kind==='pickup'?'Collect nearby crystal':kind==='manage'?'Manage selected crystals':'Select');
  }
  return {render,announce(message){if(status.textContent!==message)status.textContent=message;}};
