@@ -11,7 +11,7 @@ export function createMazeScene(canvas){
     pose.t=Math.min(1,pose.t+dt/.12);const k=view.motion(pose.t);pose.x=blend(pose.fromX,pose.toX,k);pose.y=blend(pose.fromY,pose.toY,k);
     if(!view.begin({x:pose.x,y:pose.y,cell,background:'#091b25'}))return;
     // The procedural terrain, visited cells and collision rules belong to main.js.
-    for(let y=0;y<world.size;y++)for(let x=0;x<world.size;x++){
+    const range=view.range(world.size,world.size);for(let y=range.y0;y<range.y1;y++)for(let x=range.x0;x<range.x1;x++){
       if(!view.visible(x,y))continue;
       const [kind,label]=tileView(x,y,false);
       view.ground(x,y,1,1,kind==='start'?'#235d58':kind==='target'?'#734597':kind==='gate'?'#40366c':'#243f49','#152d37');

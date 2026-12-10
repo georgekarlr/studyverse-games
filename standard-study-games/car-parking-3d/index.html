@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="./parking-3d.css">
   <link rel="stylesheet" href="./operator-ui.css">
   <link rel="stylesheet" href="./driving-presentation.css">
-</head>
+<link rel="stylesheet" href="./graphics-quality.css"></head>
 <body>
   <main class="game-shell" aria-labelledby="game-title">
     <div class="lot-viewport" id="lot-viewport" tabindex="0" aria-label="Driving game. Arrow keys or WASD move and steer. Space or B brakes. Enter or P parks. I opens the question. R resets.">
@@ -67,7 +67,7 @@
           <p id="modal-description" class="modal-note">The number next to each choice matches a numbered bay in the driving game. Choosing a bay is not an answer submission: you must park inside it. Correct choices are never revealed here.</p>
           <div class="how-to"><h3>Driving controls</h3><p>Keyboard: <strong>↑ / W</strong> accelerate, <strong>↓ / S</strong> reverse, <strong>← / A · → / D</strong> steer, <strong>Space / B</strong> brake, <strong>Enter / P</strong> park, <strong>R</strong> reset, <strong>I</strong> question, <strong>Esc</strong> close. When a button has focus, Enter or Space activates that button. Touchscreen: drag the circular joystick, or switch to Wheel mode for separate steering and forward/reverse pedals. Hold Brake with another finger. View switches between chase and overhead cameras. Tap a numbered bay for optional assisted driving, then park yourself.</p></div>
           <div class="assist-picker"><label for="assist-bay">Optional assisted driving</label><div><select id="assist-bay" disabled><option value="">Choose a bay</option></select><button type="button" id="assist-go" disabled>Drive to bay</button></div></div>
-          <div class="modal-session-actions" aria-label="Sample driving options">
+          <section class="graphics-settings" aria-label="Graphics settings"><label>Graphics quality <select data-graphics-quality aria-label="Graphics quality"><option>Auto</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><p data-graphics-report>Rendering diagnostics appear after gameplay begins.</p><p>Changes apply when play resumes. Diagnostics describe the last rendered frames; GPU time is available only on supported devices.</p></section><div class="modal-session-actions" aria-label="Sample driving options">
             <button id="demo" class="session-button is-hidden" type="button">Try a sample drive</button>
             <button id="again" class="session-button is-hidden" type="button">Play sample again</button>
           </div>

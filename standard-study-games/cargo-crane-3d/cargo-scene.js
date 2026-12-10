@@ -9,7 +9,7 @@ export function createCargoScene(canvas){
     const reduced=reducedMotion(),a=1-Math.exp(-14*dt);camera=!camera||reduced?{...run.crane}:{x:blend(camera.x,run.crane.x,a),y:blend(camera.y,run.crane.y,a)};
     if(!view.begin({x:camera.x,y:camera.y,cell,background:'#142831'}))return;
     let hookHeight=.54;
-    for(let y=0;y<yard.height;y++)for(let x=0;x<yard.width;x++){
+    const range=view.range(yard.width,yard.height);for(let y=range.y0;y<range.y1;y++)for(let x=range.x0;x<range.x1;x++){
       if(!view.visible(x,y))continue;
       view.ground(x,y,1,1,y===yard.lane?'#59616a':(x+y)%2?'#455760':'#4a5e66','#35474e');
       if(y===yard.lane&&x%2===0)view.ground(x,y,.55,.06,'#e9ca77');

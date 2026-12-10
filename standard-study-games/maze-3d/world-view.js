@@ -39,5 +39,5 @@ export function createWorldView(canvas){
   calls.length=0;labels.length=0;
  }
  function visible(x,y,margin=2){return Math.abs(x-cx)<=width/(2*scale)+margin&&Math.abs(y-cy)<=height/(1.52*scale)+margin;}
- return {begin,end,ground,box,model,shadow,label,visible,motion:t=>gpu.motion(t),dispose:()=>gpu.dispose()};
+ return {begin,end,ground,box,model,shadow,label,visible,range(w,h,margin=2){return {x0:Math.max(0,Math.floor(cx-width/(2*scale)-margin)),x1:Math.min(w,Math.ceil(cx+width/(2*scale)+margin+1)),y0:Math.max(0,Math.floor(cy-height/(1.52*scale)-margin)),y1:Math.min(h,Math.ceil(cy+height/(1.52*scale)+margin+1))};},motion:t=>gpu.motion(t),dispose:()=>gpu.dispose()};
 }
