@@ -1,6 +1,6 @@
 import {renderAmbient,renderMobility,renderTransfer} from './presentation-effects.js';
 import {renderHazards} from './hazard-visuals.js';
-import {renderWraith} from './wraith-visuals.js';
+import {towerPosition} from '../gameplay/arena-hazards.js';
 import {renderGolem,renderPlayerPulse} from './golem-visuals.js';
 // Immutable celestial architecture plus dynamic character/crystal commands.
 export const palette={slate:[.20,.27,.32],stone:[.33,.40,.43],gold:[.72,.54,.29],silver:[.64,.72,.74],ice:[.29,.78,.96],violet:[.56,.34,.79],indigo:[.17,.23,.38],dark:[.08,.13,.17],ivory:[.84,.80,.65],amber:[.96,.43,.12]};
@@ -22,6 +22,13 @@ export function createTemple(layout){
   add('crystal',i%4===0?'violet':'ice',x,h+.58,z,.17,.37,.17,a,.62,.2,3);
   const b=a+.12;add('facet','gold',Math.cos(b)*(r-2),.045,Math.sin(b)*(r-2),.16,.035,.52,-b,0,.6,1);
  }
+ // Fixed fireball tower, built with the existing stone/gold temple meshes.
+ const tower=towerPosition(layout);
+ add('plinth','slate',tower.x,.18,tower.z,.90,.18,.90,0,0,.2,0);
+ add('templeColumn','stone',tower.x,.92,tower.z,.48,.78,.48,0,0,.32,0);
+ add('plinth','gold',tower.x,1.52,tower.z,.67,.12,.67,0,0,.7,1);
+ add('altarCrown','gold',tower.x,1.79,tower.z,.62,.26,.62,0,0,.7,1);
+ add('answerGem','amber',tower.x,2.14,tower.z,.26,.40,.26,0,.55,.2,3);
  add('ring','ice',layout.start.x,.045,layout.start.z,.46,.24,.46,0,.55,.3,3);
  add('altarCrown','gold',0,.26,0,1.44,.26,1.44,0,0,.7,1);
  add('reliefSeal','silver',0,.56,0,1.15,.055,1.15,0,0,.75,1);
@@ -53,12 +60,6 @@ export function dynamicScene(view,reduced=false,crystalVisuals=[],pose){
   actor('plinth','slate',side*.14,Math.max(.09,ky-lower*Math.cos(ankle))+lift,kz-lower*Math.sin(ankle)+.09,.14,.08,.21,0,.3);
  }
  renderMobility(view,reduced,add);
- const guardian=view.hazards.guardian;
- const cast=view.hazards.orbWarning||view.hazards.wave?.warning,breath=reduced?0:Math.sin(view.elapsed*2)*.025;
- add('guardianCarapace','gold',guardian.x,1.25+breath,guardian.z,.62,.65,.42,0,cast?.12:0,.75,2,cast&&!reduced?-.10:0);
- add('guardianCrown','gold',guardian.x,2.11,guardian.z,.38,.45,.34,0,0,.7,2);
- add('crystal','ice',guardian.x,1.35,guardian.z+.42,.17,.28,.09,0,.7,.35,3);
- for(const side of [-1,1]){add('shoulder','gold',guardian.x+side*.77,1.42+breath,guardian.z,.27,.3,.34,0,0,.6,2);add('greave','gold',guardian.x+side*.83,cast?1.23:.98,guardian.z+(cast?.32:0),.17,.36,.19,0,cast?.15:0,.6,2,cast&&!reduced?-.65:0);}
  const target=view.interaction;
  for(const crystal of crystalVisuals){
   const aimed=view.attackTarget?.id===crystal.id;
@@ -66,6 +67,6 @@ export function dynamicScene(view,reduced=false,crystalVisuals=[],pose){
   add('answerGem','ice',crystal.x,crystal.y,crystal.z,crystal.sx,crystal.sy,crystal.sz,crystal.angle,aimed?.9:.55,.30,3);
  }
  if(target?.kind==='deposit'||target?.kind==='manage')add('ring','ice',0,.045,0,1.94,.28,1.94,0,.9,.3,3);
- renderPlayerPulse(view,reduced,add);renderHazards(view,reduced,add);renderWraith(view,reduced,add);renderAmbient(view,reduced,add);renderTransfer(view,crystalVisuals,reduced,add);
+ renderPlayerPulse(view,reduced,add);renderHazards(view,reduced,add);renderAmbient(view,reduced,add);renderTransfer(view,crystalVisuals,reduced,add);
  return c;
 }

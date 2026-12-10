@@ -19,5 +19,5 @@ export function renderMobility(view,reduced,add){
 }
 export function renderTransfer(view,visuals,reduced,add){
  if(reduced)return;
- for(const c of visuals){if(!c.transition)continue;const t=c.transition;const r=.18+.22*Math.sin(Math.PI*t);motes(add,c.owner==='thief'?'violet':'ice',c.x,c.z,c.y,r,t*5,4,.65);}
+ for(const c of visuals){if(!c.transition)continue;const t=c.transition;const r=.18+.22*Math.sin(Math.PI*t);motes(add,'ice',c.x,c.z,c.y,r,t*5,4,.65);}
 }

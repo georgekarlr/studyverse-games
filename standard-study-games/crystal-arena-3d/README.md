@@ -30,15 +30,15 @@ A self-contained Standard Study game for **Multiple Select** items with 2–100 
 | Read question | I | Question |
 | Review and submit | Focus and activate Review & Confirm | Review & Confirm |
 
-Dash and Blink follow the input direction or facing and have 3-second and 8-second cooldowns. Question, selected crystals, Settings and Review pause the encounter. The top-left HUD displays the wave and Wraith state; top-right shows selected letters, Question and Settings. The bottom-right contains Dash, Blink, Attack, Select and Review & Confirm. The top-right information icon opens a paused guide covering gameplay, controllers and rules.
+Dash and Blink follow the input direction or facing and have 3-second and 8-second cooldowns. Question, selected crystals, Settings and Review pause the encounter. The top-left HUD displays the central crystal wave and fireball tower countdowns; top-right shows selected letters, Question and Settings. The bottom-right contains Dash, Blink, Attack, Select and Review & Confirm. The top-right information icon opens a paused guide covering gameplay, controllers and rules.
 
 ## Magical arena
 
 Each uncollected answer is a moving stone golem. Golems never attack; they patrol and flee from the player within the purple wave boundary, avoiding the core. Each starts with five hits remaining. The player uses a short-range magical energy pulse (3.4 arena units, 0.45-second cooldown); the fifth hit collects the answer immediately. A target stays locked while in range, and a short touch press preserves the intended golem. The existing game meshes are reused for the animated stone constructs.
 
-The wave expands across the region every six simulation seconds, and the guardian generates warned magical fireballs every three seconds. An unprotected wave or fireball hit returns the avatar to START, clears movement and grants one second of recovery protection. A carried answer reforms into a five-hit golem at nearby legal ground and flees; no loose crystal is dropped. Wraith contact reforms a carried answer in place. Dash and Blink provide brief protection. Deposited answers are unaffected by player recovery.
+The central crystal emits an expanding wave every six simulation seconds, and a stationary fireball tower launches warned magical fireballs every three seconds. An unprotected wave or fireball hit returns the avatar to START, clears movement and grants one second of recovery protection. A carried answer reforms into a five-hit golem at nearby legal ground and flees; no loose crystal is dropped. Dash and Blink provide brief protection. Deposited answers are unaffected by player recovery.
 
-The separate Rift Wraith keeps its eight-second active/hidden cycle. It may transport an existing golem's crystal and reform the carrier farther away; partial hit progress survives relocation. If no world or carried answer remains, the existing core theft rule still applies. A wave or disappearance releases its held answer as a golem. The Wraith cannot immediately steal a newly reformed carrier after its own contact. No loose pickups, health-based academic failure or automatic submission occur.
+There is no thief or other attacking mobile enemy. Only the tower and central crystal create hazards. Deposited answers remain selected unless the player withdraws them. No loose pickups, health-based academic failure or automatic submission occur.
 
 ## Settings
 

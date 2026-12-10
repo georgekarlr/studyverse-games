@@ -6,7 +6,7 @@ export function createCrystalSystem(options,layout){
  const crystals=options.map((o,i)=>({...o,...boundGolem(layout.spawns[i],layout,i),owner:'world',slot:i,availableAt:0,hitsLeft:R.hits}));
  for(const c of crystals)resetGolem(c,0);
  let revision=0,clock=0,attackAt=0,attackLock=null,pulse=null;
- const held=()=>crystals.find(c=>c.owner==='player')||null,core=()=>crystals.filter(c=>c.owner==='core'),stolen=()=>crystals.find(c=>c.owner==='thief')||null;
+ const held=()=>crystals.find(c=>c.owner==='player')||null,core=()=>crystals.filter(c=>c.owner==='core');
  const snapshot=()=>core().map(c=>c.id),atCore=p=>Math.hypot(p.x,p.z)<=CORE_RADIUS+.35;
  const available=c=>c.owner==='world'&&c.availableAt<=clock;
  function nearest(p){
@@ -28,8 +28,8 @@ export function createCrystalSystem(options,layout){
   for(const point of layout.relocation){const q=boundGolem(point,layout),s=clearance(q);if(s>=.95)return q;if(s>space){best=q;space=s;}}
   return best;
  }
- function formGolem(c,p,remaining=R.hits){
-  const point=groundPoint(p,c);c.hitsLeft=Math.max(1,Math.min(R.hits,remaining||R.hits));
+ function formGolem(c,p){
+  const point=groundPoint(p,c);c.hitsLeft=R.hits;
   const result=transfer(c,'world',point,R.grace);resetGolem(c,clock,true);if(attackLock===c.id)attackLock=null;return result;
  }
  function strike(p,pressedId=null){
@@ -48,12 +48,8 @@ export function createCrystalSystem(options,layout){
  }
  function withdraw(id,p){if(held()||!atCore(p))return false;const c=crystals.find(c=>c.id===id&&c.owner==='core');if(!c)return false;transfer(c,'player');return true;}
  function reform(p){const c=held();if(!c)return null;formGolem(c,p);return c.letter;}
- function claim(id,position){if(stolen())return null;const c=crystals.find(v=>v.id===id&&available(v));if(!c||distance(c,position)>1.05)return null;return transfer(c,'thief');}
- function stealCore(position){if(stolen()||!atCore(position))return null;const c=core()[0];return c?transfer(c,'thief'):null;}
- function releaseThief(position){const c=stolen();return c?formGolem(c,position,c.hitsLeft||R.hits):null;}
- function relocationFor(position){const candidates=layout.relocation.map(q=>groundPoint(q,stolen()));candidates.sort((a,b)=>distance(b,position)-distance(a,position));return {...candidates[0]};}
  function tick(dt,player){if(!Number.isFinite(dt)||dt<=0)return;clock+=dt;const world=crystals.filter(c=>c.owner==='world');for(const c of world)moveGolem(c,player,dt,clock,layout,world);if(pulse&&clock>=pulse.until)pulse=null;}
- return {carried:()=>copy(held()),selected:()=>core().map(copy),snapshot,atCore,target,attackTarget,strike,interact,withdraw,reform,thiefHeld:()=>copy(stolen()),claim,stealCore,releaseThief,relocationFor,tick,
+ return {carried:()=>copy(held()),selected:()=>core().map(copy),snapshot,atCore,target,attackTarget,strike,interact,withdraw,reform,tick,
   attackRemaining:()=>Math.max(0,attackAt-clock),pulse:()=>pulse?{from:{...pulse.from},to:{...pulse.to},progress:Math.max(0,Math.min(1,1-(pulse.until-clock)/.23))}:null,
   revision:()=>revision,view:()=>crystals.map(c=>({...c,pickupReady:available(c),flash:c.flashUntil>clock}))};
 }
