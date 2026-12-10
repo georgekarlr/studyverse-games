@@ -85,7 +85,8 @@ function makeBackend(gl){
   const boxProgram=own(program(gl,VERTEX_BOX,FRAGMENT_BOX),h=>gl.deleteProgram(h)),polyProgram=own(program(gl,VERTEX_POLY,FRAGMENT_POLY),h=>gl.deleteProgram(h));
   const boxVp=gl.getUniformLocation(boxProgram,'vp'),polyVp=gl.getUniformLocation(polyProgram,'vp'),mapLoc=gl.getUniformLocation(boxProgram,'surfaceMap'),strengthLoc=gl.getUniformLocation(boxProgram,'surfaceStrength'),layerLoc=gl.getUniformLocation(boxProgram,'materialLayer');
   const boxVao=vao(),base=buffer(),instances=buffer(),polyVao=vao(),polys=buffer();
-  const texture=own(gl.createTexture(),h=>gl.deleteTexture(h));gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.R8,1,1,4,0,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,128]));gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);
+  function configureTexture(handle){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,handle);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);}
+  const neutralTexture=own(gl.createTexture(),h=>gl.deleteTexture(h));let texture=neutralTexture;configureTexture(neutralTexture);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.R8,1,1,4,0,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,128]));
   gl.bindVertexArray(boxVao);gl.bindBuffer(gl.ARRAY_BUFFER,base);gl.bufferData(gl.ARRAY_BUFFER,cube,gl.STATIC_DRAW);
   attrib(0,3,28,0);attrib(1,3,28,12);attrib(2,1,28,24);
   gl.bindBuffer(gl.ARRAY_BUFFER,instances);attrib(3,3,92,0,1);attrib(4,3,92,12,1);attrib(5,2,92,24,1);
@@ -105,10 +106,12 @@ function makeBackend(gl){
   function syncAssets(next){if(next!==assetState){assetState=next;blocked.clear();textureWanted=false;}}
   function updateTexture(){
    const surface=assetState?.surface,wanted=Boolean(quality.texture&&surface);if(wanted===textureWanted)return;textureWanted=wanted;detailReady=false;
-   try{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-    if(wanted){const {size,pixels}=surface;gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.R8,size,size,4,0,gl.RED,gl.UNSIGNED_BYTE,pixels);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);detailReady=gl.getError()===gl.NO_ERROR;textureBytes=Math.ceil(pixels.byteLength*4/3);}
-    else{gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.R8,1,1,4,0,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,128]));textureBytes=4;}
-   }catch{detailReady=false;}
+   // Release the complete detailed allocation, including all mip levels.
+   if(texture!==neutralTexture)release(texture);texture=neutralTexture;textureBytes=4;
+   if(!wanted)return;
+   let handle;
+   try{handle=own(gl.createTexture(),h=>gl.deleteTexture(h));configureTexture(handle);const {size,pixels}=surface;gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.R8,size,size,4,0,gl.RED,gl.UNSIGNED_BYTE,pixels);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);if(gl.getError()!==gl.NO_ERROR)throw Error('Optional texture unavailable.');texture=handle;detailReady=true;textureBytes=4+Math.ceil(pixels.byteLength*4/3);}
+   catch{release(handle);texture=neutralTexture;detailReady=false;}
   }
   function acquire(name){
    let group=meshGroups.get(name);if(group)return group;
@@ -158,9 +161,9 @@ export function createGpuView(overlay){
  const assets=createStudyAssetSource(),graphics=createGraphicsControl();let settings=PRESETS.Auto,canvas=null,gl=null,backend=null,closed=false,failed=false,reported=false;
  function remove(){if(canvas){canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',restored);canvas.remove();canvas=null;}}
  function hide(){if(canvas)canvas.style.display='none';}
- function lost(e){e.preventDefault();backend?.dispose(true);backend=null;hide();}
+ function lost(e){e.preventDefault();backend?.dispose(true);backend=null;hide();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
  function restored(){if(closed||failed||!gl)return;try{backend=makeBackend(gl);reported=false;}catch{failed=true;hide();}}
- function fail(){if(failed)return;failed=true;assets.dispose();backend?.dispose(Boolean(gl?.isContextLost?.()));backend=null;hide();}
+ function fail(){if(failed)return;failed=true;assets.dispose();backend?.dispose(Boolean(gl?.isContextLost?.()));backend=null;hide();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
  try{
   if(!overlay.parentNode)throw Error('Missing graphics surface.');
   canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');
