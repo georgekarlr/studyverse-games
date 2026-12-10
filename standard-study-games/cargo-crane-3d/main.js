@@ -112,11 +112,12 @@ async function start(){
   }
   function keyup(e){if(typeof e.key==='string')heldKeys.delete(e.key.toLowerCase());}
   window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);
-  window.addEventListener('blur',stopHold);window.addEventListener('pagehide',stopHold);document.addEventListener('visibilitychange',stopHold);
+  function pageHide(event){stopHold();if(!event.persisted)scene.dispose();}
+  window.addEventListener('blur',stopHold);window.addEventListener('pagehide',pageHide);document.addEventListener('visibilitychange',stopHold);
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(fit):null;
   if(observer)observer.observe(field);else window.addEventListener('resize',fit);
   function animate(now){
-    if(!root.isConnected){stopHold();observer?.disconnect();window.removeEventListener('resize',fit);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',stopHold);window.removeEventListener('pagehide',stopHold);for(const type of ['pointerup','pointercancel'])window.removeEventListener(type,releasePointer);document.removeEventListener('visibilitychange',stopHold);return;}
+    if(!root.isConnected){stopHold();scene.dispose();observer?.disconnect();window.removeEventListener('resize',fit);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',stopHold);window.removeEventListener('pagehide',pageHide);for(const type of ['pointerup','pointercancel'])window.removeEventListener(type,releasePointer);document.removeEventListener('visibilitychange',stopHold);return;}
     const dt=lastTime===null?0:Math.min(.05,(now-lastTime)/1000);lastTime=now;
     if(playable()){
       const vectors=[...Array.from(heldKeys,k=>keys[k]),...pointers.values()];

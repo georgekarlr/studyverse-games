@@ -51,5 +51,5 @@ export function createCargoScene(canvas){
     view.box(x,y,lower,.48,.42,.07,steel);view.label(x,y,1.63,'CRANE','#ffe19b');
     view.end();
   }
-  draw.resetMotion=()=>{camera=null;lifts.clear();};return draw;
+  draw.resetMotion=()=>{camera=null;lifts.clear();};draw.dispose=()=>{lifts.clear();view.dispose();};return draw;
 }

@@ -454,7 +454,7 @@ function bindControls(){
  });
  window.addEventListener('blur',()=>{stopHold();if(nativeHazardTimer)stopHazards();});
  if(nativeHazardTimer)window.addEventListener('focus',startHazards);
- window.addEventListener('pagehide',()=>{stopHold();stopHazards();stopWatching();});
+ window.addEventListener('pagehide',event=>{stopHold();stopHazards();stopWatching();if(!event.persisted)renderScene.dispose();});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopHold();stopHazards();}else startHazards();});
 }
 async function init(){

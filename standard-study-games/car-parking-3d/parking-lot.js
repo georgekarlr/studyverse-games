@@ -96,8 +96,8 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
   }
   function park(){const id=parkingChoice();if(id===null)return null;lock();render();return id;}
   const onResize=()=>{scene.resize();render();};
-  if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(onResize);observer.observe(scroller);}
-  else window.addEventListener('resize',onResize);
-  return {mount,setCamera(mode){cameraMode=mode==='overhead'?'overhead':'chase';resetView=true;render();},setDrive,releaseControls:clearInput,setPaused,reset,parkingChoice,park,lock,assistTo,
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(onResize):null;
+  if(observer)observer.observe(scroller);else window.addEventListener('resize',onResize);
+  return {mount,dispose(){lock();observer?.disconnect();window.removeEventListener('resize',onResize);scene.dispose();},setCamera(mode){cameraMode=mode==='overhead'?'overhead':'chase';resetView=true;render();},setDrive,releaseControls:clearInput,setPaused,reset,parkingChoice,park,lock,assistTo,
     canPark:()=>parkingChoice()!==null,canDrive:()=>!locked&&!paused&&Boolean(track&&vehicle),state:snapshot};
 }

@@ -2,6 +2,7 @@
 // camera-space projection, near-plane clipping and depth-sorted opaque faces.
 // Canvas2D draws projected 3D geometry without external engines or network.
 import {blend,reducedMotion} from './visual-motion.js';
+import {createGpuView,perspectiveMatrix} from './gpu-view.js';
 function makeCamera(x,y,width,height,mode){
   const overhead=mode==='overhead',offset=overhead?80:420,elevation=overhead?820:560,cam={x,y:y+offset,z:elevation},length=Math.hypot(offset,elevation),cos=offset/length,sin=elevation/length;
   const focal=Math.max(390,height*(overhead?1.03:.96));
@@ -10,7 +11,7 @@ function makeCamera(x,y,width,height,mode){
     return [dx,-dy*sin+dz*cos,-dy*cos-dz*sin];
   }
   function project(p){return [width/2+p[0]*focal/p[2],height*.46-p[1]*focal/p[2]];}
-  return {cam,view,project};
+  return {cam,view,project,matrix:perspectiveMatrix(cam,cos,sin,focal,width,height)};
 }
 function clipNear(points,near=30){
   const result=[];
@@ -41,6 +42,7 @@ const palette={
 export function createScene3D(canvas){
   const ctx=canvas.getContext('2d');
   if(!ctx)throw Error('3D parking needs a browser Canvas drawing context.');
+  const gpu=createGpuView(canvas);let gpuActive=false;
   let width=0,height=0,camera=null,follow=null;
   const faces=[];
   function resize(){
@@ -68,7 +70,8 @@ export function createScene3D(canvas){
     ctx.closePath();ctx.fillStyle=color;ctx.fill();
   }
   function plane(x1,y1,x2,y2,color,z=0){
-    const p=screenPolygon([[x1,y1,z],[x2,y1,z],[x2,y2,z],[x1,y2,z]]);
+    const points=[[x1,y1,z],[x2,y1,z],[x2,y2,z],[x1,y2,z]];if(gpuActive){gpu.polygon(points,color);return;}
+    const p=screenPolygon(points);
     if(p)fill(p.points,color);
   }
   function faceVisible(vertices){
@@ -80,6 +83,7 @@ export function createScene3D(canvas){
   }
   function box(car,cx,cy,z,w,l,h,colors){
     const angle=car.heading*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+    if(gpuActive){gpu.box(car.x+cx*c-cy*s,car.y+cx*s+cy*c,z,w,l,h,colors,angle);return;}
     const transform=(x,y,height)=>[car.x+x*c-y*s,car.y+x*s+y*c,height];
     const vertices=[];
     const base=[[-w/2,-l/2],[w/2,-l/2],[w/2,l/2],[-w/2,l/2]];
@@ -98,14 +102,16 @@ export function createScene3D(canvas){
       const a=i*Math.PI/8,x=Math.cos(a)*w*.59,y=Math.sin(a)*l*.61;
       points.push([car.x+x*c-y*s,car.y+x*s+y*c,.2]);
     }
+    if(gpuActive){gpu.polygon(points.map(p=>[p[0],p[1],.75]),'rgba(7,14,20,.36)');return;}
     const shape=screenPolygon(points);if(shape)fill(shape.points,'rgba(7,14,20,.36)');
   }
   const rear=['#ef8175','#952f38','#c7464b','#7b2931','#af353d'],bright=['#fff0cb','#df5c4d','#ff9281','#ba403b','#f36d59'],rimColor=['#b9c9d1','#627a87','#91a7b2','#4b626f','#8297a3'];
   function wheel(car,x,y,sx,sy,phase,steer){
     const a=car.heading*Math.PI/180,c=Math.cos(a),s=Math.sin(a),cx=car.x+x*c-y*s,cy=car.y+x*s+y*c,heading=a+steer,cs=Math.cos(heading),ss=Math.sin(heading),radius=9*sy;
     const point=(side,t)=>{const yy=Math.cos(t)*radius,xx=side*5*sx;return [cx+xx*cs-yy*ss,cy+xx*ss+yy*cs,10*sy+Math.sin(t)*radius];};
-    for(let j=0;j<8;j++){const t=j*Math.PI/4,u=(j+1)*Math.PI/4,poly=[point(-1,t),point(1,t),point(1,u),point(-1,u)],shape=screenPolygon(poly);if(shape)faces.push({...shape,color:j%2?'#26323b':'#1a242c'});}
-    const side=x<0?-1:1;for(let j=0;j<4;j++){const t=phase+j*Math.PI/2,u=t+.32,center=[cx+side*5.1*sx*cs,cy+side*5.1*sx*ss,10*sy],shape=screenPolygon([center,point(side,t),point(side,u)]);if(shape)faces.push({...shape,color:rimColor[0]});}
+    const emit=(poly,color)=>{if(gpuActive){gpu.polygon(poly,color);return;}const shape=screenPolygon(poly);if(shape)faces.push({...shape,color});};
+    for(let j=0;j<8;j++){const t=j*Math.PI/4,u=(j+1)*Math.PI/4,poly=[point(-1,t),point(1,t),point(1,u),point(-1,u)];emit(poly,j%2?'#26323b':'#1a242c');for(const side of [-1,1]){const center=[cx+side*5*sx*cs,cy+side*5*sx*ss,10*sy];emit([center,point(side,t),point(side,u)],'#283240');}}
+    const side=x<0?-1:1;for(let j=0;j<4;j++){const t=phase+j*Math.PI/2,u=t+.32,center=[cx+side*5.1*sx*cs,cy+side*5.1*sx*ss,10*sy],edge=angle=>{const q=point(side,angle);q[0]+=side*.2*sx*cs;q[1]+=side*.2*sx*ss;return q;};emit([center,edge(t),edge(u)],rimColor[0]);}
   }
   function model(car,colors,w=50,l=82,visual=null){
     const sx=w/50,sy=l/82;
@@ -130,9 +136,8 @@ export function createScene3D(canvas){
     const instant=visual.reset||reducedMotion()||!follow;const alpha=1-Math.exp(-12*(visual.dt||0));
     follow=instant?{x:vehicle.x,y:vehicle.y}:{x:blend(follow.x,vehicle.x,alpha),y:blend(follow.y,vehicle.y,alpha)};
     camera=makeCamera(follow.x,follow.y,width,height,visual.mode);faces.length=0;
-    const bg=ctx.createLinearGradient(0,0,0,height);
-    bg.addColorStop(0,'#678a9f');bg.addColorStop(.35,'#344f58');bg.addColorStop(1,'#203a32');
-    ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
+    gpuActive=!visual.softwareOnly&&gpu.begin(camera.matrix,'#344f58');
+    if(gpuActive)ctx.clearRect(0,0,width,height);else{const bg=ctx.createLinearGradient(0,0,0,height);bg.addColorStop(0,'#678a9f');bg.addColorStop(.35,'#344f58');bg.addColorStop(1,'#203a32');ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);}
     plane(-55,-50,track.width+55,track.height+50,'#344b41');
     plane(0,0,track.width,track.height,'#35424c',.1);
     plane(18,20,track.width-18,48,'#77858b',.4);
@@ -158,9 +163,9 @@ export function createScene3D(canvas){
     shadow(player,50,82);
     for(const npc of npcs)model(npc,palette.traffic[npc.id%palette.traffic.length],42,74);
     model(player,palette.player,50,82,visual);
-    faces.sort((a,b)=>b.depth-a.depth);
-    for(const face of faces)fill(face.points,face.color);
+    if(gpuActive){if(!gpu.end())return draw(track,vehicle,movingCars,parking,{...visual,dt:0,softwareOnly:true});}
+    else{faces.sort((a,b)=>b.depth-a.depth);for(const face of faces)fill(face.points,face.color);}
     return track.bays.map(bay=>anchor(bay.centerX,bay.minY+28,28));
   }
-  return {resize,draw};
+  return {resize,draw,dispose:()=>gpu.dispose()};
 }
