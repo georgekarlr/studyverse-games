@@ -40,8 +40,8 @@ export function decodeMeshLibrary(buffer,names){
  return out;
 }
 
-const RIG=['helmet','chest','shoulder','greave','guardianCrown','guardianPlate','plinth','crystal'],TEMPLE=['disc','ring','column','facet'];
-const DETAIL=["wraithCowl","wraithCowlLow","wraithMantle","wraithMantleLow","wraithSleeve","wraithSleeveLow","heroCuirass","heroCuirassLow","heroHelm","heroHelmLow","guardianCarapace","guardianCarapaceLow","templeColumn","templeColumnLow","altarCrown","altarCrownLow","reliefSeal","reliefSealLow","answerGem","answerGemLow"];
+const RIG=["helmet","shoulder","greave","guardianPlate","plinth","crystal"],TEMPLE=["disc","ring","facet"];
+const DETAIL=["heroCuirass","heroCuirassLow","heroHelm","heroHelmLow","guardianCarapace","guardianCarapaceLow","templeColumn","templeColumnLow","altarCrown","altarCrownLow","reliefSeal","reliefSealLow","answerGem","answerGemLow"];
 async function read(path,limit,signal){
  if(signal.aborted)fail('cancelled');
  const api=window.StudyVerseAssets;let value;

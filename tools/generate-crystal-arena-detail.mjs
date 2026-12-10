@@ -24,117 +24,6 @@ function makeGem(segments){
  return {vertices,indices};
 }
 const profiles={
-  "wraithCowl": [
-    [
-      -1,
-      0.39,
-      0.54
-    ],
-    [
-      -0.78,
-      0.66,
-      0.73
-    ],
-    [
-      -0.42,
-      0.94,
-      0.96
-    ],
-    [
-      0.1,
-      1,
-      0.98
-    ],
-    [
-      0.52,
-      0.83,
-      0.8
-    ],
-    [
-      0.83,
-      0.57,
-      0.62
-    ],
-    [
-      1,
-      0.17,
-      0.2
-    ]
-  ],
-  "wraithMantle": [
-    [
-      -1,
-      0.11,
-      0.18
-    ],
-    [
-      -0.76,
-      0.37,
-      0.4
-    ],
-    [
-      -0.46,
-      0.53,
-      0.56
-    ],
-    [
-      -0.17,
-      0.64,
-      0.67
-    ],
-    [
-      0.12,
-      0.84,
-      0.75
-    ],
-    [
-      0.5,
-      1,
-      0.81
-    ],
-    [
-      0.75,
-      0.78,
-      0.71
-    ],
-    [
-      1,
-      0.39,
-      0.42
-    ]
-  ],
-  "wraithSleeve": [
-    [
-      -1,
-      0.2,
-      0.26
-    ],
-    [
-      -0.72,
-      0.45,
-      0.54
-    ],
-    [
-      -0.34,
-      0.65,
-      0.71
-    ],
-    [
-      0.17,
-      0.9,
-      0.86
-    ],
-    [
-      0.61,
-      1,
-      0.94
-    ],
-    [
-      1,
-      0.58,
-      0.6
-    ]
-  ],
   "heroCuirass": [
     [
       -1,
@@ -418,7 +307,7 @@ const profiles={
     ]
   ]
 };
-function buildMeshes(profiles){const meshes={};for(const [name,rows] of Object.entries(profiles)){const flutes=name==='templeColumn'?.095:name.startsWith('wraith')?.13:.055,lobes=name==='templeColumn'?12:8;meshes[name]=makeProfile(rows,48,flutes,lobes,name==='wraithMantle'?.11:0);meshes[name+'Low']=makeProfile(rows.filter((_,i)=>i===0||i===rows.length-1||i%2===0),16,flutes,lobes,name==='wraithMantle'?.11:0);}meshes.answerGem=makeGem(12);meshes.answerGemLow=makeGem(6);return meshes;}
+function buildMeshes(profiles){const meshes={};for(const [name,rows] of Object.entries(profiles)){const flutes=name==='templeColumn'?.095:.055,lobes=name==='templeColumn'?12:8;meshes[name]=makeProfile(rows,48,flutes,lobes,0);meshes[name+'Low']=makeProfile(rows.filter((_,i)=>i===0||i===rows.length-1||i%2===0),16,flutes,lobes,0);}meshes.answerGem=makeGem(12);meshes.answerGemLow=makeGem(6);return meshes;}
 function encode(meshes){
  const doc={asset:{version:"2.0",generator:"StudyVerse Crystal Arena detail"},scene:0,scenes:[{nodes:[]}],nodes:[],meshes:[],buffers:[{byteLength:0}],bufferViews:[],accessors:[]};let chunks=[],at=0;
  for(const [name,m] of Object.entries(meshes)){const vb=new Uint8Array(m.vertices.length*4),vd=new DataView(vb.buffer);m.vertices.forEach((v,i)=>vd.setFloat32(i*4,v,true));const ib=new Uint8Array((m.indices.length*2+3)&~3),id=new DataView(ib.buffer);m.indices.forEach((v,i)=>id.setUint16(i*2,v,true));const vi=doc.bufferViews.length;doc.bufferViews.push({buffer:0,byteOffset:at,byteLength:vb.length,byteStride:24,target:34962});chunks.push(vb);at+=vb.length;doc.bufferViews.push({buffer:0,byteOffset:at,byteLength:m.indices.length*2,target:34963});chunks.push(ib);at+=ib.length;const ai=doc.accessors.length,n=m.vertices.length/6,min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(let j=0;j<n;j++)for(let k=0;k<3;k++){const v=Math.fround(m.vertices[j*6+k]);min[k]=Math.min(min[k],v);max[k]=Math.max(max[k],v);}doc.accessors.push({bufferView:vi,byteOffset:0,componentType:5126,count:n,type:"VEC3",min,max},{bufferView:vi,byteOffset:12,componentType:5126,count:n,type:"VEC3"},{bufferView:vi+1,componentType:5123,count:m.indices.length,type:"SCALAR"});doc.meshes.push({name,primitives:[{attributes:{POSITION:ai,NORMAL:ai+1},indices:ai+2,mode:4}]});doc.nodes.push({mesh:doc.meshes.length-1,name});doc.scenes[0].nodes.push(doc.nodes.length-1);}

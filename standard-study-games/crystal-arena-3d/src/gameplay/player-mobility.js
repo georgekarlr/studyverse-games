@@ -19,7 +19,6 @@ export function createPlayerMobility(start,radius){
   else{effect('blink',origin,.32);Object.assign(player,end);effect('blink',end,.32);}
   return true;
  }
- function stagger(seconds){recovery=Math.max(recovery,seconds);player.vx=player.vz=player.speed=0;version++;}
  function halt(){setMovement(0,0);player.vx=player.vz=0;player.speed=0;}
  function returnToStart(seconds){
   const origin={x:player.x,z:player.z};dash=null;halt();effects=[];recovery=Math.max(recovery,seconds);
@@ -44,5 +43,5 @@ export function createPlayerMobility(start,radius){
   }
   const moved=Math.hypot(player.x-before.x,player.z-before.z);player.speed=moved/Math.max(dt,.001);player.gait=(player.gait+moved*3.8)%(Math.PI*2);version++;
  }
- return {player,setMovement,halt,stagger,returnToStart,step,use,ready:kind=>Object.hasOwn(cooldowns,kind)&&cooldowns[kind]<=0&&!dash&&recovery<=0&&player.skill!=='blink',cooldowns:()=>({...cooldowns}),view:()=>({...player,respawnSerial,effects:effects.map(e=>({...e}))}),revision:()=>version};
+ return {player,setMovement,halt,returnToStart,step,use,ready:kind=>Object.hasOwn(cooldowns,kind)&&cooldowns[kind]<=0&&!dash&&recovery<=0&&player.skill!=='blink',cooldowns:()=>({...cooldowns}),view:()=>({...player,respawnSerial,effects:effects.map(e=>({...e}))}),revision:()=>version};
 }
