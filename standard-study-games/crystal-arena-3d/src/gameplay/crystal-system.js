@@ -1,92 +1,59 @@
-import {distance,CORE_RADIUS,INTERACT_RADIUS,INTERACT_PRESS_GRACE,boundPoint} from './arena-layout.js';
-// The only authority for crystal locations, ownership and the academic selection.
-const DROP_PROTECTION=.35,MIN_SEPARATION=.82;
-const copy=c=>c?{...c}:null;
+import {distance,CORE_RADIUS} from './arena-layout.js';
+import {GOLEM_RULES,boundGolem,resetGolem,moveGolem} from './golem-movement.js';
+// World ownership always means a living magical carrier, never a loose crystal.
+const R=GOLEM_RULES,copy=c=>c?{...c}:null;
 export function createCrystalSystem(options,layout){
- const crystals=options.map((o,i)=>({...o,...layout.spawns[i],owner:'world',slot:i,availableAt:0}));
- let revision=0,clock=0;
- const held=()=>crystals.find(c=>c.owner==='player')||null;
- const core=()=>crystals.filter(c=>c.owner==='core');
- const stolen=()=>crystals.find(c=>c.owner==='thief')||null;
- const snapshot=()=>core().map(c=>c.id);
- const atCore=p=>Math.hypot(p.x,p.z)<=CORE_RADIUS+.35;
- function nearestWorld(p){let result=null,best=INTERACT_RADIUS;for(const c of crystals){if(c.owner!=='world'||c.availableAt>clock)continue;const d=distance(p,c);if(d<best||d===best&&!result){best=d;result=c;}}return result;}
- function target(p){
-  const carried=held();
-  if(carried)return {kind:atCore(p)?'deposit':'drop',id:carried.id,letter:carried.letter};
-  const next=nearestWorld(p);
-  if(next)return {kind:'pickup',id:next.id,letter:next.letter};
-  if(atCore(p)&&core().length)return {kind:'manage'};
-  return null;
+ const crystals=options.map((o,i)=>({...o,...boundGolem(layout.spawns[i],layout,i),owner:'world',slot:i,availableAt:0,hitsLeft:R.hits}));
+ for(const c of crystals)resetGolem(c,0);
+ let revision=0,clock=0,attackAt=0,attackLock=null,pulse=null;
+ const held=()=>crystals.find(c=>c.owner==='player')||null,core=()=>crystals.filter(c=>c.owner==='core'),stolen=()=>crystals.find(c=>c.owner==='thief')||null;
+ const snapshot=()=>core().map(c=>c.id),atCore=p=>Math.hypot(p.x,p.z)<=CORE_RADIUS+.35;
+ const available=c=>c.owner==='world'&&c.availableAt<=clock;
+ function nearest(p){
+  const locked=crystals.find(c=>c.id===attackLock&&available(c)&&distance(c,p)<=R.range);
+  if(locked)return locked;let best=R.range,result=null;
+  for(const c of crystals){if(!available(c))continue;const d=distance(p,c);if(d<best||d===best&&!result){best=d;result=c;}}return result;
  }
- function interaction(p){return target(p)?.kind||null;}
+ function attackTarget(p){if(held())return null;const c=nearest(p);return c?{kind:'attack',id:c.id,letter:c.letter,hitsLeft:c.hitsLeft}:null;}
+ function target(p){const c=held();if(c)return {kind:atCore(p)?'deposit':'carry',id:c.id,letter:c.letter};if(atCore(p)&&core().length)return {kind:'manage'};return attackTarget(p);}
  function transfer(c,owner,pos=null,delay=0){
-  if(pos){c.x=pos.x;c.z=pos.z;}c.owner=owner;c.availableAt=clock+delay;revision++;
-  return {id:c.id,letter:c.letter,owner};
+  if(pos){c.x=pos.x;c.z=pos.z;}c.owner=owner;c.availableAt=clock+delay;
+  if(attackLock===c.id&&owner!=='world')attackLock=null;if(owner==='player'||owner==='core')c.hitsLeft=0;
+  revision++;return {id:c.id,letter:c.letter,owner};
  }
- // Pick a legal, separate ground position close to the requested location.
- // Candidate sampling is bounded; even a crowded arena retains every crystal.
  function groundPoint(p,ignore){
-  const max=layout.waveRadius-.36,min=CORE_RADIUS+.75;
-  let origin=boundPoint({x:Number.isFinite(p.x)?p.x:0,z:Number.isFinite(p.z)?p.z:0},max);
-  const d=Math.hypot(origin.x,origin.z);if(d<min){const a=d>.001?Math.atan2(origin.z,origin.x):0;origin={x:Math.cos(a)*min,z:Math.sin(a)*min};}
-  const others=crystals.filter(c=>c!==ignore&&c.owner==='world');
-  const legal=q=>Math.hypot(q.x,q.z)>=min-.00001&&Math.hypot(q.x,q.z)<=max+.00001;
-  const clearance=q=>others.reduce((m,c)=>Math.min(m,distance(q,c)),Infinity);
-  let best=origin,space=clearance(origin);
-  if(space>=MIN_SEPARATION)return origin;
-  for(let ring=1;ring<=4;ring++)for(let i=0;i<12;i++){
-   const a=i*Math.PI/6,q={x:origin.x+Math.cos(a)*ring*.55,z:origin.z+Math.sin(a)*ring*.55};
-   if(!legal(q))continue;const c=clearance(q);if(c>=MIN_SEPARATION)return q;if(c>space){space=c;best=q;}
-  }
-  for(const q of layout.relocation){if(!legal(q))continue;const c=clearance(q);if(c>=MIN_SEPARATION)return {...q};if(c>space){space=c;best=q;}}
-  return {...best};
+  const origin=boundGolem(p,layout,ignore?.slot??0),others=crystals.filter(c=>c!==ignore&&c.owner==='world'),clearance=q=>others.reduce((m,c)=>Math.min(m,distance(q,c)),Infinity);
+  let best=origin,space=clearance(origin);if(space>=.95)return origin;
+  for(let ring=1;ring<=4;ring++)for(let i=0;i<12;i++){const a=i*Math.PI/6,q=boundGolem({x:origin.x+Math.cos(a)*ring*.55,z:origin.z+Math.sin(a)*ring*.55},layout,ignore?.slot??0),s=clearance(q);if(s>=.95)return q;if(s>space){best=q;space=s;}}
+  for(const point of layout.relocation){const q=boundGolem(point,layout),s=clearance(q);if(s>=.95)return q;if(s>space){best=q;space=s;}}
+  return best;
  }
- // A touch press can finish a few frames after the highlight was shown.
- // Validate the original target against current ownership and a small reach margin.
- // Never switch to another crystal or turn a stale pickup into a drop.
+ function formGolem(c,p,remaining=R.hits){
+  const point=groundPoint(p,c);c.hitsLeft=Math.max(1,Math.min(R.hits,remaining||R.hits));
+  const result=transfer(c,'world',point,R.grace);resetGolem(c,clock,true);if(attackLock===c.id)attackLock=null;return result;
+ }
+ function strike(p,pressedId=null){
+  if(held())return {kind:'carrying'};
+  if(clock+1e-8<attackAt)return {kind:'cooldown'};
+  const c=pressedId===null?nearest(p):crystals.find(v=>v.id===pressedId&&available(v)&&distance(v,p)<=R.range+.25);
+  if(!c){attackLock=null;return {kind:'no_target'};}
+  attackLock=c.id;attackAt=clock+R.cooldown;c.hitsLeft--;c.flashUntil=clock+.2;c.retreatUntil=Math.max(c.retreatUntil,clock+.6);
+  pulse={from:{x:p.x,z:p.z},to:{x:c.x,z:c.z},until:clock+.23};revision++;
+  if(c.hitsLeft===0){const result=transfer(c,'player');return {...result,kind:'pickup',hitsLeft:0};}
+  return {kind:'hit',id:c.id,letter:c.letter,hitsLeft:c.hitsLeft};
+ }
  function interact(p,pressed=null){
-  const t=pressed??target(p);if(!t)return {kind:null};
-  if(t.kind==='manage')return !held()&&atCore(p)&&core().length?t:{kind:null};
-  const c=crystals.find(v=>v.id===t.id);if(!c)return {kind:null};
-  if(t.kind==='deposit'&&held()===c&&atCore(p)){transfer(c,'core');return t;}
-  if(t.kind==='pickup'&&!held()&&c.owner==='world'&&c.availableAt<=clock&&distance(p,c)<=INTERACT_RADIUS+(pressed?INTERACT_PRESS_GRACE:0)){transfer(c,'player');return t;}
-  if(t.kind==='drop'&&held()===c&&!atCore(p)){drop(p);return t;}
-  return {kind:null};
+  const t=pressed??target(p);if(!t)return {kind:null};if(t.kind==='manage')return !held()&&atCore(p)&&core().length?t:{kind:null};
+  const c=held();if(t.kind==='deposit'&&c?.id===t.id&&atCore(p)){transfer(c,'core');return t;}return {kind:null};
  }
- function withdraw(id,p){
-  if(held()||!atCore(p))return false;
-  const c=crystals.find(c=>c.id===id&&c.owner==='core');if(!c)return false;transfer(c,'player');return true;
- }
- function drop(p){
-  const c=held();if(!c)return null;
-  transfer(c,'world',groundPoint(p,c),DROP_PROTECTION);return c.letter;
- }
- function claim(id,position){
-  if(stolen())return null;
-  const c=crystals.find(v=>v.id===id&&v.owner==='world'&&v.availableAt<=clock);
-  if(!c||distance(c,position)>1.05)return null;
-  return transfer(c,'thief');
- }
- // Explicit arcade contact transfers a held crystal through the ground state
- // before the wraith takes possession. The player cannot duplicate it.
- function claimDropped(id,position){
-  if(stolen())return null;
-  const c=crystals.find(v=>v.id===id&&v.owner==='world');
-  if(!c||distance(c,position)>3.1)return null;
-  return transfer(c,'thief');
- }
- function stealCore(position){
-  if(stolen()||!atCore(position))return null;
-  const c=core()[0];return c?transfer(c,'thief'):null;
- }
- function releaseThief(position){const c=stolen();return c?transfer(c,'world',groundPoint(position,c),DROP_PROTECTION):null;}
- function relocationFor(position){
-  const candidates=layout.relocation.map(q=>groundPoint(q,stolen()));
-  candidates.sort((a,b)=>distance(b,position)-distance(a,position));
-  return {...candidates[0]};
- }
- function tick(dt){if(Number.isFinite(dt)&&dt>0)clock+=dt;}
- return {carried:()=>copy(held()),selected:()=>core().map(copy),snapshot,atCore,nearest:p=>copy(nearestWorld(p)),interaction,target,interact,withdraw,drop,tick,thiefHeld:()=>copy(stolen()),claim,claimDropped,stealCore,releaseThief,relocationFor,
-  revision:()=>revision,view:()=>crystals.map(c=>({...c,pickupReady:c.owner==='world'&&c.availableAt<=clock}))};
+ function withdraw(id,p){if(held()||!atCore(p))return false;const c=crystals.find(c=>c.id===id&&c.owner==='core');if(!c)return false;transfer(c,'player');return true;}
+ function reform(p){const c=held();if(!c)return null;formGolem(c,p);return c.letter;}
+ function claim(id,position){if(stolen())return null;const c=crystals.find(v=>v.id===id&&available(v));if(!c||distance(c,position)>1.05)return null;return transfer(c,'thief');}
+ function stealCore(position){if(stolen()||!atCore(position))return null;const c=core()[0];return c?transfer(c,'thief'):null;}
+ function releaseThief(position){const c=stolen();return c?formGolem(c,position,c.hitsLeft||R.hits):null;}
+ function relocationFor(position){const candidates=layout.relocation.map(q=>groundPoint(q,stolen()));candidates.sort((a,b)=>distance(b,position)-distance(a,position));return {...candidates[0]};}
+ function tick(dt,player){if(!Number.isFinite(dt)||dt<=0)return;clock+=dt;const world=crystals.filter(c=>c.owner==='world');for(const c of world)moveGolem(c,player,dt,clock,layout,world);if(pulse&&clock>=pulse.until)pulse=null;}
+ return {carried:()=>copy(held()),selected:()=>core().map(copy),snapshot,atCore,target,attackTarget,strike,interact,withdraw,reform,thiefHeld:()=>copy(stolen()),claim,stealCore,releaseThief,relocationFor,tick,
+  attackRemaining:()=>Math.max(0,attackAt-clock),pulse:()=>pulse?{from:{...pulse.from},to:{...pulse.to},progress:Math.max(0,Math.min(1,1-(pulse.until-clock)/.23))}:null,
+  revision:()=>revision,view:()=>crystals.map(c=>({...c,pickupReady:available(c),flash:c.flashUntil>clock}))};
 }

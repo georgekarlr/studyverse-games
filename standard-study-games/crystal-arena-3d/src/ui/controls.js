@@ -1,5 +1,5 @@
 // One pointer may control movement while other pointers activate UI actions.
-export function createControls({joystick,thumb,field,onMove,onSelect,onQuestion,onSkill,enabled,signal}){
+export function createControls({joystick,thumb,field,onMove,onSelect,onQuestion,onSkill,onAttack,onInfo,enabled,signal}){
  const keys=new Set();let pointer=null,axis={x:0,z:0},origin=null;
  const vectors={arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0],arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1]};
  const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal});
@@ -15,7 +15,7 @@ export function createControls({joystick,thumb,field,onMove,onSelect,onQuestion,
   const k=e.key.toLowerCase();
   if(Object.hasOwn(vectors,k)){e.preventDefault();keys.add(k);publish();return;}
   if(e.repeat)return;
-  if(k==='f'){e.preventDefault();onSelect();}else if(k==='i'){e.preventDefault();onQuestion();}else if(k==='shift'){e.preventDefault();onSkill('dash');}else if(k==='1'||k==='e'){e.preventDefault();onSkill('blink');}
+  if(k==='f'){e.preventDefault();onSelect();}else if(k==='i'){e.preventDefault();onQuestion();}else if(k==='r'){e.preventDefault();onAttack();}else if(k==='h'){e.preventDefault();onInfo();}else if(k==='shift'){e.preventDefault();onSkill('dash');}else if(k==='1'||k==='e'){e.preventDefault();onSkill('blink');}
  });
  listen(window,'keyup',e=>{if(keys.delete(e.key.toLowerCase()))publish();});
  listen(window,'pointerup',e=>{if(e.pointerId===pointer){pointer=null;origin=null;axis={x:0,z:0};thumbAt(0,0);publish();}});listen(window,'pointercancel',e=>{if(e.pointerId===pointer){pointer=null;origin=null;axis={x:0,z:0};thumbAt(0,0);publish();}});

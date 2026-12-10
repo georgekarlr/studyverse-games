@@ -20,13 +20,19 @@ function updatePause(){if(state)state.pause(hidden||dialogs.isOpen()||exitPendin
 const dialogs=createDialogs(root,{onOpen:updatePause,onClose:updatePause,onExit:exit,signal});
 function openQuestion(){if(item&&state)dialogs.question(item,state);}
 function useSkill(kind){if(!state?.active()||!state.useSkill(kind))return;audio.play(kind);controller?.invalidate();hud.render(state);}
+function attack(id=null){
+ if(!state?.active())return;const result=state.attack(id);
+ if(result.kind==='hit'){audio.play('impact');hud.announce('Golem '+result.letter+' · '+result.hitsLeft+' hits remaining.');}
+ else if(result.kind==='pickup'){audio.play('pickup');hud.announce('Crystal '+result.letter+' collected automatically. Carry it to CORE.');}
+ else if(result.kind==='no_target')hud.announce('Move closer to a highlighted golem.');
+ else if(result.kind==='carrying')hud.announce('Deposit or return your carried crystal first.');
+ controller?.invalidate();hud.render(state);
+}
+function openInfo(){if(!dialogs.isOpen())dialogs.info();}
 function select(pressed=null){
- if(!state?.active())return;const result=state.crystals.interact(state.player,pressed);if(['pickup','deposit','drop'].includes(result.kind))audio.play(result.kind);
- if(result.kind==='pickup')hud.announce('Carrying '+result.letter+' · Reach the core to deposit.');
- else if(result.kind==='deposit')hud.announce('Crystal '+result.letter+' selected.');
- else if(result.kind==='drop')hud.announce('Crystal '+result.letter+' placed down.');
+ if(!state?.active())return;const result=state.crystals.interact(state.player,pressed);if(result.kind==='deposit'){audio.play('deposit');hud.announce('Crystal '+result.letter+' selected.');}
  else if(result.kind==='manage')dialogs.collection(state);
- else hud.announce(pressed?'Crystal no longer within reach. Move closer and select again.':'Move closer to a crystal until its letter is highlighted.');
+ else hud.announce('Carry a crystal to CORE to deposit it, or use Attack to collect one.');
  controller?.invalidate();hud.render(state);
 }
 async function confirm(){
@@ -43,6 +49,8 @@ listen(root,'pointerdown',()=>audio.unlock());listen(root,'keydown',()=>audio.un
 listen(ui('settings'),'click',()=>dialogs.settings(session.hosted,camera,patch=>{camera.set(patch);controller?.invalidate();},audio,preferences,quality,()=>controller?.invalidate()));
 for(const k of ['dash','blink'])listen(ui(k),'click',()=>useSkill(k));
 listen(ui('question'),'click',openQuestion);
+listen(ui('info'),'click',openInfo);
+let attackPress=null;listen(ui('attack'),'pointerdown',e=>{attackPress=e.button===0&&state?.active()?{id:state.crystals.attackTarget(state.player)?.id??null,at:performance.now()}:null;});listen(ui('attack'),'pointercancel',()=>{attackPress=null;});listen(ui('attack'),'click',e=>{const id=e.detail!==0&&attackPress&&performance.now()-attackPress.at<=750?attackPress.id:null;attackPress=null;attack(id);});listen(window,'blur',()=>{attackPress=null;});
 listen(ui('collection'),'click',()=>{if(state)dialogs.collection(state);});
 // Keep the initial highlighted target for a touch/mouse press. Keyboard F and
 // keyboard-activated buttons use the current target, not an old pointer target.
@@ -60,9 +68,9 @@ async function start(){
  try{
   item=await session.load();if(disposed)return;if(!root.isConnected){dispose();return;}
   stage='arena_state';state=createArenaState(item);updatePause();stage='render';renderer=await createGpuScene({canvas:root.querySelector('canvas'),labels:root.querySelector('[data-world-labels]'),layout:state.layout,signal,camera,quality,onAvailability(ok,message){graphicsBlocked=!ok;updatePause();controller?.invalidate();hud.announce(message);if(!ok&&!message.includes('Waiting for WebGL 2'))dialogs.result(message,session.hosted?exit:null);}});if(disposed||!root.isConnected){renderer.dispose();dispose();return;}graphicsBlocked=false;
-  stage='controls';controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onSelect:select,onQuestion:openQuestion,onSkill:useSkill,enabled:()=>state.active()&&!hidden,signal});
-  controller=createArenaController({state,draw:renderer.draw,onFrame:view=>{hud.render(state);sceneCues.frame(view);let waveNotice=null;for(const e of state.drainEvents()){sceneCues.event(e);if(e.returned){controls?.release();clearSelectPress();waveNotice=e.letter?'Energy wave · Crystal '+e.letter+' dropped. Returned to start.':'Energy wave · Returned to start.';continue;}if(e.kind==='wraith-wave')hud.announce(e.letter?'Energy wave · Wraith dropped crystal '+e.letter+'.':'Energy wave · Wraith displaced.');else if(e.kind==='wraith-stolen')hud.announce('Wraith · Crystal '+e.letter+' stolen.');else if(e.kind==='wraith-relocated')hud.announce('Wraith · Crystal '+e.letter+' relocated.');else if(e.kind==='wraith-appeared'||e.kind==='wraith-hidden'){/* compact countdown already shows cycle */}else{const source=e.kind==='wave'?'Energy wave':e.kind==='wraith'?'Wraith':'Fireball';hud.announce(e.letter?source+' · Crystal '+e.letter+' dropped.':source+' · Recover and keep moving.');}}if(waveNotice)hud.announce(waveNotice);},onDisconnect:dispose,root});
-  ui('question').disabled=ui('collection').disabled=false;dialogs.question(item,state,true);updatePause();controller.start();hud.announce(session.hosted?'Collect crystals inside the marked region and deposit them at the core.':'Sample round · No grade. Collect crystals and deposit them at the core.');
+  stage='controls';controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onSelect:select,onQuestion:openQuestion,onSkill:useSkill,onAttack:attack,onInfo:openInfo,enabled:()=>state.active()&&!hidden,signal});
+  controller=createArenaController({state,draw:renderer.draw,onFrame:view=>{hud.render(state);sceneCues.frame(view);let waveNotice=null;for(const e of state.drainEvents()){sceneCues.event(e);if(e.returned){controls?.release();clearSelectPress();attackPress=null;const source=e.kind==='wave'?'Energy wave':'Fireball';waveNotice=source+(e.letter?' · Crystal '+e.letter+' reformed as a golem.':'')+' Returned to START.';continue;}if(e.kind==='wraith-wave')hud.announce(e.letter?'Energy wave · Golem '+e.letter+' reformed.':'Energy wave · Wraith displaced.');else if(e.kind==='wraith-stolen')hud.announce('Wraith · Crystal '+e.letter+' stolen.');else if(e.kind==='wraith-relocated')hud.announce('Wraith · Golem '+e.letter+' relocated.');else if(e.kind==='wraith-appeared'||e.kind==='wraith-hidden'){/* compact countdown already shows cycle */}else{const source=e.kind==='wave'?'Energy wave':e.kind==='wraith'?'Wraith':'Fireball';hud.announce(e.letter?source+' · Crystal '+e.letter+' reformed as a golem.':source+' · Recover and keep moving.');}}if(waveNotice)hud.announce(waveNotice);},onDisconnect:dispose,root});
+  ui('question').disabled=ui('collection').disabled=false;dialogs.question(item,state,true);updatePause();controller.start();hud.announce(session.hosted?'Attack a highlighted golem five times, then deposit its crystal at CORE.':'Sample round · No grade. Attack golems five times and deposit crystals at CORE.');
  }catch(e){if(!disposed){graphicsBlocked=true;updatePause();const message=safeArenaMessage(e,stage)+(session.hosted?' Return to Study Standard or restart Preview.':' Restart the local game.');hud.announce(message);dialogs.result(message,session.hosted?exit:null);}}
 }
 void start();

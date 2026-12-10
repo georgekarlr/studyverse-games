@@ -42,8 +42,8 @@ export function createRiftWraith(layout,crystals,contact){
     // A stationary, visible magical pulse; no tracking during the warning.
     if(age>=R.warning){
      const result=distance(position,player)<=1.65?contact('wraith'):null;
-     const c=result?.id?crystals.claimDropped(result.id,position):null;
-     effect('pulse',position);relocate(player,c);
+     // Contact reforms a carrier; do not immediately steal the newly formed golem.
+     effect('pulse',position);change('rest');
     }break;
    }
    case 'relocate':{
@@ -57,7 +57,7 @@ export function createRiftWraith(layout,crystals,contact){
    case 'rest':if(age>=R.rest)change('search');break;
   }
  }
- // One magical wave interaction per sweep; drop ownership immediately, then
+ // One magical wave interaction per sweep; reform a carried golem, then
  // visually drift toward the outer collection region. The active clock never resets.
  function applyWave(sweep,previous){
   if(!active||!sweep||lastWave===sweep.id)return false;

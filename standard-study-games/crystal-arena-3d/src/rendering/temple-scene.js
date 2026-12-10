@@ -1,6 +1,7 @@
 import {renderAmbient,renderMobility,renderTransfer} from './presentation-effects.js';
 import {renderHazards} from './hazard-visuals.js';
 import {renderWraith} from './wraith-visuals.js';
+import {renderGolem,renderPlayerPulse} from './golem-visuals.js';
 // Immutable celestial architecture plus dynamic character/crystal commands.
 export const palette={slate:[.20,.27,.32],stone:[.33,.40,.43],gold:[.72,.54,.29],silver:[.64,.72,.74],ice:[.29,.78,.96],violet:[.56,.34,.79],indigo:[.17,.23,.38],dark:[.08,.13,.17],ivory:[.84,.80,.65],amber:[.96,.43,.12]};
 const cmd=(mesh,color,x,y,z,sx,sy,sz,angle=0,glow=0,metal=0,layer=0,pitch=0)=>({mesh,color:palette[color],x,y,z,sx,sy,sz,angle,glow,metal,layer,pitch});
@@ -60,15 +61,11 @@ export function dynamicScene(view,reduced=false,crystalVisuals=[],pose){
  for(const side of [-1,1]){add('shoulder','gold',guardian.x+side*.77,1.42+breath,guardian.z,.27,.3,.34,0,0,.6,2);add('greave','gold',guardian.x+side*.83,cast?1.23:.98,guardian.z+(cast?.32:0),.17,.36,.19,0,cast?.15:0,.6,2,cast&&!reduced?-.65:0);}
  const target=view.interaction;
  for(const crystal of crystalVisuals){
-  const aimed=target?.kind==='pickup'&&target.id===crystal.id;
-  if(crystal.owner==='world'){
-   const ground=view.crystals[crystal.slot];add('plinth','slate',ground.x,.1,ground.z,.33,.1,.33,0,0,.2,0);
-   if(aimed)add('ring','ice',ground.x,.025,ground.z,.65,.34,.65,0,.95,.3,3);
-   else if(!crystal.pickupReady)add('ring','gold',ground.x,.025,ground.z,.46,.24,.46,0,.50,.3,1);
-  }
+  const aimed=view.attackTarget?.id===crystal.id;
+  if(crystal.owner==='world')renderGolem(view,view.crystals[crystal.slot],reduced,add);
   add('answerGem','ice',crystal.x,crystal.y,crystal.z,crystal.sx,crystal.sy,crystal.sz,crystal.angle,aimed?.9:.55,.30,3);
  }
  if(target?.kind==='deposit'||target?.kind==='manage')add('ring','ice',0,.045,0,1.94,.28,1.94,0,.9,.3,3);
- renderHazards(view,reduced,add);renderWraith(view,reduced,add);renderAmbient(view,reduced,add);renderTransfer(view,crystalVisuals,reduced,add);
+ renderPlayerPulse(view,reduced,add);renderHazards(view,reduced,add);renderWraith(view,reduced,add);renderAmbient(view,reduced,add);renderTransfer(view,crystalVisuals,reduced,add);
  return c;
 }

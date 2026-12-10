@@ -12,8 +12,8 @@ function destination(c,view,reduced){
   const ring=Math.floor(c.slot/20),n=Math.min(20,view.crystals.length-ring*20),a=(c.slot%20)*Math.PI*2/Math.max(1,n),r=.87+ring*.105;
   return {x:Math.cos(a)*r,y:.41+ring*.14,z:Math.sin(a)*r,sx:.085,sy:.16,sz:.085,angle:a};
  }
- const t=reduced?0:view.elapsed,phase=c.slot*.71;
- return {x:c.x,y:.69+Math.sin(t*2+phase)*.055,z:c.z,sx:.26,sy:.50,sz:.26,angle:reduced?phase:t*.65+phase};
+ const a=c.heading||0,bob=reduced?0:Math.abs(Math.sin(c.gait||0))*.035;
+ return {x:c.x+Math.sin(a)*.35,y:1.08+bob,z:c.z+Math.cos(a)*.35,sx:.18,sy:.29,sz:.18,angle:a};
 }
 export function createCrystalPresentation(){
  const cache=new Map();
@@ -21,7 +21,7 @@ export function createCrystalPresentation(){
   return view.crystals.map(c=>{
    const target=destination(c,view,reduced);let record=cache.get(c.id);
    if(!record){record={owner:c.owner,position:target,from:null,start:view.elapsed};cache.set(c.id,record);}
-   else if(record.owner!==c.owner){record.from={...record.position};record.start=view.elapsed;record.owner=c.owner;}
+   else if(record.owner!==c.owner){record.from=c.owner==='world'?null:{...record.position};record.start=view.elapsed;record.owner=c.owner;}
    let position=target,transition=0;
    if(record.from&&!reduced){
     const t=clamp((view.elapsed-record.start)/.23);

@@ -136,14 +136,14 @@ export async function createGpuScene({canvas,labels,layout,signal,onAvailability
   const seen=new Set();
   function label(id,text,point,tone){
    const p=projectLabel(camera.vp,point.x,point.y,point.z,w,h);if(!p)return;seen.add(id);let n=nodes.get(id);
-   if(!n){n=document.createElement('span');n.className='ca-world-label';n.textContent=text;labels.append(n);nodes.set(id,n);}
+   if(!n){n=document.createElement('span');n.className='ca-world-label';n.textContent=text;labels.append(n);nodes.set(id,n);}if(n.textContent!==text)n.textContent=text;
    const transform='translate('+Math.round(p.x)+'px,'+Math.round(p.y)+'px) translate(-50%,-50%)';if(n.style.transform!==transform)n.style.transform=transform;
    if(n.dataset.tone!==tone)n.dataset.tone=tone;n.hidden=false;
   }
   for(const c of visuals){
    if(c.owner==='core')continue;
-   const aimed=view.interaction?.kind==='pickup'&&view.interaction.id===c.id;
-   label(c.id,c.letter,{x:c.x,y:c.y+c.sy+.17,z:c.z},c.owner==='player'?'carried':c.owner==='thief'?'stolen':aimed?'target':!c.pickupReady?'protected':'neutral');
+   const aimed=view.attackTarget?.id===c.id,world=c.owner==='world',ground=view.crystals[c.slot];
+   label(c.id,world?c.letter+' · '+c.hitsLeft+'/5':c.letter,world?{x:ground.x,y:1.96,z:ground.z}:{x:c.x,y:c.y+c.sy+.17,z:c.z},c.owner==='player'?'carried':c.owner==='thief'?'stolen':aimed?'target':!c.pickupReady?'protected':'neutral');
   }
   // A dedicated key cannot collide with arbitrary host choice IDs.
   label(coreLabelKey,'CORE',{x:0,y:2.0,z:0},view.interaction?.kind==='deposit'?'target':'core');

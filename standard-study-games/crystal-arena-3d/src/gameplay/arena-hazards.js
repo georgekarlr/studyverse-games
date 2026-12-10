@@ -23,13 +23,13 @@ export function createHazards(layout,onContact){
   if(warning){warning.left-=dt;if(warning.left<=0){
    const dx=player.x-guardian.x,dz=player.z-guardian.z,n=Math.hypot(dx,dz);
    if(n>.05&&orbs.length<R.maxOrbs)orbs.push({x:guardian.x,z:guardian.z,dx:dx/n,dz:dz/n,left:R.orbLife});
-   else if(n<=.05&&onContact('orb'))effect(player.x,player.z);
+   else if(n<=.05){const impact={x:player.x,z:player.z},result=onContact('orb');if(result){effect(impact.x,impact.z);if(result.returned)previous={x:player.x,z:player.z};}}
    warning=null;
   }}
   for(let i=orbs.length-1;i>=0;i--){
    const o=orbs[i],ax=o.x-previous.x,az=o.z-previous.z;o.x+=o.dx*R.orbSpeed*dt;o.z+=o.dz*R.orbSpeed*dt;o.left-=dt;
    const bx=o.x-player.x,bz=o.z-player.z,dx=bx-ax,dz=bz-az,t=clamp(-(ax*dx+az*dz)/(dx*dx+dz*dz||1),0,1);
-   if(Math.hypot(ax+t*dx,az+t*dz)<=.61){if(onContact('orb'))effect(player.x,player.z);orbs.splice(i,1);}
+   if(Math.hypot(ax+t*dx,az+t*dz)<=.61){const impact={x:player.x,z:player.z},result=onContact('orb');if(result){effect(impact.x,impact.z);if(result.returned)previous={x:player.x,z:player.z};}orbs.splice(i,1);}
    else if(o.left<=0||Math.hypot(o.x,o.z)>layout.radius+.7)orbs.splice(i,1);
   }
  }
