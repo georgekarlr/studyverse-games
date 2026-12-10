@@ -81,9 +81,9 @@ export function createScene3D(canvas){
     const eye=[camera.cam.x-a[0],camera.cam.y-a[1],camera.cam.z-a[2]];
     return n.reduce((sum,value,i)=>sum+value*eye[i],0)>0;
   }
-  function box(car,cx,cy,z,w,l,h,colors,asset=false){
+  function box(car,cx,cy,z,w,l,h,colors,asset=false,material=0){
     const angle=car.heading*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
-    if(gpuActive){gpu.box(car.x+cx*c-cy*s,car.y+cx*s+cy*c,z,w,l,h,colors,angle,asset);return;}
+    if(gpuActive){gpu.box(car.x+cx*c-cy*s,car.y+cx*s+cy*c,z,w,l,h,colors,angle,asset,material);return;}
     const transform=(x,y,height)=>[car.x+x*c-y*s,car.y+x*s+y*c,height];
     const vertices=[];
     const base=[[-w/2,-l/2],[w/2,-l/2],[w/2,l/2],[-w/2,l/2]];
@@ -106,22 +106,25 @@ export function createScene3D(canvas){
     const shape=screenPolygon(points);if(shape)fill(shape.points,'rgba(7,14,20,.36)');
   }
   const rear=['#ef8175','#952f38','#c7464b','#7b2931','#af353d'],bright=['#fff0cb','#df5c4d','#ff9281','#ba403b','#f36d59'],rimColor=['#b9c9d1','#627a87','#91a7b2','#4b626f','#8297a3'];
+  function visualSegments(){return gpuActive?24:12;}
   function wheel(car,x,y,sx,sy,phase,steer){
     const a=car.heading*Math.PI/180,c=Math.cos(a),s=Math.sin(a),cx=car.x+x*c-y*s,cy=car.y+x*s+y*c,heading=a+steer,cs=Math.cos(heading),ss=Math.sin(heading),radius=9*sy;
     const point=(side,t)=>{const yy=Math.cos(t)*radius,xx=side*5*sx;return [cx+xx*cs-yy*ss,cy+xx*ss+yy*cs,10*sy+Math.sin(t)*radius];};
     const emit=(poly,color)=>{if(gpuActive){gpu.polygon(poly,color);return;}const shape=screenPolygon(poly);if(shape)faces.push({...shape,color});};
-    for(let j=0;j<8;j++){const t=j*Math.PI/4,u=(j+1)*Math.PI/4,poly=[point(-1,t),point(1,t),point(1,u),point(-1,u)];emit(poly,j%2?'#26323b':'#1a242c');for(const side of [-1,1]){const center=[cx+side*5*sx*cs,cy+side*5*sx*ss,10*sy];emit([center,point(side,t),point(side,u)],'#283240');}}
-    const side=x<0?-1:1;for(let j=0;j<4;j++){const t=phase+j*Math.PI/2,u=t+.32,center=[cx+side*5.1*sx*cs,cy+side*5.1*sx*ss,10*sy],edge=angle=>{const q=point(side,angle);q[0]+=side*.2*sx*cs;q[1]+=side*.2*sx*ss;return q;};emit([center,edge(t),edge(u)],rimColor[0]);}
+    const segments=visualSegments();for(let j=0;j<segments;j++){const t=j*Math.PI*2/segments,u=(j+1)*Math.PI*2/segments,poly=[point(-1,t),point(1,t),point(1,u),point(-1,u)];emit(poly,j%2?'#26323b':'#1a242c');for(const side of [-1,1]){const center=[cx+side*5*sx*cs,cy+side*5*sx*ss,10*sy];emit([center,point(side,t),point(side,u)],'#283240');}}
+    const side=x<0?-1:1;for(let j=0;j<6;j++){const t=phase+j*Math.PI/3,u=t+.18,center=[cx+side*5.1*sx*cs,cy+side*5.1*sx*ss,10*sy],edge=angle=>{const q=point(side,angle);q[0]+=side*.2*sx*cs;q[1]+=side*.2*sx*ss;return q;};emit([center,edge(t),edge(u)],rimColor[0]);}
   }
   function model(car,colors,w=50,l=82,visual=null){
     const sx=w/50,sy=l/82;
-    const part=(x,y,z,a,b,h,color,asset=false)=>box(car,x*sx,y*sy,z,a*sx,b*sy,h,color,asset);
+    const part=(x,y,z,a,b,h,color,asset=false,material=0)=>box(car,x*sx,y*sy,z,a*sx,b*sy,h,color,asset,material);
     for(const x of [-19,19])for(const y of [-25,25]){if(visual)wheel(car,x*sx,y*sy,sx,sy,visual.wheelPhase||0,y<0?(visual.steer||0)*.32:0);else part(x,y,1,12,19,15,palette.rubber);}
-    part(0,0,7,40,82,17,colors,true);
-    part(0,4,24,33,38,20,palette.glass);
-    part(0,5,44,31,28,3,colors);
+    part(0,0,7,40,82,17,colors,'study-detail',0);
+    part(0,4,24,33,38,20,palette.glass,'cabin',1);
+    part(0,5,43,28,26,3,colors,'roof',0);
+    for(const side of [-1,1]){part(side*19,-6,29,6,8,4,colors,'mirror',0);part(side*19,5,19,2,10,2,palette.rubber,'trim',2);}
+    part(0,-40,13,21,2,6,palette.rubber,'grille',2);
     for(const x of [-13,13]){part(x,-38,23,9,4,2,palette.light);part(x,38,20,9,4,3,visual?.braking?bright:visual&&car.speed< -2?palette.light:rear);}
-    part(0,-36,7,32,5,5,palette.rubber);part(0,36,7,32,5,5,palette.rubber);
+    part(0,-36,7,32,5,5,palette.rubber,'bumper',2);part(0,36,7,32,5,5,palette.rubber,'bumper',2);
   }
   function anchor(x,y,z){
     const p=camera.view([x,y,z]);
@@ -157,6 +160,10 @@ export function createScene3D(canvas){
       }
     }
     plane(track.width/2-70,track.height-32,track.width/2+70,track.height-27,'#7ecbd8',.5);
+    // Decorative geometry stays outside the playable track or within the existing curb margins.
+    const curb=['#a7b1b3','#627178','#849195','#59686e','#78888b'],metal=['#8c9da5','#4e626c','#687e88','#43565f','#71828a'];
+    for(let x=75;x<track.width-55;x+=150){if(Math.abs(x-follow.x)>1100)continue;box({x,y:35,heading:0},0,0,0,125,18,7,curb,'curb',3);}
+    for(let x=95;x<track.width-55;x+=340){if(Math.abs(x-follow.x)>1100)continue;const pole={x,y:-27,heading:0};box(pole,0,0,0,15,15,100,metal,'lamp-post',2);box(pole,0,0,100,43,22,10,palette.light,'lamp-head',1);}
     const player={...vehicle};
     const npcs=movingCars.map(npc=>({...npc,heading:npc.direction>0?90:-90}));
     for(const npc of npcs)shadow(npc,42,74);

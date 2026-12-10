@@ -37,12 +37,13 @@ precision highp float;
 in vec3 color;
 in vec3 n;
 in vec3 local;
-uniform sampler2D surfaceMap;
+uniform highp sampler2DArray surfaceMap;
+uniform float materialLayer;
 uniform float surfaceStrength;
 out vec4 frag;
 void main(){
  float light=.84+.16*max(0.,dot(normalize(n),normalize(vec3(-.4,-.6,1.))));
- vec2 uv=local.xy*2.+local.z*vec2(.65,1.3);float detail=surfaceStrength>0.? (texture(surfaceMap,uv).r-.5)*surfaceStrength:0.;
+ vec3 a=abs(normalize(n));vec2 uv=(a.z>max(a.x,a.y)?local.xy:a.x>a.y?local.yz:local.xz)*2.;float detail=surfaceStrength>0.? (texture(surfaceMap,vec3(uv,materialLayer)).r-.5)*surfaceStrength:0.;
  frag=vec4(color*light*(1.+detail),1.);
 }`;
 const FRAGMENT_POLY=`#version 300 es
@@ -81,9 +82,9 @@ function makeBackend(gl){
  const attrib=(location,size,stride,offset,divisor=0)=>{gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,stride,offset);if(divisor)gl.vertexAttribDivisor(location,divisor);};
  try{
   const boxProgram=own(program(gl,VERTEX_BOX,FRAGMENT_BOX),h=>gl.deleteProgram(h)),polyProgram=own(program(gl,VERTEX_POLY,FRAGMENT_POLY),h=>gl.deleteProgram(h));
-  const boxVp=gl.getUniformLocation(boxProgram,'vp'),polyVp=gl.getUniformLocation(polyProgram,'vp'),mapLoc=gl.getUniformLocation(boxProgram,'surfaceMap'),strengthLoc=gl.getUniformLocation(boxProgram,'surfaceStrength');
+  const boxVp=gl.getUniformLocation(boxProgram,'vp'),polyVp=gl.getUniformLocation(polyProgram,'vp'),mapLoc=gl.getUniformLocation(boxProgram,'surfaceMap'),strengthLoc=gl.getUniformLocation(boxProgram,'surfaceStrength'),layerLoc=gl.getUniformLocation(boxProgram,'materialLayer');
   const boxVao=vao(),base=buffer(),instances=buffer(),polyVao=vao(),polys=buffer();
-  const texture=own(gl.createTexture(),h=>gl.deleteTexture(h));gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,1,1,0,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array([128]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+  const texture=own(gl.createTexture(),h=>gl.deleteTexture(h));gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.R8,1,1,4,0,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,128]));gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);
   gl.bindVertexArray(boxVao);gl.bindBuffer(gl.ARRAY_BUFFER,base);gl.bufferData(gl.ARRAY_BUFFER,cube,gl.STATIC_DRAW);
   attrib(0,3,28,0);attrib(1,3,28,12);attrib(2,1,28,24);
   gl.bindBuffer(gl.ARRAY_BUFFER,instances);attrib(3,3,92,0,1);attrib(4,3,92,12,1);attrib(5,2,92,24,1);
@@ -92,7 +93,7 @@ function makeBackend(gl){
   gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);
   if(gl.getError()!==gl.NO_ERROR)throw Error('Graphics initialization unavailable.');
-  let matrix=null,boxData=new Float32Array(23*256),meshData=new Float32Array(23*64),mi=0,mesh=null,assetState=null,detailReady=false,opaque=new Float32Array(7*2048),alpha=new Float32Array(7*512),bi=0,oi=0,ai=0,boxCapacity=0,polyCapacity=0;
+  let matrix=null,boxData=new Float32Array(23*256),meshGroups=new Map(),assetState=null,detailReady=false,opaque=new Float32Array(7*2048),alpha=new Float32Array(7*512),bi=0,oi=0,ai=0,boxCapacity=0,polyCapacity=0;
   function grow(array,needed){if(needed<=array.length)return array;let size=array.length;while(size<needed)size*=2;const next=new Float32Array(size);next.set(array);return next;}
   function upload(data,used,isBox){
    if(!used)return;const needed=used*4,capacity=isBox?boxCapacity:polyCapacity;
@@ -101,15 +102,15 @@ function makeBackend(gl){
   }
   function syncAssets(next){
    if(!next||next===assetState)return;assetState=next;
-   if(next.model){let v,b,i;try{v=vao();b=buffer();i=buffer();gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,next.model.vertices,gl.STATIC_DRAW);attrib(0,3,28,0);attrib(1,3,28,12);attrib(2,1,28,24);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,next.model.indices,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,instances);attrib(3,3,92,0,1);attrib(4,3,92,12,1);attrib(5,2,92,24,1);for(let j=0;j<5;j++)attrib(6+j,3,92,32+j*12,1);if(gl.getError()!==gl.NO_ERROR)throw Error('Optional model allocation unavailable.');mesh={vao:v,count:next.model.indices.length};}catch{release(v);release(b);release(i);mesh=null;}finally{gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);}}
-   if(next.surface){try{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);const {size,pixels}=next.surface;gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,size,size,0,gl.RED,gl.UNSIGNED_BYTE,pixels);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);detailReady=gl.getError()===gl.NO_ERROR;if(!detailReady)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);}catch{detailReady=false;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);}}
+   if(next.model)for(const [name,model] of Object.entries(next.model)){let v,b,i;try{v=vao();b=buffer();i=buffer();gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,model.vertices,gl.STATIC_DRAW);attrib(0,3,28,0);attrib(1,3,28,12);attrib(2,1,28,24);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.indices,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,instances);attrib(3,3,92,0,1);attrib(4,3,92,12,1);attrib(5,2,92,24,1);for(let j=0;j<5;j++)attrib(6+j,3,92,32+j*12,1);if(gl.getError()!==gl.NO_ERROR)throw Error('Optional model allocation unavailable.');meshGroups.set(name,{vao:v,count:model.indices.length,data:new Float32Array(23*32),used:0,layer:0});}catch{release(v);release(b);release(i);}finally{gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);}}
+   if(next.surface){try{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);const {size,pixels}=next.surface;gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.R8,size,size,4,0,gl.RED,gl.UNSIGNED_BYTE,pixels);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);detailReady=gl.getError()===gl.NO_ERROR;if(!detailReady)gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR);}catch{detailReady=false;gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR);}}
   }
-  function box(x,y,z,w,d,h,palette,angle=0,asset=false){
+  function box(x,y,z,w,d,h,palette,angle=0,asset=false,material=0){
    if(![x,y,z,w,d,h,angle].every(Number.isFinite)||w<=0||d<=0||h<=0)return;
-   const useMesh=asset&&mesh;let at=useMesh?mi:bi,data=useMesh?meshData:boxData;data=grow(data,at+23);data.set([x,y,z,w,d,h,Math.cos(angle),Math.sin(angle)],at);
+   const group=asset?meshGroups.get(asset===true?'study-detail':asset):null;let at=group?group.used:bi,data=group?group.data:boxData;data=grow(data,at+23);data.set([x,y,z,w,d,h,Math.cos(angle),Math.sin(angle)],at);
    const top=palette[0],side=palette[1]||top,other=palette[2]||side;
    const face=palette.length>=5?palette:[top,side,other,side,other];
-   for(let i=0;i<5;i++){const c=rgba(face[i]);data.set(c.slice(0,3),at+8+i*3);}if(useMesh){meshData=data;mi+=23;}else{boxData=data;bi+=23;}
+   for(let i=0;i<5;i++){const c=rgba(face[i]);data.set(c.slice(0,3),at+8+i*3);}if(group){group.data=data;group.used+=23;group.layer=Math.max(0,Math.min(3,material|0));}else{boxData=data;bi+=23;}
   }
   function polygon(points,color){
    if(points.length<3)return;const c=rgba(color),transparent=c[3]<1,needed=(points.length-2)*21;
@@ -123,14 +124,14 @@ function makeBackend(gl){
    gl.drawArrays(gl.TRIANGLES,0,used/7);
    if(transparent){gl.depthMask(true);gl.disable(gl.BLEND);}
   }
-  return {syncAssets,begin(vp,background){matrix=vp;bi=mi=oi=ai=0;const c=rgba(background);gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clearColor(c[0],c[1],c[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);},box,polygon,
+  return {syncAssets,begin(vp,background){matrix=vp;bi=oi=ai=0;for(const group of meshGroups.values())group.used=0;const c=rgba(background);gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clearColor(c[0],c[1],c[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);},box,polygon,
    end(){
     drawPoly(opaque,oi);
     // Ground shadows blend before solid models; depth testing still clips overlaps.
     drawPoly(alpha,ai,true);
-    if(bi||mi){gl.useProgram(boxProgram);gl.uniformMatrix4fv(boxVp,false,matrix);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(mapLoc,0);gl.uniform1f(strengthLoc,detailReady?.10:0);
+    if(bi||meshGroups.size){gl.useProgram(boxProgram);gl.uniformMatrix4fv(boxVp,false,matrix);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.uniform1i(mapLoc,0);gl.uniform1f(strengthLoc,detailReady?.24:0);gl.uniform1f(layerLoc,0);
      if(bi){gl.bindVertexArray(boxVao);gl.bindBuffer(gl.ARRAY_BUFFER,instances);upload(boxData,bi,true);gl.drawArraysInstanced(gl.TRIANGLES,0,36,bi/23);}
-     if(mi&&mesh){gl.bindVertexArray(mesh.vao);gl.bindBuffer(gl.ARRAY_BUFFER,instances);upload(meshData,mi,true);gl.drawElementsInstanced(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0,mi/23);}
+     for(const group of meshGroups.values())if(group.used){gl.uniform1f(layerLoc,group.layer);gl.bindVertexArray(group.vao);gl.bindBuffer(gl.ARRAY_BUFFER,instances);upload(group.data,group.used,true);gl.drawElementsInstanced(gl.TRIANGLES,group.count,gl.UNSIGNED_SHORT,0,group.used/23);}
     }
     gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
    },dispose};
