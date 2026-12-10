@@ -45,7 +45,7 @@ void main(){
 export function rigFragment(source){
  return source.replace('uniform vec3 eye,color;','uniform vec3 eye;\nflat in vec3 color;').replace('uniform float glow,metal,ground,opacity;','flat in float glow,metal,ground,opacity;');
 }
-export function createRigidBatchRenderer(gl,program,geometry,palette){
+export function createRigidBatchRenderer(gl,program,geometry,palette,layoutSource){
  const block=gl.getUniformBlockIndex(program,'RigParts');
  const bytes=(NORMAL_OFFSET+NORMAL_FLOATS)*4;
  if(block===gl.INVALID_INDEX||gl.getParameter(gl.MAX_UNIFORM_BLOCK_SIZE)<bytes||gl.getActiveUniformBlockParameter(program,block,gl.UNIFORM_BLOCK_DATA_SIZE)!==bytes)throw Error('Rigid batch uniform budget unavailable.');
@@ -58,17 +58,22 @@ export function createRigidBatchRenderer(gl,program,geometry,palette){
  }catch(error){scope.dispose();throw error;}
  finally{gl.bindBuffer(gl.UNIFORM_BUFFER,null);}
  function release(layout){scope.release(layout.vao);scope.release(layout.vbo);scope.release(layout.ibo);cacheBytes-=layout.bytes;}
- function makeLayout(commands){
+ function makeLayout(commands,baked){
    let count=0,indexCount=0;
    for(const c of commands){const g=geometry[c.shape];if(!g)return null;count+=g.vertices.length/6;indexCount+=g.indices.length;}
    const byteLength=count*28+indexCount*2;
    if(count>MAX_VERTICES||byteLength>MAX_CACHE_BYTES||indexCount===0)return null;
-   const vertices=new Float32Array(count*7),indices=new Uint16Array(indexCount);
-   let vertex=0,index=0;
-   commands.forEach((c,part)=>{const g=geometry[c.shape],start=vertex;
-     for(let i=0;i<g.vertices.length;i+=6){const at=vertex++*7;vertices.set(g.vertices.subarray(i,i+6),at);vertices[at+6]=part;}
-     for(const n of g.indices)indices[index++]=start+n;
-   });
+   // Matching persisted records already contain the interleaved part-index mesh.
+   // Dynamic/missing variants retain exact source assembly.
+   if(baked&&(baked.vertices.length!==count*7||baked.indices.length!==indexCount))baked=null;
+   const vertices=baked?.vertices??new Float32Array(count*7),indices=baked?.indices??new Uint16Array(indexCount);
+   if(!baked){
+     let vertex=0,index=0;
+     commands.forEach((c,part)=>{const g=geometry[c.shape],start=vertex;
+       for(let i=0;i<g.vertices.length;i+=6){const at=vertex++*7;vertices.set(g.vertices.subarray(i,i+6),at);vertices[at+6]=part;}
+       for(const n of g.indices)indices[index++]=start+n;
+     });
+   }
    while(cache.size>=MAX_LAYOUTS||cacheBytes+byteLength>MAX_CACHE_BYTES){const key=cache.keys().next().value;if(key===undefined)return null;release(cache.get(key));cache.delete(key);}
    let vao,vbo,ibo;
    try{
@@ -99,10 +104,15 @@ export function createRigidBatchRenderer(gl,program,geometry,palette){
    catch{scope.release(block);return null;}
    finally{gl.bindBuffer(gl.UNIFORM_BUFFER,null);}
  }
- function draw(commands,vp,eye,{immutable=false}={}){
+ function draw(commands,vp,eye,{immutable=false,assetGroup=null}={}){
    if(disposed||commands.length<2||commands.length>MAX_PARTS||commands.some(c=>c.opacity!==1))return false;
    const key=commands.map(c=>c.shape).join('|');let layout=cache.get(key);
-   if(layout){cache.delete(key);cache.set(key,layout);}else{layout=makeLayout(commands);if(!layout)return false;cache.set(key,layout);}
+   if(layout){cache.delete(key);cache.set(key,layout);}else{
+     // Allow the original draws while an optional asset is pending; never pause gameplay.
+     if(assetGroup!==null&&layoutSource?.pending(assetGroup))return false;
+     const baked=assetGroup!==null?layoutSource?.lookup(assetGroup,key,geometry):null;
+     layout=makeLayout(commands,baked);if(!layout)return false;cache.set(key,layout);
+   }
    let selected=immutable?staticBlock(commands):null;
    if(!selected){if(!fill(commands))return false;selected=buffer;gl.bindBuffer(gl.UNIFORM_BUFFER,buffer);gl.bufferSubData(gl.UNIFORM_BUFFER,0,staging);}
    gl.useProgram(program);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);

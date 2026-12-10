@@ -12,6 +12,7 @@ import {renderRadiance} from './arena-radiance.js';
 import {loadRigidMeshLibrary} from './arena-mesh-library.js';
 import {RIG_VERTEX,rigFragment,createRigidBatchRenderer} from './arena-rigid-batch.js';
 import {createGpuScope,assertGpuUpload} from './arena-gpu-scope.js';
+import {createBakedLayoutSource} from './arena-baked-layouts.js';
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -53,7 +54,7 @@ function program(gl,vertex=VERTEX,fragment=FRAGMENT){
   const a=compile(gl.VERTEX_SHADER,vertex);let b;try{b=compile(gl.FRAGMENT_SHADER,fragment);}catch(error){gl.deleteShader(a);throw error;}const p=gl.createProgram();if(!p){gl.deleteShader(a);gl.deleteShader(b);throw Error('Arena program allocation unavailable.');}gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);
   if(!gl.getProgramParameter(p,gl.LINK_STATUS)){gl.deleteProgram(p);throw Error('Arena renderer could not start.');}return p;
 }
-function createRenderer(canvas,authored){
+function createRenderer(canvas,authored,layoutSource){
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
   if(!gl)throw Error('This game needs WebGL 2. Try Study Standard on this device.');
   const scope=createGpuScope(gl);let rigBatch=null,rigProgram=null;
@@ -69,7 +70,7 @@ function createRenderer(canvas,authored){
   }
   const geometry={ball:sphere(),facet:sphere(5,8),column:pillar(),spike:pillar(.02,1,7),ring:ring(),floor:disc(),...authored,...createCelestialVisualMeshes()};
   const shapes=Object.fromEntries(Object.entries(geometry).map(([id,data])=>[id,mesh(data)]));
-  try{rigProgram=program(gl,RIG_VERTEX,rigFragment(FRAGMENT));rigBatch=createRigidBatchRenderer(gl,rigProgram,geometry,palette);}
+  try{rigProgram=program(gl,RIG_VERTEX,rigFragment(FRAGMENT));rigBatch=createRigidBatchRenderer(gl,rigProgram,geometry,palette,layoutSource);}
   catch{if(rigProgram)gl.deleteProgram(rigProgram);rigProgram=null;}
   gl.enable(gl.DEPTH_TEST);
   let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(),framing=createCameraFraming();let budget=getVisualBudget(quality);
@@ -117,11 +118,11 @@ function createRenderer(canvas,authored){
   }
   for(const group of orderedSingles)group.commands=[0,1,2].map(detail=>group.props.filter(p=>p.detail<=detail).map(p=>({shape:p.shape,base:p.m,color:p.color,glow:p.glow,metal:p.metal,ground:p.ground,opacity:1})));
   const {hero,guardian}=createCharacterRenderer({draw,part,getBudget:()=>budget});
-  function drawOrdered(commands,immutable=false){
+  function drawOrdered(commands,immutable=false,assetGroup=null){
     if(!commands.length)return;
     let drawn=false;
     if(rigBatch&&commands.length>1){
-      try{drawn=rigBatch.draw(commands,vp,eye,{immutable});}catch{rigBatch.dispose();rigBatch=null;}
+      try{drawn=rigBatch.draw(commands,vp,eye,{immutable,assetGroup});}catch{rigBatch.dispose();rigBatch=null;}
       // Rebind the original pipeline even after a failed batch allocation.
       gl.useProgram(p);gl.bindVertexArray(null);boundVao=null;materialKey='';gl.uniform1i(uniforms.instanced,0);
     }
@@ -130,10 +131,10 @@ function createRenderer(canvas,authored){
   // One reusable capture buffer; bound opaque batches so variable visual counts
   // cannot grow GPU layouts without limit. No transparent passes enter this path.
   const actorCommands=[],commandPool=[];
-  function captureOpaque(renderGroup){
+  function captureOpaque(renderGroup,assetGroup=null){
     if(!rigBatch){renderGroup();return;}
     actorCommands.length=0;collected=actorCommands;try{renderGroup();}finally{collected=null;}
-    for(let i=0;i<actorCommands.length;i+=96)drawOrdered(i===0&&actorCommands.length<=96?actorCommands:actorCommands.slice(i,i+96));
+    for(let i=0;i<actorCommands.length;i+=96)drawOrdered(i===0&&actorCommands.length<=96?actorCommands:actorCommands.slice(i,i+96),false,assetGroup);
     actorCommands.length=0;
   }
   // Same mesh and same material for all ambient particles: reuse the original
@@ -184,8 +185,10 @@ function createRenderer(canvas,authored){
       if(o){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);if(hide)continue;}
       drawOrdered(group.commands[budget.detail],true);
     }
-    captureOpaque(()=>guardian(boss,t,!settings.eligible,world));
-    captureOpaque(()=>hero(player,t,world));
+    const guardianPhase=world.phase===2||world.phase===3?world.phase:1;
+    if(rigBatch)layoutSource.selectPhase(guardianPhase);
+    captureOpaque(()=>guardian(boss,t,!settings.eligible,world),guardianPhase);
+    captureOpaque(()=>hero(player,t,world),'hero');
     const ga=world.guardianAction,magicColor=world.phase===3?'gold':world.phase===2?'violet':[1,.38,.08],magicAccent=world.phase===3?'ivory':world.phase===2?'ice':[1,.85,.30];
     const aegis=world.guardianAegis,showAegis=Boolean(aegis)&&settings.phase!=='victory';
     captureOpaque(()=>{
@@ -221,12 +224,13 @@ function createRenderer(canvas,authored){
 
 // Context restoration rebuilds all GPU resources; study state remains outside the renderer.
 export function createScene(canvas,onLost,onContext=()=>{}){
- let authored=createAuthoredMeshes(),renderer=createRenderer(canvas,authored),disposed=false,lost=false;
+ const layoutSource=createBakedLayoutSource();
+ let authored=createAuthoredMeshes(),renderer=createRenderer(canvas,authored,layoutSource),disposed=false,lost=false;
  const assetAbort=new AbortController();
  // Start immediately with exact procedural geometry; validated equivalent assets feed future layouts and restoration.
  void loadRigidMeshLibrary(authored,assetAbort.signal).then(meshes=>{if(!disposed&&meshes){authored=meshes;renderer?.useAuthoredMeshes(meshes);}}).catch(()=>{});
  const lose=e=>{e.preventDefault();if(disposed||lost)return;lost=true;renderer?.dispose({lost:true});renderer=null;onContext(true);};
- const restore=()=>{if(disposed||!lost)return;try{renderer=createRenderer(canvas,authored);lost=false;onContext(false);}catch(e){onLost(e instanceof Error?e.message:'Arena graphics could not recover.');}};
+ const restore=()=>{if(disposed||!lost)return;try{renderer=createRenderer(canvas,authored,layoutSource);lost=false;onContext(false);}catch(e){onLost(e instanceof Error?e.message:'Arena graphics could not recover.');}};
  canvas.addEventListener('webglcontextlost',lose);canvas.addEventListener('webglcontextrestored',restore);
- return {render(world,settings){if(!lost&&!disposed)renderer?.render(world,settings);},dispose(){if(disposed)return;disposed=true;assetAbort.abort();canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);renderer?.dispose({lost});renderer=null;authored=null;}};
+ return {render(world,settings){if(!lost&&!disposed)renderer?.render(world,settings);},dispose(){if(disposed)return;disposed=true;assetAbort.abort();layoutSource.dispose();canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);renderer?.dispose({lost});renderer=null;authored=null;}};
 }
