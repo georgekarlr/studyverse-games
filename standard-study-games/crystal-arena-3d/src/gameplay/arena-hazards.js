@@ -15,7 +15,7 @@ export function createHazards(layout,onContact){
     sweep={id:wave.id,from:old,to:wave.radius};
     const before=Math.hypot(previous.x,previous.z)-old,after=Math.hypot(player.x,player.z)-wave.radius;
     // Compare the swept band in simulation coordinates, not visual mesh scale.
-    if(!wave.contact&&Math.min(before,after)<=.48&&Math.max(before,after)>=-.48&&Math.hypot(player.x,player.z)<=layout.waveRadius+.48){wave.contact=true;if(onContact('wave'))effect(player.x,player.z);}
+    if(!wave.contact&&Math.min(before,after)<=.48&&Math.max(before,after)>=-.48&&Math.hypot(player.x,player.z)<=layout.waveRadius+.48){wave.contact=true;const impact={x:player.x,z:player.z},result=onContact('wave');if(result){effect(impact.x,impact.z);if(result.returned)previous={x:player.x,z:player.z};}}
     if(wave.age>=R.waveWarning+R.waveTravel)wave=null;
    }
   }

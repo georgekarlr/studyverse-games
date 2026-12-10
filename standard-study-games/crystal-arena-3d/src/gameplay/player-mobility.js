@@ -6,7 +6,7 @@ const approach=(a,b,d)=>a+clamp(b-a,-d,d);
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function createPlayerMobility(start,radius){
  const player={...start,heading:Math.PI,vx:0,vz:0,speed:0,gait:0,skill:null,protected:false},input={x:0,z:0},cooldowns={dash:0,blink:0};
- let dash=null,effects=[],version=0,recovery=0;
+ let dash=null,effects=[],version=0,recovery=0,respawnSerial=0;
  function setMovement(x,z){x=Number.isFinite(x)?x:0;z=Number.isFinite(z)?z:0;const n=Math.max(1,Math.hypot(x,z));input.x=x/n;input.z=z/n;}
  function direction(){const n=Math.hypot(input.x,input.z);return n>.12?{x:input.x/n,z:input.z/n}:{x:Math.sin(player.heading),z:Math.cos(player.heading)};}
  function effect(kind,p,life){effects.push({kind,x:p.x,z:p.z,life,remaining:life});if(effects.length>16)effects.shift();}
@@ -21,6 +21,11 @@ export function createPlayerMobility(start,radius){
  }
  function stagger(seconds){recovery=Math.max(recovery,seconds);player.vx=player.vz=player.speed=0;version++;}
  function halt(){setMovement(0,0);player.vx=player.vz=0;player.speed=0;}
+ function returnToStart(seconds){
+  const origin={x:player.x,z:player.z};dash=null;halt();effects=[];recovery=Math.max(recovery,seconds);
+  Object.assign(player,start,{heading:Math.PI,gait:0,skill:null,protected:false});
+  effect('respawn',origin,.36);effect('respawn',start,.36);respawnSerial++;version++;
+ }
  function step(dt){
   for(const k of Object.keys(cooldowns))cooldowns[k]=Math.max(0,cooldowns[k]-dt);
   for(const e of effects)e.remaining-=dt;effects=effects.filter(e=>e.remaining>0);
@@ -39,5 +44,5 @@ export function createPlayerMobility(start,radius){
   }
   const moved=Math.hypot(player.x-before.x,player.z-before.z);player.speed=moved/Math.max(dt,.001);player.gait=(player.gait+moved*3.8)%(Math.PI*2);version++;
  }
- return {player,setMovement,halt,stagger,step,use,ready:kind=>Object.hasOwn(cooldowns,kind)&&cooldowns[kind]<=0&&!dash&&recovery<=0&&player.skill!=='blink',cooldowns:()=>({...cooldowns}),view:()=>({...player,effects:effects.map(e=>({...e}))}),revision:()=>version};
+ return {player,setMovement,halt,stagger,returnToStart,step,use,ready:kind=>Object.hasOwn(cooldowns,kind)&&cooldowns[kind]<=0&&!dash&&recovery<=0&&player.skill!=='blink',cooldowns:()=>({...cooldowns}),view:()=>({...player,respawnSerial,effects:effects.map(e=>({...e}))}),revision:()=>version};
 }

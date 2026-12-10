@@ -1,4 +1,4 @@
-import {distance,CORE_RADIUS,INTERACT_RADIUS,boundPoint} from './arena-layout.js';
+import {distance,CORE_RADIUS,INTERACT_RADIUS,INTERACT_PRESS_GRACE,boundPoint} from './arena-layout.js';
 // The only authority for crystal locations, ownership and the academic selection.
 const DROP_PROTECTION=.35,MIN_SEPARATION=.82;
 const copy=c=>c?{...c}:null;
@@ -42,13 +42,16 @@ export function createCrystalSystem(options,layout){
   for(const q of layout.relocation){if(!legal(q))continue;const c=clearance(q);if(c>=MIN_SEPARATION)return {...q};if(c>space){space=c;best=q;}}
   return {...best};
  }
- function interact(p){
-  const t=target(p);if(!t)return {kind:null};
-  if(t.kind==='manage')return t;
-  const c=crystals.find(v=>v.id===t.id);
-  if(t.kind==='deposit'){transfer(c,'core');return t;}
-  if(t.kind==='pickup'){transfer(c,'player');return t;}
-  if(t.kind==='drop'){drop(p);return t;}
+ // A touch press can finish a few frames after the highlight was shown.
+ // Validate the original target against current ownership and a small reach margin.
+ // Never switch to another crystal or turn a stale pickup into a drop.
+ function interact(p,pressed=null){
+  const t=pressed??target(p);if(!t)return {kind:null};
+  if(t.kind==='manage')return !held()&&atCore(p)&&core().length?t:{kind:null};
+  const c=crystals.find(v=>v.id===t.id);if(!c)return {kind:null};
+  if(t.kind==='deposit'&&held()===c&&atCore(p)){transfer(c,'core');return t;}
+  if(t.kind==='pickup'&&!held()&&c.owner==='world'&&c.availableAt<=clock&&distance(p,c)<=INTERACT_RADIUS+(pressed?INTERACT_PRESS_GRACE:0)){transfer(c,'player');return t;}
+  if(t.kind==='drop'&&held()===c&&!atCore(p)){drop(p);return t;}
   return {kind:null};
  }
  function withdraw(id,p){

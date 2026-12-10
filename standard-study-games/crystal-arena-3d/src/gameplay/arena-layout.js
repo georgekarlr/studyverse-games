@@ -1,5 +1,5 @@
 // Coordinates are in local fantasy arena units (X/Z ground plane).
-export const CORE_RADIUS=1.65, INTERACT_RADIUS=.95;
+export const CORE_RADIUS=1.65, INTERACT_RADIUS=1.65, INTERACT_PRESS_GRACE=.35;
 export function createArenaLayout(count){
  const radius=Math.max(11,Math.ceil(Math.sqrt(count)*1.65)+3),waveRadius=radius-1.4;
  const spawns=[],spacing=1.55;let ring=3.1,remaining=count;

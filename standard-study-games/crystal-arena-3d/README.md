@@ -12,7 +12,7 @@ A self-contained Standard Study game for **Multiple Select** items with 2–100 
 ## How to play
 
 1. Read the initial paused question and its lettered options. Enter the arena when ready.
-2. Move toward a chosen crystal within the purple collection region. Use Select when the crystal is highlighted.
+2. Move toward a chosen crystal within the purple collection region. Use Select (or F) when the crystal letter is highlighted. Select remains available while playing and tells you to move closer if no crystal is within reach. A short press grace prevents a small movement from cancelling the intended pickup.
 3. Carry it to the central core and use Select to deposit. Its letter appears in the top-right HUD. Only deposited crystals are included in the answer.
 4. Repeat for all chosen answers. To change your selection, stand near the core with empty hands, open the selected-letter strip and withdraw an answer. Select away from the core to place it down.
 5. Open Review & Confirm to see the question and deposited answers. Confirm once when ready; StudyVerse handles the result. A carried crystal is excluded and the review warns about it.
@@ -32,7 +32,7 @@ Dash and Blink follow the input direction or facing and have 3-second and 8-seco
 
 ## Magical arena
 
-The wave expands across the crystal region on a 6-second simulation cycle, and the guardian generates warned magical fireballs on a 3-second cycle. Contact can drop a carried crystal, with one second of recovery protection. Dash and Blink provide brief protection. These effects do not change deposited answers or grading.
+The wave expands across the crystal region on a 6-second simulation cycle, and the guardian generates warned magical fireballs on a 3-second cycle. A wave hit drops the carried crystal at the impact location (or nearest legal collection ground) and immediately returns the avatar to the marked START outside the wave region. The avatar returns even if not carrying a crystal. Movement input is cleared and one second of recovery protection applies. Fireball and Wraith contact retain the existing in-place drop/recovery. Dash and Blink provide brief protection. These effects do not change deposited answers or grading.
 
 The Rift Wraith alternates eight simulation seconds active and eight hidden, starting active. It can relocate loose crystals or take a dropped crystal after a warned magical pulse. It may take a deposited crystal only when no loose or carried crystal exists. A wave can displace the Wraith and release its held crystal. Any crystal still held at disappearance is released safely. Crystals remain recoverable inside the collection region. There is no health-based failure or automatic submission.
 

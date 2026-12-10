@@ -21,6 +21,7 @@ export function createTemple(layout){
   add('crystal',i%4===0?'violet':'ice',x,h+.58,z,.17,.37,.17,a,.62,.2,3);
   const b=a+.12;add('facet','gold',Math.cos(b)*(r-2),.045,Math.sin(b)*(r-2),.16,.035,.52,-b,0,.6,1);
  }
+ add('ring','ice',layout.start.x,.045,layout.start.z,.46,.24,.46,0,.55,.3,3);
  add('altarCrown','gold',0,.26,0,1.44,.26,1.44,0,0,.7,1);
  add('reliefSeal','silver',0,.56,0,1.15,.055,1.15,0,0,.75,1);
  add('plinth','slate',0,.48,0,.83,.25,.83,Math.PI/8,0,.4,0);

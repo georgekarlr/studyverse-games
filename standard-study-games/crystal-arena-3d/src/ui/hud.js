@@ -17,11 +17,11 @@ export function createHud(root){
    }
   }
   const target=state.crystals.target(state.player),kind=target?.kind,active=state.active();
-  select.disabled=!active||!kind;review.disabled=!active||!state.crystals.snapshot().length;
+  select.disabled=!active;review.disabled=!active||!state.crystals.snapshot().length;
   const timers=state.cooldowns();for(const k of Object.keys(skills)){const b=skills[k],left=timers[k],label=left>0?String(Math.ceil(left)):'',ratio=Math.round(100*left/MOBILITY[k].cooldown);b.disabled=!state.skillReady(k);if(cooldownCache[k]!==label+'|'+ratio){cooldownCache[k]=label+'|'+ratio;b.style.setProperty('--ca-cooldown',ratio+'%');b.querySelector('[data-cooldown]').textContent=label;b.setAttribute('aria-label',k==='dash'?'Dash'+(label?', '+label+' seconds remaining':' ready'):'Blink'+(label?', '+label+' seconds remaining':' ready'));}}
   select.dataset.action=kind||'none';
-  const message=kind==='pickup'?'Collect '+target.letter:kind==='deposit'?'Deposit '+target.letter:kind==='drop'?'Drop '+target.letter:kind==='manage'?'Manage crystals':'';
-  if(priorPrompt!==message){priorPrompt=message;prompt.textContent=message;select.setAttribute('aria-label',message||'Select');}prompt.hidden=!active||!message;
+  const message=kind==='pickup'?'Collect '+target.letter:kind==='deposit'?'Deposit '+target.letter:kind==='drop'?'Drop '+target.letter:kind==='manage'?'Manage crystals':'Move closer to a crystal';
+  if(priorPrompt!==message){priorPrompt=message;prompt.textContent=message;select.setAttribute('aria-label',message||'Select');}prompt.hidden=!active;
  }
  return {render,announce(message){if(status.textContent!==message)status.textContent=message;}};
 }
