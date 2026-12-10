@@ -5,7 +5,8 @@ import {cameraPlacement,createCameraFraming} from './arena-camera.js';
 import {createPoseBlend,getVisualBudget,renderSize} from './arena-art.js';
 import {createAuthoredMeshes} from './arena-assets.js';
 import {renderFamiliar} from './arena-familiar-models.js';
-import {createCelestialVisualMeshes,decorateTemplePillar} from './arena-celestial-visuals.js';
+import {createCelestialVisualMeshes} from './arena-celestial-visuals.js';
+import {createArenaEnvironment} from './arena-environment.js';
 import {createCharacterRenderer} from './arena-characters.js';
 import {renderRadiance} from './arena-radiance.js';
 import {loadRigidMeshLibrary} from './arena-mesh-library.js';
@@ -84,23 +85,7 @@ function createRenderer(canvas,authored){
     bind(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0);
   }
   function part(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){draw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
-  const scenery=[];let obstruction=null;
-  function prop(shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2,ground=0,detail=0){scenery.push({shape,color,m:transform(x,y,z,sx,sy,sz,ry,rx,rz),glow,metal,ground,obstruction,detail});}
-  prop('plinth','slate',0,-.73,0,14.4,.70,14.4,0,0,0,0,.18);
-  prop('floor','stone',0,0,0,13,1,13,0,0,0,0,.1,1);
-  for(const radius of [3.8,7,10.9,12.4])prop('ring','gold',0,.04,0,radius,.15,radius,0,0,0,.12);
-  // Inlaid compass motifs and perimeter bases, all within the existing scene.
-  for(let i=0;i<12;i++){const a=i*Math.PI/6,x=Math.cos(a)*8.6,z=Math.sin(a)*8.6;prop('facet','gold',x,.055,z,.16,.035,.46,-a,0,0,.06,.6,0,1);}
-  for(let i=0;i<16;i++){
-    const a=(i+.5)*Math.PI/8,x=12.15*Math.cos(a),z=12.15*Math.sin(a),h=i%2?2.1:3.1;
-    obstruction={x,z};
-    prop('column','slate',x,h/2,z,.58,h/2,.58,a);prop('ring','gold',x,.35,z,.72,.15,.72);prop('ring','gold',x,h,z,.69,.12,.69);
-    prop('crystal','cyan',x,h+.5,z,.23,.55,.23,a,0,0,.75,.6);
-    prop('plinth','stone',x,.13,z,.88,.13,.88,a,0,0,0,.25,0,1);
-    prop('ring','silver',x,h*.52,z,.59,.18,.59,0,0,0,.03,.7,0,2);
-    decorateTemplePillar(prop,{x,z,h,a,index:i});
-    obstruction=null;prop('floor','dark',x,.016,z,.9,1,.9);
-  }
+  const scenery=createArenaEnvironment();
   // Static, unobstructed scenery with identical material shares one instanced draw.
   const groups=new Map(),singles=[],batches=[],occluded=new WeakMap();
   for(const s of scenery){if(s.obstruction){singles.push(s);continue;}const key=[s.shape,s.color,s.glow,s.metal,s.ground,s.detail].join('|');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(s);}
@@ -117,15 +102,31 @@ function createRenderer(canvas,authored){
     batches.push({s,m,vao,buffer,count:list.length});
   }
   gl.bindVertexArray(null);
+  // Preserve the original singles order; only merge adjacent pieces of the same pillar.
+  // Compile the three detail variants once. All pieces in a pillar share its visibility.
+  const orderedSingles=[];
+  for(const prop of singles){
+    const last=orderedSingles.at(-1);
+    if(prop.obstruction&&last?.obstruction===prop.obstruction)last.props.push(prop);
+    else orderedSingles.push({obstruction:prop.obstruction,props:[prop]});
+  }
+  for(const group of orderedSingles)group.commands=[0,1,2].map(detail=>group.props.filter(p=>p.detail<=detail).map(p=>({shape:p.shape,base:p.m,color:p.color,glow:p.glow,metal:p.metal,ground:p.ground,opacity:1})));
   const {hero,guardian}=createCharacterRenderer({draw,part,getBudget:()=>budget});
+  function drawOrdered(commands){
+    if(!commands.length)return;
+    let drawn=false;
+    if(rigBatch&&commands.length>1){
+      try{drawn=rigBatch.draw(commands,vp,eye);}catch{rigBatch.dispose();rigBatch=null;}
+      // Rebind the original pipeline even after a failed batch allocation.
+      gl.useProgram(p);gl.bindVertexArray(null);boundVao=null;materialKey='';gl.uniform1i(uniforms.instanced,0);
+    }
+    if(!drawn)for(const c of commands)draw(c.shape,c.base,c.color,c.glow,c.metal,c.ground,c.opacity);
+  }
+  const actorCommands=[];
   function drawActor(renderActor){
     if(!rigBatch){renderActor();return;}
-    const commands=[];collected=commands;try{renderActor();}finally{collected=null;}
-    let drawn=false;
-    try{drawn=rigBatch.draw(commands,vp,eye);}catch{rigBatch.dispose();rigBatch=null;}
-    // Rebind the original pipeline even after a failed batch allocation.
-    gl.useProgram(p);gl.bindVertexArray(null);boundVao=null;materialKey='';gl.uniform1i(uniforms.instanced,0);
-    if(!drawn)for(const c of commands)draw(c.shape,c.base,c.color,c.glow,c.metal,c.ground,c.opacity);
+    actorCommands.length=0;collected=actorCommands;try{renderActor();}finally{collected=null;}
+    drawOrdered(actorCommands);actorCommands.length=0;
   }
   function render(world,settings){
     quality=settings.quality;budget=getVisualBudget(quality);
@@ -140,8 +141,12 @@ function createRenderer(canvas,authored){
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);boundVao=null;materialKey='';gl.uniform1i(uniforms.instanced,0);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
     // Clear color is the entire exterior backdrop: no sky mesh or outside scenery.
     gl.uniform1i(uniforms.instanced,1);for(const b of batches){if(b.s.detail>budget.detail)continue;material(b.s.color,b.s.glow,b.s.metal,b.s.ground,1);bind(b.vao);gl.drawElementsInstanced(gl.TRIANGLES,b.m.count,gl.UNSIGNED_SHORT,0,b.count);}gl.uniform1i(uniforms.instanced,0);
-    const frameOcclusion=new Map(),viewEye={x:eye[0],z:eye[2]};
-    for(const s of singles){if(s.detail>budget.detail)continue;if(s.obstruction){const o=s.obstruction;if(!frameOcclusion.has(o)){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);frameOcclusion.set(o,hide);}if(frameOcclusion.get(o))continue;}draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);}
+    const viewEye={x:eye[0],z:eye[2]};
+    for(const group of orderedSingles){
+      const o=group.obstruction;
+      if(o){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);if(hide)continue;}
+      drawOrdered(group.commands[budget.detail]);
+    }
     drawActor(()=>guardian(boss,t,!settings.eligible,world));
     drawActor(()=>hero(player,t,world));
     const ga=world.guardianAction,magicColor=world.phase===3?'gold':world.phase===2?'violet':[1,.38,.08],magicAccent=world.phase===3?'ivory':world.phase===2?'ice':[1,.85,.30];

@@ -1,7 +1,24 @@
 // One ordered opaque draw per actor, using rigid part transforms (not skeletal skinning).
 // Unit-coordinate geometry is retained so the original procedural material grain is unchanged.
-const MAX_PARTS=96,MAX_VERTICES=65535,MAX_CACHE_BYTES=8*1024*1024,MAX_LAYOUTS=8;
-const MATRIX_FLOATS=MAX_PARTS*16,COLOR_FLOATS=MAX_PARTS*4;
+const MAX_PARTS=96,MAX_VERTICES=65535,MAX_CACHE_BYTES=8*1024*1024,MAX_LAYOUTS=16;
+const MATRIX_FLOATS=MAX_PARTS*16,COLOR_FLOATS=MAX_PARTS*4,NORMAL_FLOATS=MAX_PARTS*12;
+const NORMAL_OFFSET=MATRIX_FLOATS+COLOR_FLOATS*2;
+// Inverse transpose of the affine upper-left 3x3, stored as std140 vec4 columns.
+// Compute once per part, not per vertex. Reject singular/non-finite transforms.
+function writeNormalMatrix(out,at,m){
+ const ax=m[0],ay=m[1],az=m[2],bx=m[4],by=m[5],bz=m[6],cx=m[8],cy=m[9],cz=m[10];
+ const x0=by*cz-bz*cy,y0=bz*cx-bx*cz,z0=bx*cy-by*cx;
+ const x1=cy*az-cz*ay,y1=cz*ax-cx*az,z1=cx*ay-cy*ax;
+ const x2=ay*bz-az*by,y2=az*bx-ax*bz,z2=ax*by-ay*bx;
+ const det=ax*x0+ay*y0+az*z0;
+ if(!Number.isFinite(det)||det===0)return false;
+ const inv=1/det;
+ out[at]=x0*inv;out[at+1]=y0*inv;out[at+2]=z0*inv;out[at+3]=0;
+ out[at+4]=x1*inv;out[at+5]=y1*inv;out[at+6]=z1*inv;out[at+7]=0;
+ out[at+8]=x2*inv;out[at+9]=y2*inv;out[at+10]=z2*inv;out[at+11]=0;
+ for(let i=0;i<12;i++)if(!Number.isFinite(out[at+i]))return false;
+ return true;
+}
 export const RIG_VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -11,6 +28,7 @@ layout(std140) uniform RigParts {
  mat4 models[96];
  vec4 colors[96];
  vec4 params[96];
+ vec4 normalColumns[288];
 };
 uniform mat4 vp;
 out vec3 world,n,local;
@@ -18,7 +36,8 @@ flat out vec3 color;
 flat out float glow,metal,ground,opacity;
 void main(){
  int i=int(partIndex);mat4 m=models[i];vec4 w=m*vec4(pos,1.);
- world=w.xyz;local=pos;n=normalize(transpose(inverse(mat3(m)))*norm);
+ int j=i*3;mat3 normalMatrix=mat3(normalColumns[j].xyz,normalColumns[j+1].xyz,normalColumns[j+2].xyz);
+ world=w.xyz;local=pos;n=normalize(normalMatrix*norm);
  color=colors[i].xyz;glow=colors[i].w;metal=params[i].x;ground=params[i].y;opacity=params[i].z;
  gl_Position=vp*w;
 }`;
@@ -27,7 +46,7 @@ export function rigFragment(source){
 }
 export function createRigidBatchRenderer(gl,program,geometry,palette){
  const block=gl.getUniformBlockIndex(program,'RigParts');
- const bytes=(MATRIX_FLOATS+COLOR_FLOATS*2)*4;
+ const bytes=(NORMAL_OFFSET+NORMAL_FLOATS)*4;
  if(block===gl.INVALID_INDEX||gl.getParameter(gl.MAX_UNIFORM_BLOCK_SIZE)<bytes||gl.getActiveUniformBlockParameter(program,block,gl.UNIFORM_BLOCK_DATA_SIZE)!==bytes)throw Error('Rigid batch uniform budget unavailable.');
  const uniforms={vp:gl.getUniformLocation(program,'vp'),eye:gl.getUniformLocation(program,'eye')};
  const buffer=gl.createBuffer();if(!buffer)throw Error('Rigid batch allocation unavailable.');
@@ -60,7 +79,11 @@ export function createRigidBatchRenderer(gl,program,geometry,palette){
    const key=commands.map(c=>c.shape).join('|');let layout=cache.get(key);
    if(layout){cache.delete(key);cache.set(key,layout);}else{layout=makeLayout(commands);if(!layout)return false;cache.set(key,layout);}
    for(let i=0;i<commands.length;i++){const c=commands[i],rgb=palette[c.color]||c.color;
-     staging.set(c.base,i*16);staging.set([rgb[0],rgb[1],rgb[2],c.glow],MATRIX_FLOATS+i*4);staging.set([c.metal,c.ground,c.opacity,0],MATRIX_FLOATS+COLOR_FLOATS+i*4);
+     if(!writeNormalMatrix(staging,NORMAL_OFFSET+i*12,c.base))return false;
+     staging.set(c.base,i*16);
+     const a=MATRIX_FLOATS+i*4,b=MATRIX_FLOATS+COLOR_FLOATS+i*4;
+     staging[a]=rgb[0];staging[a+1]=rgb[1];staging[a+2]=rgb[2];staging[a+3]=c.glow;
+     staging[b]=c.metal;staging[b+1]=c.ground;staging[b+2]=c.opacity;staging[b+3]=0;
    }
    gl.useProgram(program);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
    gl.bindBuffer(gl.UNIFORM_BUFFER,buffer);gl.bufferSubData(gl.UNIFORM_BUFFER,0,staging);gl.bindBufferBase(gl.UNIFORM_BUFFER,0,buffer);
