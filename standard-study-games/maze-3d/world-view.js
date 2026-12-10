@@ -29,7 +29,7 @@ export function createWorldView(canvas){
  function label(...args){if(replay('label',args))return;if(args[3])labels.push(args);}
  function end(){
   if(!active){software.end();return;}
-  if(!gpu.end()){active=false;if(software.begin(frame)){for(const [name,args] of calls)software[name](...args);software.end();}return;}
+  if(!gpu.end()){active=false;if(software.begin(frame)){for(const [name,args] of calls)software[name](...args);software.end();}calls.length=0;labels.length=0;return;}
   labels.sort((a,b)=>(a[1]+a[2]*.18)-(b[1]+b[2]*.18));
   for(const [x,y,z,text,accent='#eaf9ff'] of labels){
    const [sx,sy]=projectPoint(x,y,z,cx,cy,width,height,scale);if(sx<0||sx>width||sy<0||sy>height)continue;

@@ -1,0 +1,11 @@
+{
+  "name": "Car Parking 3D",
+  "bundle_name": "Standard Study Games 3D",
+  "description": "Drive into a numbered bay to submit a multiple-choice answer.",
+  "game_type": "standard_study",
+  "framework": "vanilla",
+  "supported_types": [
+    "multiple_choice"
+  ],
+  "entry_file": "index.html"
+}

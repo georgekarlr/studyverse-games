@@ -3,7 +3,7 @@ import { createSession } from './studyverse-session.js';
 import {createCargoScene} from './cargo-scene.js';
 import {setText,setMeter,setTone} from './hud-view.js';
 import {gameplayKey,nativeActivation,restoreGameFocus} from './keyboard-controls.js';
-import { makeYard, newRun, sameCell, currentPairs, advanceCrane, brakeCrane, withinBay, tickTraffic, cargoAction, shipment } from './yard.js';
+import { makeYard, newRun, sameCell, currentPairs, advanceCrane, brakeCrane, withinBay, tickTraffic, cargoAction, cargoAlignment, shipment } from './yard.js';
 
 async function start(){
   const root=document.querySelector('.cc-game'),session=createSession(window.GameSDK?.module);
@@ -22,10 +22,10 @@ async function start(){
     scene({yard,run,target,pairs,cell:tile,dt});
     setText(progress,'Delivered '+pairs.length+'/'+yard.cargo.length+' · Travel '+Math.floor(run.moves));setMeter($('#delivery-meter'),pairs.length,yard.cargo.length);
     setText(grab,run.holding===null?'Lift cargo':'Lower cargo');
-    const aligned=run.holding===null?yard.cargo.some(c=>withinBay(run.positions.get(c.id),run.crane)):yard.bays.some(b=>withinBay(b,run.crane)&&!pairs.some(p=>p.right===b.id))||withinBay(yard.cargo.find(c=>c.id===run.holding),run.crane);
+    const alignment=cargoAlignment(run),aligned=alignment.ready;
     const cargo=yard.cargo.find(c=>c.id===run.holding),destination=yard.bays.find(b=>b.id===target);
     setText($('#cc-load'),cargo?'C'+cargo.number+' · Lifted':'Empty');setText($('#cc-target'),destination?'Bay '+destination.number:'Not tracked');
-    setText($('#cc-alignment-text'),run.submitted?'Submitted':aligned?(cargo?'Lower ready':'Lift ready'):(cargo?'Align with bay':'Align with cargo'));setTone($('#cc-alignment'),aligned&&!run.submitted?'ready':'neutral');
+    setText($('#cc-alignment-text'),run.submitted?'Submitted':aligned?(cargo?'Lower ready':'Lift ready'):(alignment.occupied?'Bay occupied':cargo?'Align with bay':'Align with cargo'));setTone($('#cc-alignment'),aligned?'ready':alignment.occupied?'attention':'neutral');
     grab.disabled=run.submitted;grab.classList.toggle('cc-ready',aligned);send.disabled=run.submitted||run.holding!==null||pairs.length!==yard.cargo.length;
     root.querySelectorAll('[data-move],[data-ui="reset"]').forEach(n=>n.disabled=run.submitted);
   }
@@ -112,7 +112,7 @@ async function start(){
   }
   function keyup(e){if(typeof e.key==='string')heldKeys.delete(e.key.toLowerCase());}
   window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);
-  function pageHide(event){stopHold();if(!event.persisted)scene.dispose();}
+  function pageHide(event){stopHold();lastTime=null;if(!event.persisted)scene.dispose();}
   window.addEventListener('blur',stopHold);window.addEventListener('pagehide',pageHide);document.addEventListener('visibilitychange',stopHold);
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(fit):null;
   if(observer)observer.observe(field);else window.addEventListener('resize',fit);

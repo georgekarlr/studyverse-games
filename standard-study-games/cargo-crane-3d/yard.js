@@ -56,18 +56,22 @@ export function tickForklift(run){
   return hitForklift(run);
 }
 
+export function cargoAlignment(run){
+  if(run.submitted)return {ready:false,message:"Shipment submitted."};
+  if(run.holding===null){const cargo=run.yard.cargo.find(c=>withinBay(run.positions.get(c.id),run.crane));return cargo?{ready:true,cargo}:{ready:false,message:"Move directly over a cargo container to grab it."};}
+  const id=run.holding,home=run.yard.cargo.find(c=>c.id===id),bay=run.yard.bays.find(b=>withinBay(b,run.crane));
+  if(!bay&&!withinBay(home,run.crane))return {ready:false,message:"Align the cargo inside a bay or return it to its own pickup point."};
+  const destination=bay||home;if(run.yard.cargo.some(c=>c.id!==id&&sameCell(run.positions.get(c.id),destination)))return {ready:false,occupied:true,message:"This bay is occupied. Move its cargo first."};
+  return {ready:true,bay,destination};
+}
+
 export function cargoAction(run){
-  if(run.submitted)return "Shipment submitted.";
+  const alignment=cargoAlignment(run);if(!alignment.ready)return alignment.message;
   if(run.holding===null){
-    const cargo=run.yard.cargo.find(c=>withinBay(run.positions.get(c.id),run.crane));
-    if(!cargo)return "Move directly over a cargo container to grab it.";
+    const cargo=alignment.cargo;
     run.holding=cargo.id;brakeCrane(run);run.positions.set(cargo.id,{...run.crane});return "Cargo lifted. Choose a delivery bay.";
   }
-  const id=run.holding,home=run.yard.cargo.find(c=>c.id===id);
-  const bay=run.yard.bays.find(b=>withinBay(b,run.crane));
-  if(!bay&&!withinBay(home,run.crane))return "Align the cargo inside a bay or return it to its own pickup point.";
-  if(run.yard.cargo.some(c=>c.id!==id&&sameCell(run.positions.get(c.id),bay||home)))return "This bay is occupied. Move its cargo first.";
-  const destination=bay||home;run.positions.set(id,{x:destination.x,y:destination.y});run.holding=null;brakeCrane(run);
+  const id=run.holding,{bay,destination}=alignment;run.positions.set(id,{x:destination.x,y:destination.y});run.holding=null;brakeCrane(run);
   return bay?"Cargo delivered to bay "+bay.number+".":"Cargo returned to pickup point.";
 }
 

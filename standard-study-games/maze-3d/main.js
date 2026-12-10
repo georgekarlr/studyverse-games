@@ -455,6 +455,7 @@ function bindControls(){
  window.addEventListener('blur',()=>{stopHold();if(nativeHazardTimer)stopHazards();});
  if(nativeHazardTimer)window.addEventListener('focus',startHazards);
  window.addEventListener('pagehide',event=>{stopHold();stopHazards();stopWatching();if(!event.persisted)renderScene.dispose();});
+ window.addEventListener('pageshow',event=>{if(event.persisted&&world){watchField();draw();startHazards();}});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopHold();stopHazards();}else startHazards();});
 }
 async function init(){
