@@ -30,9 +30,11 @@ Required offline detail GLB adds ten original high-detail rigid meshes and ten a
 ## Phase 8 (implemented on feature branch)
 Simulation-time blended rigid joint curves for running, carrying, dash and recovery, articulated arms/legs, guardian casting pose, spectral Wraith appearance scaling and cloth sway, bounded ambient/mobility/transfer effects. Original locally generated PCM cue bank and user-gesture AudioContext, sound/volume settings, capped voices and pause/dispose lifecycle. Audio is nonessential and may be silent when unavailable; required graphics remain native WebGL2 only. Reduced motion suppresses decorative effects without changing warnings or simulation. No gameplay timings, ownership or grading changes. Pose system is rigid articulation rather than skeletal skinning. No tests, CI, benchmarks or device verification.
 
+## Phase 9 (implemented on feature branch)
+Preserved four-corner HUD with safe-area-aware widths, responsive touch targets, neutral contextual highlights, stable selected-letter strip and descriptive accessibility labels. Added session-local touch size, reading size and high-contrast options in grouped settings; retained reduced motion. Question opens paused on entry so reading consumes no encounter time. Review repeats the question, lists deposited answers and locks controls while submitting; modal focus restoration returns to the arena if the original control is unavailable. No difficulty or encounter changes. Touch size is constrained on short landscape screens to avoid overlap. No tests, CI, benchmarks or device verification.
+
 ## Remaining phases
 8. Animated character/effect presentation and optional offline audio.
-9. Responsive HUD refinements, accessibility and settings.
 10. GPU batching, authored LOD, adaptive resolution, resource lifecycle and diagnostics.
 11. Host integration review, independent packaging and user documentation.
 

@@ -1,32 +1,46 @@
-// Modal UI owns focus and pauses the authoritative simulation via callbacks.
+// Accessible paused dialogs; settings sections share small composable controls.
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn,disabled=false){const b=el('button',text);b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b;}
+function section(title){const s=el('section',undefined,'ca-setting-section');s.append(el('h3',title));return s;}
+function choice(label,options,current,onChange){const l=el('label',label,'ca-setting'),s=el('select');for(const [id,text] of options){const o=el('option',text);o.value=id;s.append(o);}s.value=current;s.addEventListener('change',()=>onChange(s.value));l.append(s);return l;}
+function range(label,min,max,step,current,onChange){const l=el('label',undefined,'ca-setting'),head=el('span',undefined,'ca-setting-head'),value=el('output',current+'%'),r=el('input');head.append(el('span',label),value);r.type='range';r.min=min;r.max=max;r.step=step;r.value=current;r.setAttribute('aria-label',label);r.addEventListener('input',()=>{value.textContent=r.value+'%';onChange(Number(r.value));});l.append(head,r);return l;}
+function toggle(label,current,onChange){const l=el('label',label,'ca-setting ca-toggle'),i=el('input');i.type='checkbox';i.checked=current;i.addEventListener('change',()=>onChange(i.checked));l.append(i);return l;}
+function answerRow(c){const row=el('div',undefined,'ca-option');row.append(el('strong',c.letter),el('span',c.text));return row;}
 export function createDialogs(root,{onOpen,onClose,onExit,signal}){
  const overlay=root.querySelector('[data-overlay]'),panel=overlay.querySelector('.ca-dialog'),heading=panel.querySelector('h2'),body=panel.querySelector('[data-dialog-body]'),footer=panel.querySelector('[data-dialog-footer]'),closeButton=panel.querySelector('[data-ui="close"]');
  let kind=null,priorFocus=null,locked=false;const background=[...root.children].filter(n=>n!==overlay);
- function open(name,title){const wasOpen=!!kind;if(!wasOpen)priorFocus=document.activeElement;kind=name;if(!wasOpen)onOpen();locked=false;closeButton.disabled=false;heading.textContent=title;body.replaceChildren();footer.replaceChildren();overlay.hidden=false;for(const n of background)n.inert=true;panel.focus();}
- function close(){if(!kind||locked)return;overlay.hidden=true;for(const n of background)n.inert=false;kind=null;onClose();if(priorFocus?.isConnected&&!priorFocus.disabled)priorFocus.focus({preventScroll:true});priorFocus=null;}
+ function open(name,title){const wasOpen=!!kind;if(!wasOpen)priorFocus=document.activeElement;kind=name;if(!wasOpen)onOpen();locked=false;closeButton.disabled=false;heading.textContent=title;panel.dataset.kind=name;panel.removeAttribute('aria-busy');body.replaceChildren();footer.replaceChildren();overlay.hidden=false;for(const n of background)n.inert=true;body.scrollTop=0;panel.focus({preventScroll:true});}
+ function close(){if(!kind||locked)return;overlay.hidden=true;for(const n of background)n.inert=false;kind=null;onClose();const focus=priorFocus?.isConnected&&!priorFocus.disabled&&root.contains(priorFocus)?priorFocus:root.querySelector('.ca-world');focus?.focus({preventScroll:true});priorFocus=null;}
  function done(label='Resume'){footer.append(button(label,close));}
- function question(item,state){
+ function question(item,state,initial=false){
   open('question','Question');body.append(el('p',item.question,'ca-question'));
+  body.append(el('p','Collect the crystals matching all your chosen answers and deposit them at the core.','ca-hint'));
   if(item.hint)body.append(el('p',item.hint,'ca-hint'));
-  for(const o of item.options){const row=el('div',undefined,'ca-option');row.append(el('strong',o.letter),el('span',o.text));body.append(row);}done();
+  const selected=new Set(state.crystals.snapshot());
+  for(const o of item.options){const row=answerRow(o);if(selected.has(o.id)){const mark=el('small','In core','ca-choice-state');row.append(mark);}body.append(row);}done(initial?'Enter arena':'Resume');
  }
  function collection(state){
   open('collection','Selected crystals');const selected=state.crystals.selected();
   if(!selected.length)body.append(el('p','No crystals deposited.'));
-  for(const c of selected){const row=el('div',undefined,'ca-option');row.append(el('strong',c.letter),el('span',c.text),button('Withdraw',()=>{if(state.crystals.withdraw(c.id,state.player))close();},!state.crystals.atCore(state.player)||!!state.crystals.carried()||state.phase()!=='playing'));body.append(row);}
+  for(const c of selected){const row=answerRow(c),b=button('Withdraw',()=>{if(state.crystals.withdraw(c.id,state.player))close();},!state.crystals.atCore(state.player)||!!state.crystals.carried()||state.phase()!=='playing');b.setAttribute('aria-label','Withdraw crystal '+c.letter);row.append(b);body.append(row);}
   const held=state.crystals.carried();if(held)body.append(el('p','Carrying '+held.letter+' · Use Select away from the core to place it down.','ca-hint'));
   body.append(el('p','Stand near the core with empty hands to withdraw a crystal.','ca-hint'));done();
  }
- function review(state,onConfirm){
-  open('review','Review & Confirm');
-  for(const c of state.crystals.selected()){const row=el('div',undefined,'ca-option');row.append(el('strong',c.letter),el('span',c.text));body.append(row);}
-  const held=state.crystals.carried();if(held)body.append(el('p','Crystal '+held.letter+' is still being carried and is not included. Return to the core to select it.','ca-hint'));
+ function review(state,item,onConfirm){
+  open('review','Review & Confirm');body.append(el('p',item.question,'ca-question'),el('h3','Answers in the core','ca-section-title'));
+  for(const c of state.crystals.selected())body.append(answerRow(c));
+  const held=state.crystals.carried();if(held)body.append(el('p','Crystal '+held.letter+' is still being carried and is not included. Return to the core to select it.','ca-notice'));
   body.append(el('p','Confirm to send only these deposited answers to StudyVerse.','ca-hint'));
-  footer.append(button('Continue playing',close),button('Confirm',()=>{locked=true;closeButton.disabled=true;for(const b of footer.querySelectorAll('button'))b.disabled=true;void onConfirm();},!state.crystals.snapshot().length));
+  footer.append(button('Continue playing',close),button('Confirm',()=>{if(locked)return;locked=true;panel.setAttribute('aria-busy','true');closeButton.disabled=true;for(const b of footer.querySelectorAll('button'))b.disabled=true;footer.lastElementChild.textContent='Submitting…';panel.focus();void onConfirm();},!state.crystals.snapshot().length));
  }
- function settings(hosted,camera,onCamera,audio){open('settings','Settings');body.append(el('p','Move with WASD, arrow keys or the joystick. Shift: Dash. 1 or E: Blink. F: Select (collect, deposit or place down). I: Question.'),el('p','Dodge the magical waves and fireballs. Impacts drop a carried crystal; deposited answers remain safe from these hazards. Dash and Blink briefly protect you. The Wraith appears for eight seconds, disappears for eight, and can relocate loose or selected crystals. Recover stolen letters before confirming. Native WebGL 2 is required.','ca-hint'));const current=camera.view();const mode=el('select');for(const [id,text] of [['follow','Follow player'],['wide','Wide arena'],['overhead','Overhead']]){const o=el('option',text);o.value=id;mode.append(o);}mode.value=current.mode;mode.addEventListener('change',()=>onCamera({mode:mode.value}));const modeLabel=el('label','Camera view','ca-setting');modeLabel.append(mode);const zoom=el('input');zoom.type='range';zoom.min='80';zoom.max='140';zoom.step='5';zoom.value=String(current.zoom);const zoomLabel=el('label','Camera distance','ca-setting');zoomLabel.append(zoom);zoom.addEventListener('input',()=>onCamera({zoom:Number(zoom.value)}));const reduce=el('input');reduce.type='checkbox';reduce.checked=current.reduced;reduce.addEventListener('change',()=>onCamera({reduced:reduce.checked}));const reduceLabel=el('label','Reduced motion','ca-setting ca-toggle');reduceLabel.append(reduce);body.append(modeLabel,zoomLabel,reduceLabel);const sound=audio.view(),toggle=el('input');toggle.type='checkbox';toggle.checked=sound.enabled;toggle.addEventListener('change',()=>audio.set({enabled:toggle.checked}));const soundLabel=el('label','Sound effects','ca-setting ca-toggle');soundLabel.append(toggle);const volume=el('input');volume.type='range';volume.min='0';volume.max='100';volume.step='5';volume.value=String(Math.round(sound.volume*100));volume.addEventListener('input',()=>audio.set({volume:Number(volume.value)/100}));const volumeLabel=el('label','Sound volume','ca-setting');volumeLabel.append(volume);body.append(soundLabel,volumeLabel);if(!sound.available)body.append(el('p','Sound effects are unavailable on this device.','ca-hint'));if(hosted)footer.append(button('Exit to Study Standard',()=>void onExit()));done();}
+ function settings(hosted,camera,onCamera,audio,preferences){
+  open('settings','Settings');const current=camera.view(),sound=audio.view(),prefs=preferences.view();
+  const cam=section('Camera & motion');cam.append(choice('Camera view',[['follow','Follow player'],['wide','Wide arena'],['overhead','Overhead']],current.mode,mode=>onCamera({mode})),range('Camera distance',80,140,5,current.zoom,zoom=>onCamera({zoom})),toggle('Reduced motion',current.reduced,reduced=>onCamera({reduced})));
+  const ui=section('Interface');ui.append(choice('Touch control size',[['compact','Compact'],['standard','Standard'],['large','Large']],prefs.size,size=>preferences.set({size})),choice('Reading text size',[['standard','Standard'],['large','Large']],prefs.text,text=>preferences.set({text})),toggle('High-contrast labels and HUD',prefs.contrast,contrast=>preferences.set({contrast})));
+  const aud=section('Sound');aud.append(toggle('Sound effects',sound.enabled,enabled=>audio.set({enabled})),range('Sound volume',0,100,5,Math.round(sound.volume*100),volume=>audio.set({volume:volume/100})));if(!sound.available)aud.append(el('p','Sound effects are unavailable on this device.','ca-hint'));
+  const help=section('Controls & help');help.append(el('p','WASD, arrows or joystick: Move. Shift: Dash. 1 or E: Blink. F: Select (collect, deposit or place down). I: Question.'),el('p','Magical waves and fireballs can drop a carried crystal. Dash and Blink briefly protect the avatar. The Wraith alternates eight seconds active and eight hidden, and may relocate crystals. Confirm only the answers you want to submit.','ca-hint'),el('p','Native WebGL 2 is required.','ca-hint'));
+  body.append(cam,ui,aud,help);if(hosted)footer.append(button('Exit to Study Standard',()=>void onExit()));done();
+ }
  function result(message){locked=false;open('result','Round status');body.append(el('p',message));done('Close');}
  closeButton.addEventListener('click',close,{signal});
  panel.addEventListener('keydown',e=>{
