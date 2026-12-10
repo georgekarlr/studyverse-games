@@ -3,9 +3,9 @@ function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefine
 function button(text,fn,disabled=false){const b=el('button',text);b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b;}
 export function createDialogs(root,{onOpen,onClose,onExit,signal}){
  const overlay=root.querySelector('[data-overlay]'),panel=overlay.querySelector('.ca-dialog'),heading=panel.querySelector('h2'),body=panel.querySelector('[data-dialog-body]'),footer=panel.querySelector('[data-dialog-footer]'),closeButton=panel.querySelector('[data-ui="close"]');
- let kind=null,priorFocus=null,locked=false;
- function open(name,title){const wasOpen=!!kind;if(!wasOpen)priorFocus=document.activeElement;kind=name;if(!wasOpen)onOpen();locked=false;closeButton.disabled=false;heading.textContent=title;body.replaceChildren();footer.replaceChildren();overlay.hidden=false;panel.focus();}
- function close(){if(!kind||locked)return;overlay.hidden=true;kind=null;onClose();if(priorFocus?.isConnected&&!priorFocus.disabled)priorFocus.focus({preventScroll:true});priorFocus=null;}
+ let kind=null,priorFocus=null,locked=false;const background=[...root.children].filter(n=>n!==overlay);
+ function open(name,title){const wasOpen=!!kind;if(!wasOpen)priorFocus=document.activeElement;kind=name;if(!wasOpen)onOpen();locked=false;closeButton.disabled=false;heading.textContent=title;body.replaceChildren();footer.replaceChildren();overlay.hidden=false;for(const n of background)n.inert=true;panel.focus();}
+ function close(){if(!kind||locked)return;overlay.hidden=true;for(const n of background)n.inert=false;kind=null;onClose();if(priorFocus?.isConnected&&!priorFocus.disabled)priorFocus.focus({preventScroll:true});priorFocus=null;}
  function done(label='Resume'){footer.append(button(label,close));}
  function question(item,state){
   open('question','Question');body.append(el('p',item.question,'ca-question'));

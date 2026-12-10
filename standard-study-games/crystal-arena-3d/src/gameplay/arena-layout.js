@@ -5,7 +5,7 @@ export function createArenaLayout(count){
  const spawns=[],spacing=1.55;let ring=3.1,remaining=count;
  while(remaining>0){
   const capacity=Math.max(1,Math.floor(2*Math.PI*ring/spacing)),n=Math.min(remaining,capacity);
-  for(let i=0;i<n;i++){const a=(i+.5*(spawns.length%2))*2*Math.PI/n;spawns.push({x:Math.cos(a)*ring,z:Math.sin(a)*ring});}
+  const offset=.5*(spawns.length%2);for(let i=0;i<n;i++){const a=(i+offset)*2*Math.PI/n;spawns.push({x:Math.cos(a)*ring,z:Math.sin(a)*ring});}
   remaining-=n;ring+=spacing;
  }
  // Large sets use the same predictable rings, expanding the collection region if necessary.
