@@ -3,8 +3,9 @@ const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)
 export function createHud(root){
  const strip=root.querySelector('[data-selected-strip]'),select=root.querySelector('[data-ui="select"]'),review=root.querySelector('[data-ui="review"]'),status=root.querySelector('.ca-status');
  const skills=Object.fromEntries(['dash','blink'].map(k=>[k,root.querySelector('[data-ui="'+k+'"]')]));
- const prompt=root.querySelector('[data-interaction]');let prior=null,priorPrompt='';const cooldownCache={};
+ const prompt=root.querySelector('[data-interaction]'),wave=root.querySelector('[data-wave-status]'),waveMeter=root.querySelector('[data-wave-meter]');let lastWave='';let prior=null,priorPrompt='';const cooldownCache={};
  function render(state){
+  const hazard=state.hazardStatus(),waveText=hazard.phase==='active'?'Active':hazard.phase==='warning'?'Warning':Math.ceil(hazard.remaining)+'s';const waveKey=hazard.phase+'|'+waveText+'|'+Math.round(hazard.progress*100);if(lastWave!==waveKey){lastWave=waveKey;wave.textContent=waveText;wave.dataset.phase=hazard.phase;waveMeter.style.width=Math.round(hazard.progress*100)+'%';waveMeter.dataset.phase=hazard.phase;}
   const revision=state.crystals.revision();
   if(revision!==prior){
    prior=revision;const selected=state.crystals.selected();strip.replaceChildren();

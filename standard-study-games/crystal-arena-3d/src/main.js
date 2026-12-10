@@ -45,7 +45,7 @@ async function start(){
   item=await session.load();if(disposed||!root.isConnected)return;
   state=createArenaState(item);updatePause();renderer=await createGpuScene({canvas:root.querySelector('canvas'),labels:root.querySelector('[data-world-labels]'),layout:state.layout,signal,camera,onAvailability(ok,message){graphicsBlocked=!ok;updatePause();controller?.invalidate();hud.announce(message);}});if(disposed||!root.isConnected){renderer.dispose();return;}graphicsBlocked=false;
   controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onSelect:select,onQuestion:openQuestion,onSkill:useSkill,enabled:()=>state.active()&&!hidden,signal});
-  controller=createArenaController({state,draw:renderer.draw,onFrame:()=>hud.render(state),onDisconnect:dispose,root});
+  controller=createArenaController({state,draw:renderer.draw,onFrame:()=>{hud.render(state);for(const e of state.drainEvents()){const source=e.kind==='wave'?'Energy wave':'Fireball';hud.announce(e.letter?source+' · Crystal '+e.letter+' dropped.':source+' · Recover and keep moving.');}},onDisconnect:dispose,root});
   ui('question').disabled=ui('collection').disabled=false;updatePause();controller.start();hud.announce(session.hosted?'Collect crystals inside the marked region and deposit them at the core.':'Sample round · No grade. Collect crystals and deposit them at the core.');
  }catch(e){if(!disposed){graphicsBlocked=true;updatePause();const message=e instanceof Error?e.message:'Could not prepare the 3D arena.';hud.announce(message);dialogs.result(message);}}
 }

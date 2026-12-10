@@ -1,6 +1,7 @@
 import {playerPose} from './player-pose.js';
+import {renderHazards} from './hazard-visuals.js';
 // Immutable celestial architecture plus dynamic character/crystal commands.
-export const palette={slate:[.20,.27,.32],stone:[.33,.40,.43],gold:[.72,.54,.29],silver:[.64,.72,.74],ice:[.29,.78,.96],violet:[.56,.34,.79],indigo:[.17,.23,.38],dark:[.08,.13,.17],ivory:[.84,.80,.65]};
+export const palette={slate:[.20,.27,.32],stone:[.33,.40,.43],gold:[.72,.54,.29],silver:[.64,.72,.74],ice:[.29,.78,.96],violet:[.56,.34,.79],indigo:[.17,.23,.38],dark:[.08,.13,.17],ivory:[.84,.80,.65],amber:[.96,.43,.12]};
 const cmd=(mesh,color,x,y,z,sx,sy,sz,angle=0,glow=0,metal=0,layer=0,pitch=0)=>({mesh,color:palette[color],x,y,z,sx,sy,sz,angle,glow,metal,layer,pitch});
 export function createTemple(layout){
  const r=layout.radius,commands=[];
@@ -40,7 +41,7 @@ export function dynamicScene(view,reduced=false,crystalVisuals=[]){
   actor('plinth','slate',side*.14,.09+lift,Math.sin(leg)*.38+.09,.14,.08,.22,0,.3);
  }
  if(!reduced)for(const e of p.effects){const t=1-e.remaining/e.life,r=.42+t*(e.kind==='blink'?1.05:.6);add('ring',e.kind==='blink'?'violet':'ice',e.x,.055,e.z,r,.35,r,0,.8*(1-t),.3,3);}
- const guardian={x:0,z:-view.layout.waveRadius*.76};
+ const guardian=view.hazards.guardian;
  add('guardianPlate','gold',guardian.x,1.25,guardian.z,.62,.65,.42,0,0,.75,2);
  add('guardianCrown','gold',guardian.x,2.11,guardian.z,.38,.45,.34,0,0,.7,2);
  add('crystal','ice',guardian.x,1.35,guardian.z+.42,.17,.28,.09,0,.7,.35,3);
@@ -56,5 +57,6 @@ export function dynamicScene(view,reduced=false,crystalVisuals=[]){
   add('crystal','ice',crystal.x,crystal.y,crystal.z,crystal.sx,crystal.sy,crystal.sz,crystal.angle,aimed?.9:.55,.30,3);
  }
  if(target?.kind==='deposit'||target?.kind==='manage')add('ring','ice',0,.045,0,1.94,.28,1.94,0,.9,.3,3);
+ renderHazards(view,reduced,add);
  return c;
 }
