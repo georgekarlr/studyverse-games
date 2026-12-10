@@ -1,8 +1,8 @@
 # Boss Arena 3D — asset-based optimization
 ## Implementation plan and living tracker
 
-**Status:** B01 source audit complete; B02 geometry and B05 renderer integration in progress  
-**Progress:** 8 / 40 implementation tasks (20.0%)  
+**Status:** B01 and B03 source complete; B02, B04, B05 and B06 in progress  
+**Progress:** 16 / 40 implementation tasks (40.0%)  
 **Target:** `georgekarlr/studyverse-games/stage-1`, `study-session-games/boss-arena-3d`  
 **Baseline:** [0bfec73](https://github.com/georgekarlr/studyverse-games/commit/0bfec7371c1107002477594b631078a10354713b)  
 **Last updated:** 2026-12-10  
@@ -79,10 +79,10 @@ Each phase has four source tasks. Check only completed source requirements; no d
 |---|---|---:|
 | B01 | Source audit and invariants | 4/4 |
 | B02 | Original character geometry extraction and consolidation | 3/4 |
-| B03 | Reusable animation representation | 0/4 |
-| B04 | Environment asset consolidation | 0/4 |
+| B03 | Reusable animation representation | 4/4 |
+| B04 | Environment asset consolidation | 3/4 |
 | B05 | Optimized asset-backed renderer | 1/4 |
-| B06 | Lighting, effects and presentation batching | 0/4 |
+| B06 | Lighting, effects and presentation batching | 1/4 |
 | B07 | Adaptive frame pacing and quality | 0/4 |
 | B08 | Resource ownership and pooling | 0/4 |
 | B09 | Gameplay and study invariants | 0/4 |
@@ -101,16 +101,16 @@ Each phase has four source tasks. Check only completed source requirements; no d
 - [x] B02.04 Integrate scoped async loader and exact source fallback for the new character data; keep unchanged behavior when asset loading fails.
 
 ### B03 — Animation
-- [ ] B03.01 Extract idle, locomotion, and existing action pose tracks; keep original durations and interpolation semantics.
-- [ ] B03.02 Represent visual joint animation through reusable clips/pose tables with bounded interpolation.
-- [ ] B03.03 Blend locomotion, transitions and special presentation states; preserve reduced-motion behavior.
-- [ ] B03.04 Bind render-only animation time to world snapshots; verify source boundaries against existing study and action contracts.
+- [x] B03.01 Extract idle, locomotion, and existing action pose tracks; keep original durations and interpolation semantics.
+- [x] B03.02 Represent visual joint animation through reusable clips/pose tables with bounded interpolation.
+- [x] B03.03 Blend locomotion, transitions and special presentation states; preserve reduced-motion behavior.
+- [x] B03.04 Bind render-only animation time to world snapshots; verify source boundaries against existing study and action contracts.
 
 ### B04 — Environment
-- [ ] B04.01 Extract arena floor, rings and perimeter prop definitions with original materials and placement.
+- [x] B04.01 Extract arena floor, rings and perimeter prop definitions with original materials and placement.
 - [ ] B04.02 Consolidate compatible static mesh groups while retaining procedural grain coordinates.
-- [ ] B04.03 Batch obstruction-dependent pillars after existing camera visibility decisions.
-- [ ] B04.04 Preserve interior details, quality-specific geometry and the empty dark exterior.
+- [x] B04.03 Batch obstruction-dependent pillars after existing camera visibility decisions.
+- [x] B04.04 Preserve interior details, quality-specific geometry and the empty dark exterior.
 
 ### B05 — Rendering
 - [x] B05.01 Implement native mesh/instance/joint rendering adapters with reusable GPU buffers.
@@ -119,7 +119,7 @@ Each phase has four source tasks. Check only completed source requirements; no d
 - [ ] B05.04 Maintain source fallback and WebGL context restoration; avoid introducing engine overhead without evidence.
 
 ### B06 — Effects
-- [ ] B06.01 Reduce redundant normal-matrix work with equivalent transforms.
+- [x] B06.01 Reduce redundant normal-matrix work with equivalent transforms.
 - [ ] B06.02 Batch compatible decorative particles and project visuals.
 - [ ] B06.03 Reuse effects geometry and preserve all visual signals and transparency ordering.
 - [ ] B06.04 Retain current reduced-motion and graphics quality behavior; record source-level cost reductions.
@@ -168,9 +168,16 @@ The optional GLB is now read through StudyVerseAssets.readArrayBuffer and a narr
 
 ### Runtime rigid batch architecture (B02.02 / B05.01)
 
-The character adapter emits the existing ordered opaque draw commands, including contact shadows, quality branches, ascension/phase materials and current dynamic accents. A consolidated vertex/index layout retains each original local position/normal and adds a part index. The WebGL2 shader receives one std140 uniform block with 96 matrices and two vec4 material arrays (9,216 bytes). This retains original shading and ordered primitive submission rather than changing material or pose semantics. A successful eligible batch uses one indexed draw per actor; the original path remains available if shader setup, geometry bounds or batch creation fails. No measured draw counts or timing claims.
+The character adapter emits the existing ordered opaque draw commands, including contact shadows, quality branches, ascension/phase materials and current dynamic accents. A consolidated vertex/index layout retains each original local position/normal and adds a part index. The WebGL2 shader receives one std140 uniform block with 96 model matrices, two vec4 material arrays and 288 padded normal-matrix columns (13,824 bytes). This retains original shading and ordered primitive submission rather than changing material or pose semantics. A successful eligible batch uses one indexed draw per actor or visible perimeter pillar group; the original path remains available if shader setup, geometry bounds or batch creation fails. No measured draw counts or timing claims.
 
-Layout bounds: 96 parts, 65,535 vertices, 8 cached layouts total and 8 MiB cached geometry, with LRU eviction. The bound is for new layout geometry only, not all GPU/JS memory. The original base meshes remain uploaded for scenery/effects/fallback, and the pose math still executes per rendered frame. Layout rebuild/upload on a cache miss and extra shader/UBO overhead may offset benefits on some devices. Source inspection only; WebGL behavior, allocation pressure and visual parity are unverified. Fully offline baked assembled rigs are not claimed.
+Layout bounds: 96 parts, 65,535 vertices, 16 cached layouts total and 8 MiB cached geometry, with LRU eviction. The bound is for new layout geometry only, not all GPU/JS memory. The original base meshes remain uploaded for scenery/effects/fallback, and the pose math still executes per rendered frame. Layout rebuild/upload on a cache miss and extra shader/UBO overhead may offset benefits on some devices. Source inspection only; WebGL behavior, allocation pressure and visual parity are unverified. Fully offline baked assembled rigs are not claimed.
+
+### Reusable pose clips, ordered scenery and normal transforms
+
+- `arena-pose-clip.js` compiles immutable normalized scalar keyframe tracks once. Walking and the five original cast tracks now sample the same continuous smoothstep curve, retaining authored timings and channel values without quantizing frame time. The render-only blend state reuses a cast target object; the character renderer reuses the already evaluated left gait pose. Guardian action targets, mobility, reduced-motion adjustments, simulation and trusted study state remain unchanged. These are reusable source pose tracks, not baked glTF skeletal animation clips. Guardian phase and mobility curves still use their original procedural target formulas.
+- `arena-environment.js` separates unchanged interior prop definitions. The three existing detail variants are precomputed; adjacent opaque parts of the same pillar use the ordered rigid batch path after the original camera obstruction/hysteresis decision. The prior static instances, material parameters, primitive order within each group, quality thresholds, and empty exterior are retained. Additional consolidation of non-obstructing static geometry remains B04.02.
+- Batched normals use an inverse-transpose matrix prepared once per part on the CPU. The normal matrix columns are uploaded with the model/material block; the batched vertex shader no longer calculates a matrix inverse per vertex. Non-finite or singular transforms reject batching and use the previous draw path. The original single and static-instanced shader still computes its original inverse-transpose. The new uniform block is 13.5 KiB, below WebGL2's minimum 16 KiB block capacity; actual shader linking and numerical visual parity remain unverified.
+- Cache entry count was expanded to 16 for the additional pillar layouts, while retaining the same 8 MiB geometry-byte limit. Ordered actor command array is reused; per-command allocations and full uniform block upload still occur. Per-pillar draw submissions and per-vertex inverses are reduced on the eligible batched path; no measured performance gain is claimed.
 
 ## 6. Progress ledger
 
@@ -179,6 +186,9 @@ Layout bounds: 96 parts, 65,535 vertices, 8 cached layouts total and 8 MiB cache
 | 2026-12-10 | B01.01–B01.04 | [0bfec73](https://github.com/georgekarlr/studyverse-games/commit/0bfec7371c1107002477594b631078a10354713b) | Source baseline audited |
 | 2026-12-10 | B02.01 | [285234d](https://github.com/georgekarlr/studyverse-games/commit/285234d30dc213775315894a0a1c39025d98f415) | Original character presentation extracted to `src/arena-characters.js`; eight source-derived profiles baked to GLB. Original rendering retained. |
 | 2026-12-10 | B02.02, B02.04, B05.01 | [f82fbbef](https://github.com/georgekarlr/studyverse-games/commit/f82fbbefc8b5150fdaaea2859bb1073072d5a90a) | Narrow optional GLB reader with exact canonical profile verification and cancellable scoped load; ordered per-actor consolidated mesh layouts, rigid transform/material UBO, bounded cache, legacy draw fallback and restore/disposal wiring. Runtime unverified. |
+
+| 2026-12-10 | B03.01–B03.04 | [469bb76](https://github.com/georgekarlr/studyverse-games/commit/469bb76a4af5c1d6ee9a986e1d76a93e0346490d) | Reusable original scalar pose clips, exact continuous interpolation, reusable cast target, immutable quality budgets and reused left gait samples. Existing guardian formulas and state blends retained. Source only. |
+| 2026-12-10 | B04.01, B04.03, B04.04, B06.01 | [79db0db](https://github.com/georgekarlr/studyverse-games/commit/79db0db3b3e47208c94085e85017344e0c41caaa) | Extracted environment definitions, ordered visibility-filtered pillar batching, CPU inverse-transpose normal palette for rigid batches. Original fallback and existing static instances retained. Source only. |
 
 ## 7. Risks and open decisions
 
@@ -189,4 +199,4 @@ Layout bounds: 96 parts, 65,535 vertices, 8 cached layouts total and 8 MiB cache
 - The production app's existing CAS ownership/GC concurrency limitations remain a separate maintenance concern; do not change app storage from this game project.
 - Actual device FPS, memory pressure, browser import and deployment have not been measured. Keep original source and fallback.
 
-**Next:** B02.03 reproducible consolidated character assets (current consolidated layouts are generated at runtime, not exported as assembled character GLBs), then B03 reusable pose/animation representation and B04 perimeter batching. Retain exact original silhouettes and no aesthetic redesign.
+**Next:** B02.03 reproducible consolidated character assets (current consolidated layouts are generated at runtime, not exported as assembled character GLBs); B04.02 additional static consolidation, B05 renderer integration and B06 effect batching. Then independent render pacing and resource lifecycle. Retain exact original silhouettes and no aesthetic redesign.
