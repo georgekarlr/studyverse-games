@@ -20,7 +20,7 @@ export function createGraphicsQuality(){
   if(mode!=='Auto')return;
   const pressure=Math.max(ema,Number.isFinite(report.gpuMs)?report.gpuMs:0);
   if(pressure>22){slow++;fast=0;}else if(pressure<17.8){fast++;slow=0;}else{slow=fast=0;}
-  if(slow>=30){if(scale>.65)scale=Math.max(.60,scale-.1);else if(tier>0){tier--;scale=PRESETS[levels[tier]].scale;}slow=fast=0;}
+  if(slow>=30){const floor=[.45,.55,.65][tier];if(scale>floor+.02)scale=Math.max(floor,scale-.1);else if(tier>0){tier--;scale=Math.min(scale,PRESETS[levels[tier]].scale);}slow=fast=0;}
   else if(fast>=120){const max=PRESETS[levels[tier]].scale;if(scale<max-.02)scale=Math.min(max,scale+.05);else if(tier<2){tier++;scale=PRESETS[levels[tier]].scale*.9;}fast=slow=0;}
  }
  return {set,config,sample,resetClock,view:()=>({mode,config:config(),stats:stats?{...stats}:null})};
