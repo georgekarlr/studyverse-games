@@ -49,8 +49,10 @@ export function createBakedLayoutSource(){
    if(closed||active.has(key)||!Object.hasOwn(PATHS,key))return;
    const entry={abort:new AbortController(),pending:false,records:null};active.set(key,entry);
    const api=window.StudyVerseAssets,path=PATHS[key];
-   if(!api?.has?.(path)||typeof api.readArrayBuffer!=='function')return;
-   const meta=api.getMetadata?.(path);if(meta&&(!Number.isSafeInteger(meta.byteLength)||meta.byteLength<16||meta.byteLength>MAX_BYTES))return;
+   try{
+     if(!api?.has?.(path)||typeof api.readArrayBuffer!=='function')return;
+     const meta=api.getMetadata?.(path);if(meta&&(!Number.isSafeInteger(meta.byteLength)||meta.byteLength<16||meta.byteLength>MAX_BYTES))return;
+   }catch{return;}
    entry.pending=true;
    void Promise.resolve().then(()=>api.readArrayBuffer(path,{signal:entry.abort.signal})).then(bytes=>{
      if(!closed&&active.get(key)===entry&&!entry.abort.signal.aborted)entry.records=readBakedLayouts(bytes);
