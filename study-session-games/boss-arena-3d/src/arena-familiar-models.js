@@ -8,6 +8,7 @@ export function renderFamiliar(f,t,{part,reducedMotion=false,cameraYaw=0,detail=
  const root=transform(f.x,floating?1.05+(reducedMotion?0:Math.sin(f.age*4)*.14):gait.bob,f.z,scale,scale,scale,f.heading||0);
  if(floating){
   part(root,'crystal',solar?'gold':'cyan',0,.36,0,.25,.43,.23,0,0,0,glow);
+  if(detail>1)part(root,'crystalMount','silver',0,.40,.19,.22,.26,.18,0,0,0,.08,.65);
   if(solar)part(root,'energyArc','ivory',0,.86,0,.35,.35,.35,0,Math.PI/2,reducedMotion?0:t*.45,.65,.3);
   part(root,'guardianCrown','silver',0,.70,0,.30,.20,.25);part(root,'ball','dark',0,.71,.21,.22,.075,.07);
   for(const side of [-1,1]){
@@ -36,6 +37,7 @@ export function renderFamiliar(f,t,{part,reducedMotion=false,cameraYaw=0,detail=
    part(leg,'greave',stone?'stone':'purple',0,-.11,0,.13,.20,.13);
    const foot=childJoint(leg,{y:-.22,rx:walk.knee});part(foot,'facet',stone?'slate':'silver',0,-.12,.06,.15,.13,.22);
   }
+  if(detail>1)part(body,'engravedSeal',stone?'gold':'silver',0,.79,.35,.19,.21,.12,0,0,0,.04,.65);
   if(stone)part(body,'guardianPlate','gold',0,.85,-.27,.32,.33,.13,0,0,0,.18);
   else for(const side of [-1,1])part(body,'crystal','purple',side*.30,1.28,0,.11,.23,.11,0,0,-side*.3,.55);
  }

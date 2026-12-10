@@ -21,6 +21,7 @@ export function renderHeroDetails(root,{part,detail,ascended,t,reducedMotion,cas
    if(detail>1){part(root,'facet',m.core,side*.19,1.36,.259,.021,.077,.018,0,0,side*.36,.40,.55);part(root,'greave',m.trim,side*.20,1.02,.12,.078,.08,.10,0,0,-side*.16,.06,.70);}
   }
  }
+ if(detail>1){part(head,'engravedSeal',m.trim,0,.10,.222,.085,.085,.10,0,0,0,.04,.7);for(const side of [-1,1])part(root,'templeFiligree',m.trim,side*.20,1.28,.277,.07,.11,.08,0,0,side*.20,.03,.7);}
  if(ascended){
   for(const side of [-1,1]){
    const wing=childJoint(root,{x:side*.39,y:1.46,z:-.26,ry:side*.26,rz:-side*(.28+(reducedMotion?0:Math.sin(t*2.8)*.09))});

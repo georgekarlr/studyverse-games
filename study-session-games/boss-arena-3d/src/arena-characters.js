@@ -28,7 +28,7 @@ export function createCharacterRenderer({draw,part,getBudget}){
     part(root,'ball','gold',0,.93,0,.29,.075,.22,0,0,0,0,.7);
     renderHeroMantle(root,{part,detail:budget.detail,cast,sway,ascended,reducedMotion:animation.reducedMotion});
     if(budget.detail){part(root,'facet','silver',0,1.16,.21,.22,.12,.07,0,0,0,0,.7);part(root,'ring','gold',0,1.53,0,.26,.15,.26,0,0,0,.04,.7);}
-    if(budget.detail>1){part(root,'facet','gold',0,.91,.25,.09,.11,.05,0,0,0,.1,.8);part(root,'facet','cyan',0,1.94,.21,.045,.055,.04,0,0,0,.55);}
+    if(budget.detail>1){part(root,'engravedSeal',m.trim,0,1.42,.346,.14,.16,.14,0,0,0,.04,.7);part(root,'facet','gold',0,.91,.25,.09,.11,.05,0,0,0,.1,.8);part(root,'facet','cyan',0,1.94,.21,.045,.055,.04,0,0,0,.55);}
     for(const side of [-1,1]){
       const gait=side===-1?pose:locomotionPose(t,animation.moving,side,gaitOptions);
       const casting=side===1&&(swing||action>.02);
@@ -89,6 +89,7 @@ export function createCharacterRenderer({draw,part,getBudget}){
       if(budget.detail){part(arm,'facet','gold',side*.30,.08,.30,.17,.23,.10,0,0,0,.08,.65);part(leg,'facet','purple',0,-.64,.42,.12,.24,.08,0,0,0,.45);}
       if(budget.detail>1)part(root,'facet','gold',side*.68,2.29,.56,.13,.25,.09,0,0,side*.32,.06,.7);
     }
+    if(budget.detail>1){part(root,'engravedSeal',m.trim,0,2.64,.91,.50,.54,.30,0,0,0,.07,.68);for(const side of [-1,1])part(root,'templeFiligree',m.trim,side*.60,2.45,.70,.16,.24,.16,0,0,side*.20,.04,.65);}
     renderGuardianPhase(root,{phase:animation.phase||1,part,t,detail:budget.detail,reducedMotion:animation.reducedMotion,phaseTransition:animation.phaseTransition});
     if(protectedState){for(const side of [-1,1])part(root,'crystal','ice',side*1.23,3.6,-.12,.10,.29,.10,animation.reducedMotion?0:t*.35,0,side*.20,.55);}
   }
