@@ -24,7 +24,7 @@ export function createDialogs(root,{onOpen,onClose,onExit,signal}){
   body.append(el('p','Confirm to send these answers to StudyVerse.','ca-hint'));
   footer.append(button('Continue playing',close),button('Confirm',()=>{locked=true;closeButton.disabled=true;for(const b of footer.querySelectorAll('button'))b.disabled=true;void onConfirm();},!state.crystals.snapshot().length));
  }
- function settings(hosted){open('settings','Settings');body.append(el('p','Move with WASD, arrow keys or the joystick. Press F to collect or deposit. Press I to read the question.'),el('p','Arena foundation: Dash, Blink, 3D graphics and encounter hazards are not active yet.','ca-hint'));if(hosted)footer.append(button('Exit to Study Standard',()=>void onExit()));done();}
+ function settings(hosted){open('settings','Settings');body.append(el('p','Move with WASD, arrow keys or the joystick. Press F to collect or deposit. Press I to read the question.'),el('p','Native WebGL 2 is required. Dash, Blink and encounter hazards are not active yet.','ca-hint'));if(hosted)footer.append(button('Exit to Study Standard',()=>void onExit()));done();}
  function result(message){locked=false;open('result','Round status');body.append(el('p',message));done('Close');}
  closeButton.addEventListener('click',close,{signal});
  panel.addEventListener('keydown',e=>{

@@ -1,0 +1,51 @@
+// Immutable celestial architecture plus dynamic character/crystal commands.
+export const palette={slate:[.20,.27,.32],stone:[.33,.40,.43],gold:[.72,.54,.29],silver:[.64,.72,.74],ice:[.29,.78,.96],violet:[.56,.34,.79],indigo:[.17,.23,.38],dark:[.08,.13,.17],ivory:[.84,.80,.65]};
+const cmd=(mesh,color,x,y,z,sx,sy,sz,angle=0,glow=0,metal=0,layer=0)=>({mesh,color:palette[color],x,y,z,sx,sy,sz,angle,glow,metal,layer});
+export function createTemple(layout){
+ const r=layout.radius,commands=[];
+ const add=(...a)=>commands.push(cmd(...a));
+ add('plinth','slate',0,-.55,0,r+.3,.54,r+.3,0,0,.12,0);
+ // Circular top extends beyond the octagonal base, with a gold rim and slate inlays.
+ add('disc','stone',0,0,0,r,1,r,0,0,.1,0);
+ for(const v of [3.0,layout.waveRadius,r-.15])add('ring',v===layout.waveRadius?'violet':'gold',0,.025,0,v,.16,v,0,v===layout.waveRadius?.32:.08,.55,1);
+ for(let i=0;i<16;i++){
+  const a=i*Math.PI/8,x=Math.cos(a)*(r+.65),z=Math.sin(a)*(r+.65),h=i%2?2.2:3.1;
+  add('plinth','gold',x,.16,z,.65,.16,.65,a,0,.65,1);
+  add('column','slate',x,h*.5+.25,z,.37,h*.5,.37,a,0,.15,0);
+  for(const y of [.43,h*.65,h+.18])add('plinth','gold',x,y,z,.48,.09,.48,a,0,.7,1);
+  add('crystal',i%4===0?'violet':'ice',x,h+.58,z,.17,.37,.17,a,.62,.2,3);
+  const b=a+.12;add('facet','gold',Math.cos(b)*(r-2),.045,Math.sin(b)*(r-2),.16,.035,.52,-b,0,.6,1);
+ }
+ add('plinth','gold',0,.18,0,1.44,.18,1.44,0,0,.7,1);
+ add('plinth','slate',0,.48,0,.83,.25,.83,Math.PI/8,0,.4,0);
+ add('crystal','ice',0,1.17,0,.34,.68,.34,Math.PI/8,.7,.3,3);
+ add('ring','ice',0,.77,0,.9,.16,.9,0,.4,.3,3);
+ return commands;
+}
+export function dynamicScene(view){
+ const c=[],add=(...a)=>c.push(cmd(...a)),p=view.player,a=p.heading;
+ // Rigid original armor profiles from Boss Arena; locomotion animation arrives in Phase 3.
+ const actor=(mesh,color,dx,y,dz,sx,sy,sz,glow=0,metal=.3)=>add(mesh,color,p.x+dx*Math.cos(a)+dz*Math.sin(a),y,p.z-dx*Math.sin(a)+dz*Math.cos(a),sx,sy,sz,a,glow,metal,2);
+ actor('chest','indigo',0,.98,0,.29,.36,.19);
+ actor('guardianPlate','gold',0,1.08,.12,.28,.27,.09,0,.8);
+ actor('helmet','gold',0,1.49,0,.22,.24,.21,0,.75);
+ actor('facet','ice',0,1.49,.19,.13,.035,.035,.65,.2);
+ for(const side of [-1,1]){
+  actor('shoulder','gold',side*.36,1.16,0,.17,.16,.19,0,.7);
+  actor('greave','slate',side*.34,.82,0,.105,.25,.105);
+  actor('greave','gold',side*.14,.32,0,.13,.31,.15,0,.6);
+ }
+ const guardian={x:0,z:-view.layout.waveRadius*.76};
+ add('guardianPlate','gold',guardian.x,1.25,guardian.z,.62,.65,.42,0,0,.75,2);
+ add('guardianCrown','gold',guardian.x,2.11,guardian.z,.38,.45,.34,0,0,.7,2);
+ add('crystal','ice',guardian.x,1.35,guardian.z+.42,.17,.28,.09,0,.7,.35,3);
+ for(const side of [-1,1])add('shoulder','gold',guardian.x+side*.77,1.42,guardian.z,.27,.3,.34,0,0,.6,2);
+ const selected=view.crystals.filter(c=>c.owner==='core');
+ for(const crystal of view.crystals){
+  if(crystal.owner==='world'){add('plinth','slate',crystal.x,.1,crystal.z,.33,.1,.33,0,0,.2,0);add('crystal','ice',crystal.x,.68,crystal.z,.26,.5,.26,0,.52,.28,3);}
+  else if(crystal.owner==='player')actor('crystal','ice',.36,1.02,.26,.18,.33,.18,.65,.3);
+ }
+ // Selected crystals are represented by visible slots on concentric rings, not duplicate world objects.
+ for(let i=0;i<selected.length;i++){const ring=Math.floor(i/12),n=Math.min(12,selected.length-ring*12),t=(i%12)*Math.PI*2/n,rr=.83+ring*.22;add('crystal','ice',Math.cos(t)*rr,.38+ring*.10,Math.sin(t)*rr,.09,.18,.09,0,.55,.3,3);}
+ return c;
+}
