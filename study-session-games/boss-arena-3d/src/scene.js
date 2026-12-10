@@ -70,6 +70,7 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
   const scope=createGpuScope(gl),metrics=createGpuPerformance(gl),frustum=createFrustum();let rigBatch=null,rigProgram=null;
   try{
   const p=scope.program(program(gl)),uniforms=Object.fromEntries(['model','normalModel','vp','eye','color','glow','metal','ground','opacity','instanced'].map(k=>[k,gl.getUniformLocation(p,k)]));
+  assertGpuUpload(gl,'Arena shader setup');
   const detailMap=createMaterialDetail(gl,scope);detailMap.upload(materialBytes);
   const normalModel=new Float32Array(9);
   function mesh(data){
