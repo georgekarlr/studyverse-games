@@ -1,0 +1,72 @@
+// One ordered opaque draw per actor, using rigid part transforms (not skeletal skinning).
+// Unit-coordinate geometry is retained so the original procedural material grain is unchanged.
+const MAX_PARTS=96,MAX_VERTICES=65535,MAX_CACHE_BYTES=8*1024*1024,MAX_LAYOUTS=8;
+const MATRIX_FLOATS=MAX_PARTS*16,COLOR_FLOATS=MAX_PARTS*4;
+export const RIG_VERTEX=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 norm;
+layout(location=6) in float partIndex;
+layout(std140) uniform RigParts {
+ mat4 models[96];
+ vec4 colors[96];
+ vec4 params[96];
+};
+uniform mat4 vp;
+out vec3 world,n,local;
+flat out vec3 color;
+flat out float glow,metal,ground,opacity;
+void main(){
+ int i=int(partIndex);mat4 m=models[i];vec4 w=m*vec4(pos,1.);
+ world=w.xyz;local=pos;n=normalize(transpose(inverse(mat3(m)))*norm);
+ color=colors[i].xyz;glow=colors[i].w;metal=params[i].x;ground=params[i].y;opacity=params[i].z;
+ gl_Position=vp*w;
+}`;
+export function rigFragment(source){
+ return source.replace('uniform vec3 eye,color;','uniform vec3 eye;\nflat in vec3 color;').replace('uniform float glow,metal,ground,opacity;','flat in float glow,metal,ground,opacity;');
+}
+export function createRigidBatchRenderer(gl,program,geometry,palette){
+ const block=gl.getUniformBlockIndex(program,'RigParts');
+ const bytes=(MATRIX_FLOATS+COLOR_FLOATS*2)*4;
+ if(block===gl.INVALID_INDEX||gl.getParameter(gl.MAX_UNIFORM_BLOCK_SIZE)<bytes||gl.getActiveUniformBlockParameter(program,block,gl.UNIFORM_BLOCK_DATA_SIZE)!==bytes)throw Error('Rigid batch uniform budget unavailable.');
+ const uniforms={vp:gl.getUniformLocation(program,'vp'),eye:gl.getUniformLocation(program,'eye')};
+ const buffer=gl.createBuffer();if(!buffer)throw Error('Rigid batch allocation unavailable.');
+ const staging=new Float32Array(bytes/4),cache=new Map();
+ let cacheBytes=0,disposed=false;
+ gl.uniformBlockBinding(program,block,0);gl.bindBuffer(gl.UNIFORM_BUFFER,buffer);gl.bufferData(gl.UNIFORM_BUFFER,bytes,gl.DYNAMIC_DRAW);gl.bindBuffer(gl.UNIFORM_BUFFER,null);
+ function release(layout){gl.deleteVertexArray(layout.vao);gl.deleteBuffer(layout.vbo);gl.deleteBuffer(layout.ibo);cacheBytes-=layout.bytes;}
+ function makeLayout(commands){
+   let count=0,indexCount=0;
+   for(const c of commands){const g=geometry[c.shape];if(!g)return null;count+=g.vertices.length/6;indexCount+=g.indices.length;}
+   const byteLength=count*28+indexCount*2;
+   if(count>MAX_VERTICES||byteLength>MAX_CACHE_BYTES||indexCount===0)return null;
+   const vertices=new Float32Array(count*7),indices=new Uint16Array(indexCount);
+   let vertex=0,index=0;
+   commands.forEach((c,part)=>{const g=geometry[c.shape],start=vertex;
+     for(let i=0;i<g.vertices.length;i+=6){const at=vertex++*7;vertices.set(g.vertices.subarray(i,i+6),at);vertices[at+6]=part;}
+     for(const n of g.indices)indices[index++]=start+n;
+   });
+   while(cache.size>=MAX_LAYOUTS||cacheBytes+byteLength>MAX_CACHE_BYTES){const key=cache.keys().next().value;if(key===undefined)return null;release(cache.get(key));cache.delete(key);}
+   const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
+   if(!vao||!vbo||!ibo){if(vao)gl.deleteVertexArray(vao);if(vbo)gl.deleteBuffer(vbo);if(ibo)gl.deleteBuffer(ibo);return null;}
+   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+   for(const [location,size,offset] of [[0,3,0],[1,3,12],[6,1,24]]){gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,28,offset);}
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+   gl.bindVertexArray(null);
+   cacheBytes+=byteLength;return {vao,vbo,ibo,count:indexCount,bytes:byteLength};
+ }
+ function draw(commands,vp,eye){
+   if(disposed||commands.length<2||commands.length>MAX_PARTS||commands.some(c=>c.opacity!==1))return false;
+   const key=commands.map(c=>c.shape).join('|');let layout=cache.get(key);
+   if(layout){cache.delete(key);cache.set(key,layout);}else{layout=makeLayout(commands);if(!layout)return false;cache.set(key,layout);}
+   for(let i=0;i<commands.length;i++){const c=commands[i],rgb=palette[c.color]||c.color;
+     staging.set(c.base,i*16);staging.set([rgb[0],rgb[1],rgb[2],c.glow],MATRIX_FLOATS+i*4);staging.set([c.metal,c.ground,c.opacity,0],MATRIX_FLOATS+COLOR_FLOATS+i*4);
+   }
+   gl.useProgram(program);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);
+   gl.bindBuffer(gl.UNIFORM_BUFFER,buffer);gl.bufferSubData(gl.UNIFORM_BUFFER,0,staging);gl.bindBufferBase(gl.UNIFORM_BUFFER,0,buffer);
+   gl.bindVertexArray(layout.vao);gl.drawElements(gl.TRIANGLES,layout.count,gl.UNSIGNED_SHORT,0);
+   gl.bindVertexArray(null);gl.bindBufferBase(gl.UNIFORM_BUFFER,0,null);gl.bindBuffer(gl.UNIFORM_BUFFER,null);
+   return true;
+ }
+ return {draw,dispose(){if(disposed)return;disposed=true;for(const layout of cache.values())release(layout);cache.clear();gl.deleteBuffer(buffer);gl.deleteProgram(program);}};
+}
