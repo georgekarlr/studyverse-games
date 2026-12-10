@@ -4,13 +4,13 @@ import {createArenaController} from './arena-controller.js';
 import {createControls} from './ui/controls.js';
 import {createHud} from './ui/hud.js';
 import {createDialogs} from './ui/dialogs.js';
-import {createFoundationView} from './rendering/foundation-view.js';
+import {createGpuScene} from './rendering/gpu-scene.js';
 const root=document.querySelector('.ca-game'),field=root.querySelector('.ca-world'),abort=new AbortController(),signal=abort.signal;
 const session=createStudyContract(window.GameSDK?.module),hud=createHud(root);
-let state=null,controls=null,controller=null,renderer=null,item=null,disposed=false,hidden=document.hidden,exitPending=false;
+let state=null,controls=null,controller=null,renderer=null,item=null,disposed=false,hidden=document.hidden,exitPending=false,graphicsBlocked=true;
 const ui=name=>root.querySelector('[data-ui="'+name+'"]');
 const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal});
-function updatePause(){if(state)state.pause(hidden||dialogs.isOpen()||exitPending);controls?.release();controller?.resetClock();}
+function updatePause(){if(state)state.pause(hidden||dialogs.isOpen()||exitPending||graphicsBlocked);controls?.release();controller?.resetClock();}
 const dialogs=createDialogs(root,{onOpen:updatePause,onClose:updatePause,onExit:exit,signal});
 function openQuestion(){if(item)dialogs.question(item,state);}
 function select(){
@@ -39,10 +39,10 @@ ui('question').disabled=ui('collection').disabled=true;
 async function start(){
  try{
   item=await session.load();if(disposed||!root.isConnected)return;
-  state=createArenaState(item);renderer=createFoundationView(root.querySelector('canvas'));
+  state=createArenaState(item);updatePause();renderer=await createGpuScene({canvas:root.querySelector('canvas'),labels:root.querySelector('[data-world-labels]'),layout:state.layout,signal,onAvailability(ok,message){graphicsBlocked=!ok;updatePause();controller?.invalidate();hud.announce(message);}});if(disposed||!root.isConnected){renderer.dispose();return;}graphicsBlocked=false;
   controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onSelect:select,onQuestion:openQuestion,enabled:()=>state.active()&&!hidden,signal});
   controller=createArenaController({state,draw:renderer.draw,onFrame:()=>hud.render(state),onDisconnect:dispose,root});
   ui('question').disabled=ui('collection').disabled=false;updatePause();controller.start();hud.announce(session.hosted?'Collect crystals inside the marked region and deposit them at the core.':'Sample round · No grade. Collect crystals and deposit them at the core.');
- }catch(e){if(!disposed){hud.announce(e instanceof Error?e.message:'Could not prepare the arena.');}}
+ }catch(e){if(!disposed){graphicsBlocked=true;updatePause();const message=e instanceof Error?e.message:'Could not prepare the 3D arena.';hud.announce(message);dialogs.result(message);}}
 }
 void start();

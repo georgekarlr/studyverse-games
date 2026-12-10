@@ -8,5 +8,5 @@ export function createArenaController({state,draw,onFrame,onDisconnect,root}){
   else resetClock();
   const key=[state.phase(),state.active(),state.crystals.revision(),state.player.x,state.player.z,root.clientWidth,root.clientHeight,window.devicePixelRatio].join('|');if(key!==drawKey){drawKey=key;draw(state.view());onFrame();}if(!closed)frame=requestAnimationFrame(loop);
  }
- return {start(){if(!closed&&!frame)frame=requestAnimationFrame(loop);},resetClock,dispose(){closed=true;if(frame)cancelAnimationFrame(frame);frame=0;resetClock();}};
+ return {start(){if(!closed&&!frame)frame=requestAnimationFrame(loop);},resetClock,invalidate(){drawKey='';},dispose(){closed=true;if(frame)cancelAnimationFrame(frame);frame=0;resetClock();}};
 }

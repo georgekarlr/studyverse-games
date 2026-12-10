@@ -9,8 +9,10 @@ StudyVerse module SDK -> study contract -> authoritative arena state / fixed sim
 ## Phase 1 (implemented on feature branch)
 HTML entry, metadata, public item validation, one-owner crystal store, bounded circular layout, fixed-step movement, touch/keyboard input, provisional planar layout view, four-corner HUD and paused modal flow. The existing Boss Arena is untouched. This is a functional foundation, not final 3D art. Current 2–100 option bound and provisional view are chosen for the foundation. No asset files or GPU engine yet. No tests or CI.
 
+## Phase 2 (implemented on feature branch)
+Reused the original Boss Arena rigid mesh library, celestial material array and perspective math; authored a local temple mesh library and a dedicated instanced WebGL 2 scene for the new layout. All meshes and the texture atlas are mandatory. Removed the planar renderer completely at the user's direction; no Canvas2D fallback. Context loss pauses the same simulation and restoration rebuilds the same renderer; unrecoverable graphics errors stop play. Static temple transforms are uploaded once and dynamic instances use reusable buffers. Labels remain accessible through the question dialog and neutral world overlays. Camera is fixed perspective for now; follow/orbit and ability movement are Phase 3. Initial backing resolution capped at 2 million pixels. No benchmarks or runtime verification.
+
 ## Remaining phases
-2. Adapt compatible celestial renderer/environment and camera foundation; build an independently importable offline 3D asset path.
 3. Responsive movement, natural locomotion, camera, Dash and Blink.
 4. Complete crystal collection visuals, interaction, core and safe withdrawal/drop.
 5. Animated fictional energy waves and fireballs, warnings and recovery.
