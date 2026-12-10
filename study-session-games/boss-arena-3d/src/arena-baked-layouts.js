@@ -2,8 +2,8 @@
 // Only the hero and current guardian phase are retained. The shader still uses
 // original local coordinates, current poses and material values.
 const MAX_BYTES=4*1024*1024,MAX_PARTS=96,MAX_VERTICES=65535;
-const SHAPES=new Set(['ball','facet','column','spike','ring','floor','helmet','chest','shoulder','greave','guardianCrown','guardianPlate','plinth','crystal','energyArc']);
-const PATHS=Object.freeze({hero:'assets/hero-rigid-layouts.bin',1:'assets/guardian-phase-1-layouts.bin',2:'assets/guardian-phase-2-layouts.bin',3:'assets/guardian-phase-3-layouts.bin'});
+const SHAPES=new Set(['engravedSeal','templeFiligree','crystalMount','ball','facet','column','spike','ring','floor','helmet','chest','shoulder','greave','guardianCrown','guardianPlate','plinth','crystal','energyArc']);
+const PATHS=Object.freeze({environment:'assets/celestial-temple-layouts.bin',hero:'assets/hero-rigid-layouts.bin',1:'assets/guardian-phase-1-layouts.bin',2:'assets/guardian-phase-2-layouts.bin',3:'assets/guardian-phase-3-layouts.bin'});
 const littleEndian=new Uint8Array(new Uint16Array([1]).buffer)[0]===1;
 function requireLayout(ok){if(!ok)throw Error('Invalid arena baked geometry.');}
 export function readBakedLayouts(buffer){
@@ -61,7 +61,7 @@ export function createBakedLayoutSource(){
  function selectPhase(next){
    const n=next===2||next===3?next:1;
    if(n!==phase){if(phase)release(phase);phase=n;request(phase);}
-   request('hero');
+   request('hero');request('environment');
  }
  function lookup(group,key,geometry){
    const record=active.get(group)?.records?.get(key);

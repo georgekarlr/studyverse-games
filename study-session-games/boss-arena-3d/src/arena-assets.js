@@ -1,7 +1,7 @@
 // Original source-authored hard-surface mesh profiles for the Celestial Temple.
 // Each profile lists explicit cross sections (height, half width, half depth).
 // No remote loaders, third-party assets, binary payloads or hidden answer data.
-const PROFILES={
+export const PROFILES={
  helmet:[[-.94,.55,.64],[-.45,.92,.88],[.38,1,.94],[.78,.70,.73],[.98,.35,.42]],
  chest:[[-.98,.60,.62],[-.55,.78,.72],[.30,1,.96],[.78,.88,.83],[.96,.55,.54]],
  shoulder:[[-.85,.62,.60],[-.25,1,.86],[.45,.92,1],[.90,.52,.60]],
