@@ -20,12 +20,13 @@ function guardianPoseTarget(world){
 }
 export function createPoseBlend(){
  let state=null,cast=null,heads=null,guardianPose=null;
+ const nextCast={};
  return {reset(){state=null;cast=null;heads=null;guardianPose=null;},update(world,dt){
    const desired={moving:clamp(world.moving||0,0,1),bossMoving:clamp(world.bossMoving||0,0,1)};
    if(!state||world.reducedMotion)state=desired;
    else{const alpha=1-Math.exp(-12*clamp(dt||0,0,.1));for(const k of Object.keys(desired))state[k]+=(desired[k]-state[k])*alpha;}
-   const next=playerCastPose(world.swing?.index,world.swing?.progress,{reducedMotion:world.reducedMotion});
-   if(!cast||world.reducedMotion||!world.swing&&dt<=0)cast=next;
+   const next=playerCastPose(world.swing?.index,world.swing?.progress,{reducedMotion:world.reducedMotion},nextCast);
+   if(!cast||world.reducedMotion||!world.swing&&dt<=0){if(!cast)cast={};Object.assign(cast,next);}
    else {const a=1-Math.exp(-30*clamp(dt,0,.05));for(const k of Object.keys(next))cast[k]+=(next[k]-cast[k])*a;}
    const nextHeads={player:world.player.heading,boss:world.boss.heading};
    if(!heads||world.reducedMotion)heads=nextHeads;else if(dt>0){const a=1-Math.exp(-18*clamp(dt,0,.05));for(const k of Object.keys(nextHeads)){const delta=Math.atan2(Math.sin(nextHeads[k]-heads[k]),Math.cos(nextHeads[k]-heads[k]));heads[k]+=delta*a;}}
@@ -35,9 +36,8 @@ export function createPoseBlend(){
    return {...world,...state,player:{...world.player,heading:heads.player},boss:{...world.boss,heading:heads.boss},castPose:{...cast},guardianPose:{...guardianPose}};
  }};
 }
-export function getVisualBudget(quality){
- return {Low:{detail:0,particles:0,scale:.6},Medium:{detail:1,particles:0,scale:.8},High:{detail:2,particles:19,scale:1},Ultra:{detail:2,particles:38,scale:1}}[quality]||{detail:2,particles:19,scale:1};
-}
+const VISUAL_BUDGETS=Object.freeze(Object.fromEntries(Object.entries({Low:{detail:0,particles:0,scale:.6},Medium:{detail:1,particles:0,scale:.8},High:{detail:2,particles:19,scale:1},Ultra:{detail:2,particles:38,scale:1}}).map(([name,value])=>[name,Object.freeze(value)])));
+export function getVisualBudget(quality){return Object.hasOwn(VISUAL_BUDGETS,quality)?VISUAL_BUDGETS[quality]:VISUAL_BUDGETS.High;}
 export function renderSize(width,height,dpr,quality){
  const scale=getVisualBudget(quality).scale;
  const w=Math.max(1,Math.round(width*Math.min(2,Math.max(1,dpr||1))*scale)),h=Math.max(1,Math.round(height*Math.min(2,Math.max(1,dpr||1))*scale));

@@ -1,3 +1,4 @@
+import {createPoseClip} from './arena-pose-clip.js';
 // Original procedural fantasy casting animation, independent of study rules.
 const keys=['yaw','lean','roll','lift','armYaw','armPitch','armRoll','elbow','offArm','hip','knee','energy'];
 const zero=Object.freeze(Object.fromEntries(keys.map(k=>[k,0])));
@@ -10,16 +11,16 @@ const stages=[
 ];
 const pose=values=>Object.fromEntries(keys.map((k,i)=>[k,values[i]]));
 export const PLAYER_COMBO=Object.freeze(stages.map(({name,duration,mark,color})=>Object.freeze({name,duration,mark,color})));
-const clamp=(v)=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
-export function playerCastPose(index,progress,{reducedMotion=false}={}){
- const stage=stages[index];if(!stage)return {...zero};
- const p=clamp(progress),peak=stage.mark/stage.duration;
- const prepared=pose(stage.prepare),crest=pose(stage.peak);
+// Construct the original five keyframes once, rather than allocating
+// prepare/crest/settle objects and a frame array on every pose evaluation.
+const clips=Object.freeze(stages.map(stage=>{
+ const peak=stage.mark/stage.duration,prepared=pose(stage.prepare),crest=pose(stage.peak);
  const settle=Object.fromEntries(keys.map(k=>[k,crest[k]*(k==='energy'?.34:k==='lift'?.20:.30)]));
- const frames=[{at:0,value:zero},{at:peak*.40,value:prepared},{at:peak,value:crest},{at:peak+(1-peak)*.42,value:settle},{at:1,value:zero}];
- let i=0;while(i<frames.length-2&&p>frames[i+1].at)i++;
- const a=frames[i],b=frames[i+1],q=clamp((p-a.at)/(b.at-a.at)),t=q*q*(3-2*q);
- const result=Object.fromEntries(keys.map(k=>[k,a.value[k]+(b.value[k]-a.value[k])*t]));
+ return createPoseClip(keys,[{at:0,value:zero},{at:peak*.40,value:prepared},{at:peak,value:crest},{at:peak+(1-peak)*.42,value:settle},{at:1,value:zero}]);
+}));
+export function playerCastPose(index,progress,{reducedMotion=false}={},out={}){
+ const clip=clips[index];
+ const result=clip?clip.sample(progress,out):Object.assign(out,zero);
  if(reducedMotion){result.lift=0;result.roll*=.5;}
  return result;
 }

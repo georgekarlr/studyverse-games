@@ -30,7 +30,7 @@ export function createCharacterRenderer({draw,part,getBudget}){
     if(budget.detail){part(root,'facet','silver',0,1.16,.21,.22,.12,.07,0,0,0,0,.7);part(root,'ring','gold',0,1.53,0,.26,.15,.26,0,0,0,.04,.7);}
     if(budget.detail>1){part(root,'facet','gold',0,.91,.25,.09,.11,.05,0,0,0,.1,.8);part(root,'facet','cyan',0,1.94,.21,.045,.055,.04,0,0,0,.55);}
     for(const side of [-1,1]){
-      const gait=locomotionPose(t,animation.moving,side,gaitOptions);
+      const gait=side===-1?pose:locomotionPose(t,animation.moving,side,gaitOptions);
       const casting=side===1&&(swing||action>.02);
       const shoulder=childJoint(root,{x:side*.37,y:1.49,ry:casting?cast.armYaw:0,rx:gait.arm*(1-action*.75)+(casting?cast.armPitch:cast.offArm)+mobility.arm,rz:side*.20+(casting?cast.armRoll:cast.roll*.5)});
       const elbow=childJoint(shoulder,{y:-.34,rx:gait.elbow*(1-action*.5)+(casting?cast.elbow:0)});
@@ -72,7 +72,7 @@ export function createCharacterRenderer({draw,part,getBudget}){
     for(const side of [-1,1]){
       part(root,'facet',m.core,side*.17,3.57,.46,.09,.065,.06,0,0,0,1.0);
       part(root,'spike','gold',side*.35,3.98,0,.16,.39,.15,0,0,-side*.35,0,.65);
-      const gait=locomotionPose(t,gaitAmount,side,gaitOptions);
+      const gait=side===-1?pose:locomotionPose(t,gaitAmount,side,gaitOptions);
       const arm=childJoint(root,{x:side*1.08,y:2.82,rx:action.arm+gait.arm,rz:side*.20});
       const elbow=childJoint(arm,{y:-.64,rx:gait.elbow*action.elbow});
       part(arm,'shoulder',m.plate,0,0,0,.52,.5,.49,0,0,0,0,.35);

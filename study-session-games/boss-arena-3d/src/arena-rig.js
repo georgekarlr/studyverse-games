@@ -1,8 +1,8 @@
 // Local procedural articulated rigs. Rigid pieces, not imported skinned meshes.
 // Keyframes describe only presentation; game simulation remains authoritative.
 import {multiply,transform} from './math3d.js';
+import {createPoseClip} from './arena-pose-clip.js';
 const clamp=x=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0));
-const cycle=x=>((x%1)+1)%1;
 const walk=[
  {at:0,hip:-.32,knee:.08,elbow:.14},
  {at:.25,hip:0,knee:.48,elbow:.23},
@@ -10,11 +10,8 @@ const walk=[
  {at:.75,hip:0,knee:.16,elbow:.07},
  {at:1,hip:-.32,knee:.08,elbow:.14}
 ];
-export function sampleWalk(phase){
- const p=cycle(Number.isFinite(phase)?phase:0);
- const i=Math.min(walk.length-2,Math.floor(p*4)),a=walk[i],b=walk[i+1],x=clamp((p-a.at)/(b.at-a.at)),u=x*x*(3-2*x);
- return Object.fromEntries(['hip','knee','elbow'].map(k=>[k,a[k]+(b[k]-a[k])*u]));
-}
+const walkClip=createPoseClip(['hip','knee','elbow'],walk.map(({at,...value})=>({at,value})),{loop:true});
+export function sampleWalk(phase,out={}){return walkClip.sample(phase,out);}
 export function locomotionPose(t,moving,side,{guardian=false,reducedMotion=false,gaitPhase=null}={}){
  t=Number.isFinite(t)?t:0;const amount=clamp(moving),phase=(Number.isFinite(gaitPhase)?gaitPhase:t*(guardian?.85:1.4))+(side===1?.5:0);
  const frame=sampleWalk(phase),breath=reducedMotion?0:Math.sin(t*2)*.025;
