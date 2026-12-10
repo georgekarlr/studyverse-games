@@ -5,6 +5,7 @@ import {writeFile} from 'node:fs/promises';
 import {sphere,pillar,ring,disc} from '../study-session-games/boss-arena-3d/src/math3d.js';
 import {createAuthoredMeshes} from '../study-session-games/boss-arena-3d/src/arena-assets.js';
 import {createCelestialVisualMeshes} from '../study-session-games/boss-arena-3d/src/arena-celestial-visuals.js';
+import {buildOrnamentMeshes} from '../study-session-games/boss-arena-3d/src/arena-detail-assets.js';
 import {createCharacterRenderer} from '../study-session-games/boss-arena-3d/src/arena-characters.js';
 function encodeLayouts(layouts,geometry){
  // Portable little-endian BAR1: header, fixed records + ASCII shape key, padded to 4 bytes,
@@ -24,7 +25,7 @@ function encodeLayouts(layouts,geometry){
  const total=16+records.reduce((n,r)=>n+r.raw.length,0);if(total>4*1024*1024)throw Error('Binary exceeds GitHub per-file budget');
  const out=new Uint8Array(total),dv=new DataView(out.buffer);dv.setUint32(0,0x31524142,true);dv.setUint32(4,1,true);dv.setUint32(8,records.length,true);dv.setUint32(12,total,true);let at=16;for(const r of records){out.set(r.raw,at);at+=r.raw.length;}return {out,stats:records.map(({raw,key,...rest})=>rest)};
 }
-const geometry={ball:sphere(),facet:sphere(5,8),column:pillar(),spike:pillar(.02,1,7),ring:ring(),floor:disc(),...createAuthoredMeshes(),...createCelestialVisualMeshes()};
+const geometry={ball:sphere(),facet:sphere(5,8),column:pillar(),spike:pillar(.02,1,7),ring:ring(),floor:disc(),...createAuthoredMeshes(),...createCelestialVisualMeshes(),...buildOrnamentMeshes()};
 function capture(kind,detail,phase,flag){
  const shapes=[],record=shape=>shapes.push(shape);
  const rig=createCharacterRenderer({draw:record,part:(_,shape)=>record(shape),getBudget:()=>({detail})});

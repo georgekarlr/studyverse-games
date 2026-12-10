@@ -82,9 +82,9 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
   }
   const geometry={ball:sphere(),facet:sphere(5,8),column:pillar(),spike:pillar(.02,1,7),ring:ring(),floor:disc(),...authored,...createCelestialVisualMeshes(),...ornaments,particle:sphere(5,8),low_ball:sphere(8,12),low_ring:ring(.09,6,24)};
   const shapes=Object.fromEntries(Object.entries(geometry).map(([id,data])=>[id,mesh(data)]));
-  const lod=createActorLod(),stream=createDetailStream();let resident=null,actorLod='base';
+  const lod=createActorLod(),stream=createDetailStream();let resident=null,failedDetail=null,actorLod='base';
   function releaseDetail(){rigBatch?.evictVariants('high_');for(const key of Object.keys(geometry)){if(!key.startsWith('high_'))continue;const m=shapes[key];if(m){if(boundVao===m.vao)boundVao=null;scope.release(m.vao);scope.release(m.vbo);scope.release(m.ibo);}delete shapes[key];delete geometry[key];}resident=null;}
-  function syncDetail(wanted){stream.select(wanted);const next=stream.view();if(next===resident)return;if(resident)releaseDetail();if(!next)return;try{for(const [id,data] of Object.entries(next)){const key='high_'+id;shapes[key]=mesh(data);geometry[key]=data;}resident=next;}catch{releaseDetail();resident=next;}}
+  function syncDetail(wanted){stream.select(wanted);const next=stream.view();if(!wanted)failedDetail=null;if(next===resident||next&&next===failedDetail)return;if(resident)releaseDetail();if(!next)return;try{for(const [id,data] of Object.entries(next)){const key='high_'+id;shapes[key]=mesh(data);geometry[key]=data;}resident=next;}catch{releaseDetail();failedDetail=next;}}
   try{rigProgram=program(gl,RIG_VERTEX,rigFragment(FRAGMENT));rigBatch=createRigidBatchRenderer(gl,rigProgram,geometry,palette,layoutSource,metrics);}
   catch{if(rigProgram)gl.deleteProgram(rigProgram);rigProgram=null;}
   gl.enable(gl.DEPTH_TEST);
@@ -201,6 +201,8 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);frustum.update(vp);
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);boundVao=null;materialKey='';gl.uniform1i(uniforms.instanced,0);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);
     if(rigBatch&&rigProgram){rigBatch.setQuality(quality);gl.useProgram(rigProgram);detailMap.bind(rigProgram,budget.materialStrength);gl.useProgram(p);}
+    const guardianPhase=world.phase===2||world.phase===3?world.phase:1;
+    if(rigBatch)layoutSource.selectPhase(guardianPhase);
     // Clear color is the entire exterior backdrop: no sky mesh or outside scenery.
     for(const b of batches){if(b.s.detail>budget.detail)continue;if(!frustum.visible(b.bounds)){metrics.cull(b.count||b.fallback.length);continue;}
       if(b.fallback){gl.uniform1i(uniforms.instanced,0);for(const s of b.fallback)draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);continue;}
@@ -213,9 +215,7 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
       if(o){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);if(hide)continue;}
       drawOrdered(group.commands[budget.detail],true,'environment');
     }
-    const guardianPhase=world.phase===2||world.phase===3?world.phase:1;
-    if(rigBatch)layoutSource.selectPhase(guardianPhase);
-    const activeKeys=new Set(['hero','guardian']);for(const f of world.summons||[])activeKeys.add(f);lod.begin(activeKeys);
+    const activeKeys=new Set(['hero','guardian']);for(const f of world.summons||[])activeKeys.add(f.id??f);lod.begin(activeKeys);
     const guardianLod=lod.choose('guardian',boss,eye,h,quality,4.2),heroLod=lod.choose('hero',player,eye,h,quality,2.2);
     captureOpaque(()=>guardian(boss,t,!settings.eligible,world),guardianLod==='base'?guardianPhase:null,guardianLod);
     captureOpaque(()=>hero(player,t,world),heroLod==='base'?'hero':null,heroLod);
@@ -230,7 +230,7 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
     // Charging crystals remain above the guardian, never on the floor.
     if(showAegis&&!aegis.active){const count=world.reducedMotion?2:3;for(let i=0;i<count;i++){const a=i*2*Math.PI/count+(world.reducedMotion?0:t*.65),r=1.05-.32*aegis.progress;draw('crystal',transform(boss.x+Math.cos(a)*r,4.25,boss.z+Math.sin(a)*r,.10,.17+.14*aegis.progress,.10,a),'ivory',.20+.45*aegis.progress);}}
     });
-    for(const f of world.summons||[]){const level=lod.choose(f,f,eye,h,quality,1.8);captureOpaque(()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:budget.detail}),null,level);}
+    for(const f of world.summons||[]){const level=lod.choose(f.id??f,f,eye,h,quality,1.8);captureOpaque(()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:budget.detail}),null,level);}
     captureOpaque(()=>{
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),w.id==='convergence'?'gold':'purple',1.2);}
     renderRadiance({world,draw,detail:budget.detail});
@@ -259,10 +259,14 @@ export function createScene(canvas,onLost,onContext=()=>{}){
  let authored=createAuthoredMeshes(),ornaments=buildOrnamentMeshes(),materialBytes=null,renderer=createRenderer(canvas,authored,layoutSource,ornaments,materialBytes),disposed=false,lost=false;
  const assetAbort=new AbortController();
  // Start immediately with exact procedural geometry; validated equivalent assets feed future layouts and restoration.
- void loadRigidMeshLibrary(authored,assetAbort.signal).then(meshes=>{if(!disposed&&meshes){authored=meshes;renderer?.useAuthoredMeshes(meshes);}}).catch(()=>{});
- // Identical baked geometry replaces CPU-side source for subsequent rigid layouts and context restoration.
- void loadOrnamentMeshes(assetAbort.signal).then(meshes=>{if(!disposed&&meshes&&ornamentMeshesMatch(ornaments,meshes)){ornaments=meshes;renderer?.useOrnamentMeshes(meshes);}}).catch(()=>{});
- void readMaterialDetail(assetAbort.signal).then(bytes=>{if(!disposed&&bytes){materialBytes=bytes;renderer?.useMaterialDetail(bytes);}}).catch(()=>{});
+ void (async()=>{
+  // Prioritize materials, then read the equivalent geometry libraries sequentially.
+  try{const bytes=await readMaterialDetail(assetAbort.signal);if(!disposed&&bytes){materialBytes=bytes;renderer?.useMaterialDetail(bytes);}}catch{}
+  if(disposed)return;
+  try{const meshes=await loadRigidMeshLibrary(authored,assetAbort.signal);if(!disposed&&meshes){authored=meshes;renderer?.useAuthoredMeshes(meshes);}}catch{}
+  if(disposed)return;
+  try{const meshes=await loadOrnamentMeshes(assetAbort.signal);if(!disposed&&meshes&&ornamentMeshesMatch(ornaments,meshes)){ornaments=meshes;renderer?.useOrnamentMeshes(meshes);}}catch{}
+ })();
  const lose=e=>{e.preventDefault();if(disposed||lost)return;lost=true;renderer?.dispose({lost:true});renderer=null;onContext(true);};
  const restore=()=>{if(disposed||!lost)return;try{renderer=createRenderer(canvas,authored,layoutSource,ornaments,materialBytes);lost=false;onContext(false);}catch(e){onLost(e instanceof Error?e.message:'Arena graphics could not recover.');}};
  canvas.addEventListener('webglcontextlost',lose);canvas.addEventListener('webglcontextrestored',restore);
