@@ -17,6 +17,8 @@ import {createGpuPerformance} from './arena-gpu-performance.js';
 import {createFrustum,sceneryBounds} from './arena-visibility.js';
 import {buildOrnamentMeshes,loadOrnamentMeshes,ornamentMeshesMatch} from './arena-detail-assets.js';
 import {createMaterialDetail,readMaterialDetail} from './arena-material-atlas.js';
+import {createActorLod} from './arena-mesh-lod.js';
+import {createDetailStream} from './arena-detail-stream.js';
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -35,7 +37,7 @@ precision highp float;
 in vec3 world,n,local;
 uniform vec3 eye,color;
 uniform float glow,metal,ground,opacity;
-uniform sampler2D detailMap;
+uniform highp sampler2DArray detailMap;
 uniform float detailStrength;
 out vec4 frag;
 void main(){
@@ -47,7 +49,7 @@ void main(){
  vec3 samplePos=ground>.5?world:local;
  float grain=.5+.5*sin(samplePos.x*11.7+sin(samplePos.z*7.1))*cos(samplePos.y*12.3+samplePos.z*9.2);
  base*=mix(.90,1.06,grain*(1.-metal*.75));
- if(detailStrength>0. && opacity>=1.){vec2 uv=ground>.5?world.xz*.46:vec2(local.x+local.z*.57,local.y-local.z*.43)*.75;float d=texture(detailMap,uv).r-.5;base*=1.+d*detailStrength;}
+ if(detailStrength>0. && opacity>=1.){vec2 uv=ground>.5?world.xz*.46:vec2(local.x+local.z*.57,local.y-local.z*.43)*.75;float layer=ground>.5?0.:metal>.55?1.:glow>.3?2.:3.;float d=texture(detailMap,vec3(uv,layer)).r-.5;base*=1.+d*detailStrength;}
  if(ground>.5){vec2 grid=abs(fract(world.xz*.65-.5)-.5)/max(fwidth(world.xz*.65),vec2(.001));float seam=1.-min(min(grid.x,grid.y),1.);base*=.91+.09*sin(world.x*5.3)*cos(world.z*5.7);base=mix(base,base*.57,seam*.65);float inlay=.5+.5*cos(world.x*.73+world.z*.73);base=mix(base,base*vec3(1.06,.99,.84),inlay*.25);base+=vec3(.05,.06,.09)*pow(max(0.,dot(normal,v)),3.);}
  float bounce=max(0.,dot(normal,normalize(vec3(.65,.40,-.75))));
  vec3 lit=base*(.35+.68*d)+base*vec3(.20,.28,.45)*bounce+vec3(.40,.61,1.)*rim*.24+vec3(1.,.87,.64)*spec*(.13+metal*.61)+color*glow;
@@ -71,15 +73,18 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
   const detailMap=createMaterialDetail(gl,scope);detailMap.upload(materialBytes);
   const normalModel=new Float32Array(9);
   function mesh(data){
-    const vao=scope.vertexArray(),vbo=scope.buffer(),ibo=scope.buffer();
+    let vao,vbo,ibo;try{vao=scope.vertexArray();vbo=scope.buffer();ibo=scope.buffer();
     gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data.vertices,gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
     gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,data.indices,gl.STATIC_DRAW);
-    assertGpuUpload(gl,'Arena base mesh');gl.bindVertexArray(null);return {vao,vbo,ibo,count:data.indices.length};
+    assertGpuUpload(gl,'Arena base mesh');return {vao,vbo,ibo,count:data.indices.length};}catch(error){scope.release(vao);scope.release(vbo);scope.release(ibo);throw error;}finally{gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);}
   }
-  const geometry={ball:sphere(),facet:sphere(5,8),column:pillar(),spike:pillar(.02,1,7),ring:ring(),floor:disc(),...authored,...createCelestialVisualMeshes(),...ornaments,particle:sphere(5,8)};
+  const geometry={ball:sphere(),facet:sphere(5,8),column:pillar(),spike:pillar(.02,1,7),ring:ring(),floor:disc(),...authored,...createCelestialVisualMeshes(),...ornaments,particle:sphere(5,8),low_ball:sphere(8,12),low_ring:ring(.09,6,24)};
   const shapes=Object.fromEntries(Object.entries(geometry).map(([id,data])=>[id,mesh(data)]));
+  const lod=createActorLod(),stream=createDetailStream();let resident=null,actorLod='base';
+  function releaseDetail(){rigBatch?.evictVariants('high_');for(const key of Object.keys(geometry)){if(!key.startsWith('high_'))continue;const m=shapes[key];if(m){if(boundVao===m.vao)boundVao=null;scope.release(m.vao);scope.release(m.vbo);scope.release(m.ibo);}delete shapes[key];delete geometry[key];}resident=null;}
+  function syncDetail(wanted){stream.select(wanted);const next=stream.view();if(next===resident)return;if(resident)releaseDetail();if(!next)return;try{for(const [id,data] of Object.entries(next)){const key='high_'+id;shapes[key]=mesh(data);geometry[key]=data;}resident=next;}catch{releaseDetail();resident=next;}}
   try{rigProgram=program(gl,RIG_VERTEX,rigFragment(FRAGMENT));rigBatch=createRigidBatchRenderer(gl,rigProgram,geometry,palette,layoutSource,metrics);}
   catch{if(rigProgram)gl.deleteProgram(rigProgram);rigProgram=null;}
   gl.enable(gl.DEPTH_TEST);
@@ -93,6 +98,7 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
   }
   let collected=null;
   function draw(shape,base,color,glow=0,metal=.2,ground=0,opacity=1){
+    const variant=actorLod+'_'+shape;if(actorLod!=='base'&&shapes[variant])shape=variant;
     if(collected){const i=collected.length,c=i<commandPool.length?commandPool[i]:{};Object.assign(c,{shape,base,color,glow,metal,ground,opacity});if(i<192)commandPool[i]=c;collected.push(c);return;}
     const m=shapes[shape];gl.uniformMatrix4fv(uniforms.model,false,base);
     // Cofactor columns, divided by determinant, once per draw rather than per vertex.
@@ -147,11 +153,14 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
   // One reusable capture buffer; bound opaque batches so variable visual counts
   // cannot grow GPU layouts without limit. No transparent passes enter this path.
   const actorCommands=[],commandPool=[];
-  function captureOpaque(renderGroup,assetGroup=null){
+  function captureOpaque(renderGroup,assetGroup=null,level='base'){
+    actorLod=level;
+    try{
     if(!rigBatch){renderGroup();return;}
     actorCommands.length=0;collected=actorCommands;try{renderGroup();}finally{collected=null;}
     for(let i=0;i<actorCommands.length;i+=96)drawOrdered(i===0&&actorCommands.length<=96?actorCommands:actorCommands.slice(i,i+96),false,assetGroup);
     actorCommands.length=0;
+    }finally{actorLod='base';}
   }
   // Same mesh and same material for all ambient particles: reuse the original
   // ball geometry and stream only model transforms, not duplicate vertices.
@@ -180,7 +189,7 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
     gl.uniform1i(uniforms.instanced,0);
   }
   function render(world,settings){
-    quality=settings.quality;budget=getVisualBudget(quality);
+    quality=settings.quality;budget=getVisualBudget(quality);syncDetail(quality==='High'||quality==='Ultra');detailMap.setEnabled(quality==='High'||quality==='Ultra');
     const {w,h}=renderSize(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,quality,settings.resolutionScale);
     metrics.begin();try{
     world=poses.update(world,world.t-lastTime);
@@ -202,12 +211,14 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
       if(!frustum.visible(group.bounds)){metrics.cull(group.props.length);continue;}
       const o=group.obstruction;
       if(o){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);if(hide)continue;}
-      drawOrdered(group.commands[budget.detail],true);
+      drawOrdered(group.commands[budget.detail],true,'environment');
     }
     const guardianPhase=world.phase===2||world.phase===3?world.phase:1;
     if(rigBatch)layoutSource.selectPhase(guardianPhase);
-    captureOpaque(()=>guardian(boss,t,!settings.eligible,world),guardianPhase);
-    captureOpaque(()=>hero(player,t,world),'hero');
+    const activeKeys=new Set(['hero','guardian']);for(const f of world.summons||[])activeKeys.add(f);lod.begin(activeKeys);
+    const guardianLod=lod.choose('guardian',boss,eye,h,quality,4.2),heroLod=lod.choose('hero',player,eye,h,quality,2.2);
+    captureOpaque(()=>guardian(boss,t,!settings.eligible,world),guardianLod==='base'?guardianPhase:null,guardianLod);
+    captureOpaque(()=>hero(player,t,world),heroLod==='base'?'hero':null,heroLod);
     const ga=world.guardianAction,magicColor=world.phase===3?'gold':world.phase===2?'violet':[1,.38,.08],magicAccent=world.phase===3?'ivory':world.phase===2?'ice':[1,.85,.30];
     const aegis=world.guardianAegis,showAegis=Boolean(aegis)&&settings.phase!=='victory';
     captureOpaque(()=>{
@@ -219,7 +230,7 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
     // Charging crystals remain above the guardian, never on the floor.
     if(showAegis&&!aegis.active){const count=world.reducedMotion?2:3;for(let i=0;i<count;i++){const a=i*2*Math.PI/count+(world.reducedMotion?0:t*.65),r=1.05-.32*aegis.progress;draw('crystal',transform(boss.x+Math.cos(a)*r,4.25,boss.z+Math.sin(a)*r,.10,.17+.14*aegis.progress,.10,a),'ivory',.20+.45*aegis.progress);}}
     });
-    for(const f of world.summons||[])captureOpaque(()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:budget.detail}));
+    for(const f of world.summons||[]){const level=lod.choose(f,f,eye,h,quality,1.8);captureOpaque(()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:budget.detail}),null,level);}
     captureOpaque(()=>{
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),w.id==='convergence'?'gold':'purple',1.2);}
     renderRadiance({world,draw,detail:budget.detail});
@@ -235,10 +246,10 @@ function createRenderer(canvas,authored,layoutSource,ornaments,materialBytes){
       try{for(const d of domes)draw('ball',transform(d.x,d.y,d.z,d.sx,d.sy,d.sz),d.color,d.glow,.12,0,d.alpha);}
       finally{gl.depthMask(true);gl.disable(gl.BLEND);}
     }
-    }finally{metrics.end({width:w,height:h,quality,layoutBytes:rigBatch?.cacheBytes()??0});}
+    }finally{metrics.end({width:w,height:h,quality,layoutBytes:rigBatch?.cacheBytes()??0,detailResident:Boolean(resident)});}
   }
   let closed=false;
-  return {render,performance:metrics.view,useMaterialDetail(bytes){if(!closed)detailMap.upload(bytes);},useOrnamentMeshes(next){if(!closed)Object.assign(geometry,next);},useAuthoredMeshes(next){if(!closed)Object.assign(geometry,next);},dispose({lost=false}={}){if(closed)return;closed=true;metrics.dispose(lost);rigBatch?.dispose({lost});rigBatch=null;commandPool.length=0;actorCommands.length=0;scope.dispose({lost});}};
+  return {render,performance:metrics.view,useMaterialDetail(bytes){if(!closed)detailMap.upload(bytes);},useOrnamentMeshes(next){if(!closed)Object.assign(geometry,next);},useAuthoredMeshes(next){if(!closed)Object.assign(geometry,next);},dispose({lost=false}={}){if(closed)return;closed=true;stream.dispose();metrics.dispose(lost);rigBatch?.dispose({lost});rigBatch=null;commandPool.length=0;actorCommands.length=0;scope.dispose({lost});}};
   }catch(error){metrics.dispose();rigBatch?.dispose();scope.dispose();throw error;}
 }
 
