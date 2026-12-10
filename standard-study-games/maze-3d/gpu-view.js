@@ -103,7 +103,7 @@ function makeBackend(gl){
    gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,used);
   }
   function evict(name,group){meshGroups.delete(name);meshBytes-=group.bytes;release(group.vao);release(group.vertex);release(group.index);}
-  function syncAssets(next){if(next!==assetState){assetState=next;blocked.clear();textureWanted=false;}}
+  function syncAssets(next){if(next===assetState)return;if(next?.model!==assetState?.model)blocked.clear();if(next?.surface!==assetState?.surface)textureWanted=false;assetState=next;}
   function updateTexture(){
    const surface=assetState?.surface,wanted=Boolean(quality.texture&&surface);if(wanted===textureWanted)return;textureWanted=wanted;detailReady=false;
    // Release the complete detailed allocation, including all mip levels.
@@ -162,7 +162,7 @@ export function createGpuView(overlay){
  function remove(){if(canvas){canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',restored);canvas.remove();canvas=null;}}
  function hide(){if(canvas)canvas.style.display='none';}
  function lost(e){e.preventDefault();backend?.dispose(true);backend=null;hide();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
- function restored(){if(closed||failed||!gl)return;try{backend=makeBackend(gl);reported=false;}catch{failed=true;hide();}}
+ function restored(){if(closed||failed||!gl)return;try{backend=makeBackend(gl);reported=false;}catch{fail();}}
  function fail(){if(failed)return;failed=true;assets.dispose();backend?.dispose(Boolean(gl?.isContextLost?.()));backend=null;hide();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
  try{
   if(!overlay.parentNode)throw Error('Missing graphics surface.');
@@ -173,9 +173,9 @@ export function createGpuView(overlay){
   gl=canvas.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'});
   if(!gl||typeof gl.drawArraysInstanced!=='function')throw Error('WebGL2 unavailable.');
   backend=makeBackend(gl);canvas.addEventListener('webglcontextlost',lost);canvas.addEventListener('webglcontextrestored',restored);
- }catch{failed=true;backend?.dispose();backend=null;remove();}
+ }catch{failed=true;backend?.dispose();backend=null;remove();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
  function begin(matrix,background){
-  settings=graphics.frame();if(closed||failed||!backend||gl.isContextLost()){hide();graphics.publish({renderer:'Canvas2D'});return false;}
+  if(closed)return false;settings=graphics.frame();if(failed||!backend||gl.isContextLost()){hide();graphics.publish({renderer:'Canvas2D'});return false;}
   try{const w=Math.max(1,Math.round(overlay.width*settings.scale)),h=Math.max(1,Math.round(overlay.height*settings.scale));if(!overlay.width||!overlay.height)return false;if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;assets.request();backend.syncAssets(assets.view());backend.begin(matrix,background,settings);canvas.style.display='block';return true;}catch{fail();return false;}
  }
  return {begin,quality:()=>settings,motion:t=>assets.motion(t),box(...a){backend?.box(...a);},polygon(...a){backend?.polygon(...a);},end(){if(!backend||gl.isContextLost()){hide();return false;}try{const stats=backend.end();if(gl.isContextLost()){hide();return false;}if(!reported){reported=true;if(gl.getError()!==gl.NO_ERROR){fail();return false;}}graphics.publish({...stats,renderer:'WebGL 2',scale:settings.scale});return true;}catch{fail();return false;}},dispose(){if(closed)return;closed=true;graphics.dispose();assets.dispose();backend?.dispose(Boolean(gl?.isContextLost?.()));backend=null;remove();}};

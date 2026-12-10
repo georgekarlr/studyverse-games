@@ -190,7 +190,8 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){releaseAll();lot.setPaused(true);}
   else if(!dialog.isOpen())lot.setPaused(false);
 });
-window.addEventListener('pagehide',event=>{releaseAll();if(event.persisted)lot.lock();else lot.dispose();});
+window.addEventListener('pagehide',event=>{releaseAll();if(event.persisted)lot.setPaused(true);else lot.dispose();});
+window.addEventListener('pageshow',event=>{if(event.persisted&&!document.hidden&&!dialog.isOpen())lot.setPaused(false);});
 
 const sdk=window.GameSDK?.module;
 if(sdk)void start(createModuleSession(sdk));

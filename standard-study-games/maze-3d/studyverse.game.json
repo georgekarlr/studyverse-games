@@ -1,0 +1,11 @@
+{
+  "name": "Maze Quest 3D",
+  "bundle_name": "Standard Study Games 3D",
+  "description": "Explore a maze and explicitly confirm your selected answer gate.",
+  "game_type": "standard_study",
+  "framework": "vanilla",
+  "supported_types": [
+    "multiple_choice"
+  ],
+  "entry_file": "index.html"
+}

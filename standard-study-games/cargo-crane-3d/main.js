@@ -112,7 +112,7 @@ async function start(){
   }
   function keyup(e){if(typeof e.key==='string')heldKeys.delete(e.key.toLowerCase());}
   window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);
-  function pageHide(event){stopHold();if(!event.persisted)scene.dispose();}
+  function pageHide(event){stopHold();lastTime=null;if(!event.persisted)scene.dispose();}
   window.addEventListener('blur',stopHold);window.addEventListener('pagehide',pageHide);document.addEventListener('visibilitychange',stopHold);
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(fit):null;
   if(observer)observer.observe(field);else window.addEventListener('resize',fit);

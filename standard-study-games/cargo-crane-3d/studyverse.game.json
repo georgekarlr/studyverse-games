@@ -1,0 +1,11 @@
+{
+  "name": "Cargo Crane 3D",
+  "bundle_name": "Standard Study Games 3D",
+  "description": "Operate a crane and deliver cargo to matching answer bays.",
+  "game_type": "standard_study",
+  "framework": "vanilla",
+  "supported_types": [
+    "matching"
+  ],
+  "entry_file": "index.html"
+}

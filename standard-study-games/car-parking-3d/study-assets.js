@@ -51,15 +51,15 @@ async function read(path,limit,signal){
  const api=window.StudyVerseAssets;if(!api||typeof api.readArrayBuffer!=='function'||signal.aborted)return null;
  if(typeof api.has==='function'&&!api.has(path))return null;
  const meta=api.getMetadata?.(path);if(meta&&(!Number.isSafeInteger(meta.byteLength)||meta.byteLength<1||meta.byteLength>limit))return null;
- const value=await api.readArrayBuffer(path,{signal});return !signal.aborted&&value instanceof ArrayBuffer&&value.byteLength<=limit?value:null;
+ const value=await api.readArrayBuffer(path,{signal});if(signal.aborted||!(value instanceof ArrayBuffer)||value.byteLength>limit||value.byteLength===0)return null;if(meta&&value.byteLength!==meta.byteLength)return null;return value;
 }
 export function createStudyAssetSource(){
  let closed=false,controller=null,state=null,attempted=false;
- return {request(){if(closed||attempted)return;attempted=true;controller=new AbortController();const signal=controller.signal;
+ return {request(){if(closed||attempted)return;attempted=true;try{controller=new AbortController();}catch{return;}const signal=controller.signal;
   void (async()=>{let model=null,surface=null;
    try{const b=await read(MODEL,MAX_MODEL,signal);if(b)model=decodeStudyModel(b);}catch{}
-   if(signal.aborted)return;
+   if(closed||signal.aborted)return;if(model)state={model,surface:null};
    try{const b=await read(DETAIL,512*1024,signal);if(b)surface=decodeSurfacePack(b);}catch{}
-   if(!closed&&!signal.aborted)state={model,surface};
+   if(!closed&&!signal.aborted&&surface)state={model,surface};
   })();},view:()=>state,motion:t=>sampleMotion(state?.surface?.curve,t),dispose(){closed=true;controller?.abort();controller=null;state=null;}};
 }
