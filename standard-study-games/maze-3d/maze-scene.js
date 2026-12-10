@@ -38,5 +38,5 @@ export function createMazeScene(canvas){
     }
     view.end();
   }
-  draw.resetMotion=()=>{pose=null;clock=0;};return draw;
+  draw.resetMotion=()=>{pose=null;clock=0;};draw.dispose=()=>view.dispose();return draw;
 }

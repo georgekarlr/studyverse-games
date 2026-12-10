@@ -31,7 +31,7 @@ uniform mat4 vp;
 out vec4 color;
 void main(){color=rgba;gl_Position=vp*vec4(position,1.);}`;
 const FRAGMENT_BOX=`#version 300 es
-precision mediump float;
+precision highp float;
 in vec3 color;
 in vec3 n;
 out vec4 frag;
@@ -40,7 +40,7 @@ void main(){
  frag=vec4(color*light,1.);
 }`;
 const FRAGMENT_POLY=`#version 300 es
-precision mediump float;
+precision highp float;
 in vec4 color;
 out vec4 frag;
 void main(){frag=color;}`;
@@ -125,7 +125,7 @@ export function createGpuView(overlay){
  function remove(){if(canvas){canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',restored);canvas.remove();canvas=null;}}
  function hide(){if(canvas)canvas.style.display='none';}
  function lost(e){e.preventDefault();backend?.dispose(true);backend=null;hide();}
- function restored(){if(closed||failed||!gl)return;try{backend=makeBackend(gl);}catch{failed=true;hide();}}
+ function restored(){if(closed||failed||!gl)return;try{backend=makeBackend(gl);reported=false;}catch{failed=true;hide();}}
  function fail(){if(failed)return;failed=true;backend?.dispose(Boolean(gl?.isContextLost?.()));backend=null;hide();}
  try{
   if(!overlay.parentNode)throw Error('Missing graphics surface.');

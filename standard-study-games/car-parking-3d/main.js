@@ -190,7 +190,7 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){releaseAll();lot.setPaused(true);}
   else if(!dialog.isOpen())lot.setPaused(false);
 });
-window.addEventListener('pagehide',()=>{releaseAll();lot.lock();});
+window.addEventListener('pagehide',event=>{releaseAll();if(event.persisted)lot.lock();else lot.dispose();});
 
 const sdk=window.GameSDK?.module;
 if(sdk)void start(createModuleSession(sdk));
