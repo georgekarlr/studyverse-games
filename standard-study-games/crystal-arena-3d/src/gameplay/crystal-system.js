@@ -1,28 +1,64 @@
 import {distance,CORE_RADIUS,INTERACT_RADIUS,boundPoint} from './arena-layout.js';
-// All selection derives from ownership. A crystal always exists exactly once.
+// The only authority for crystal locations, ownership and the academic selection.
+const DROP_PROTECTION=.35,MIN_SEPARATION=.82;
+const copy=c=>c?{...c}:null;
 export function createCrystalSystem(options,layout){
- const crystals=options.map((o,i)=>({...o,...layout.spawns[i],owner:'world'}));
- let revision=0;
- const carried=()=>crystals.find(c=>c.owner==='player')||null;
- const selected=()=>crystals.filter(c=>c.owner==='core');
- const snapshot=()=>selected().map(c=>c.id);
+ const crystals=options.map((o,i)=>({...o,...layout.spawns[i],owner:'world',slot:i,availableAt:0}));
+ let revision=0,clock=0;
+ const held=()=>crystals.find(c=>c.owner==='player')||null;
+ const core=()=>crystals.filter(c=>c.owner==='core');
+ const snapshot=()=>core().map(c=>c.id);
  const atCore=p=>Math.hypot(p.x,p.z)<=CORE_RADIUS+.35;
- function nearest(p){let result=null,best=INTERACT_RADIUS;for(const c of crystals){if(c.owner!=='world')continue;const d=distance(p,c);if(d<=best){best=d;result=c;}}return result;}
- function interaction(p){const held=carried();return held?(atCore(p)?'deposit':null):(nearest(p)?'pickup':atCore(p)&&selected().length?'manage':null);}
+ function nearestWorld(p){let result=null,best=INTERACT_RADIUS;for(const c of crystals){if(c.owner!=='world'||c.availableAt>clock)continue;const d=distance(p,c);if(d<best||d===best&&!result){best=d;result=c;}}return result;}
+ function target(p){
+  const carried=held();
+  if(carried)return {kind:atCore(p)?'deposit':'drop',id:carried.id,letter:carried.letter};
+  const next=nearestWorld(p);
+  if(next)return {kind:'pickup',id:next.id,letter:next.letter};
+  if(atCore(p)&&core().length)return {kind:'manage'};
+  return null;
+ }
+ function interaction(p){return target(p)?.kind||null;}
+ function transfer(c,owner,pos=null,delay=0){
+  if(pos){c.x=pos.x;c.z=pos.z;}c.owner=owner;c.availableAt=clock+delay;revision++;
+  return {id:c.id,letter:c.letter,owner};
+ }
+ // Pick a legal, separate ground position close to the requested location.
+ // Candidate sampling is bounded; even a crowded arena retains every crystal.
+ function groundPoint(p,ignore){
+  const max=layout.waveRadius-.36,min=CORE_RADIUS+.75;
+  let origin=boundPoint({x:Number.isFinite(p.x)?p.x:0,z:Number.isFinite(p.z)?p.z:0},max);
+  const d=Math.hypot(origin.x,origin.z);if(d<min){const a=d>.001?Math.atan2(origin.z,origin.x):0;origin={x:Math.cos(a)*min,z:Math.sin(a)*min};}
+  const others=crystals.filter(c=>c!==ignore&&c.owner==='world');
+  const legal=q=>Math.hypot(q.x,q.z)>=min-.00001&&Math.hypot(q.x,q.z)<=max+.00001;
+  const clearance=q=>others.reduce((m,c)=>Math.min(m,distance(q,c)),Infinity);
+  let best=origin,space=clearance(origin);
+  if(space>=MIN_SEPARATION)return origin;
+  for(let ring=1;ring<=4;ring++)for(let i=0;i<12;i++){
+   const a=i*Math.PI/6,q={x:origin.x+Math.cos(a)*ring*.55,z:origin.z+Math.sin(a)*ring*.55};
+   if(!legal(q))continue;const c=clearance(q);if(c>=MIN_SEPARATION)return q;if(c>space){space=c;best=q;}
+  }
+  for(const q of layout.relocation){if(!legal(q))continue;const c=clearance(q);if(c>=MIN_SEPARATION)return {...q};if(c>space){space=c;best=q;}}
+  return {...best};
+ }
  function interact(p){
-  const kind=interaction(p),held=carried();
-  if(kind==='deposit'){held.owner='core';revision++;return {kind,letter:held.letter};}
-  if(kind==='pickup'){const c=nearest(p);c.owner='player';revision++;return {kind,letter:c.letter};}
-  return {kind};
+  const t=target(p);if(!t)return {kind:null};
+  if(t.kind==='manage')return t;
+  const c=crystals.find(v=>v.id===t.id);
+  if(t.kind==='deposit'){transfer(c,'core');return t;}
+  if(t.kind==='pickup'){transfer(c,'player');return t;}
+  if(t.kind==='drop'){drop(p);return t;}
+  return {kind:null};
  }
  function withdraw(id,p){
-  if(carried()||!atCore(p))return false;
-  const c=crystals.find(c=>c.id===id&&c.owner==='core');if(!c)return false;c.owner='player';revision++;return true;
+  if(held()||!atCore(p))return false;
+  const c=crystals.find(c=>c.id===id&&c.owner==='core');if(!c)return false;transfer(c,'player');return true;
  }
  function drop(p){
-  const c=carried();if(!c)return null;
-  Object.assign(c,boundPoint(p,layout.waveRadius-.3),{owner:'world'});revision++;return c.letter;
+  const c=held();if(!c)return null;
+  transfer(c,'world',groundPoint(p,c),DROP_PROTECTION);return c.letter;
  }
- return {carried,selected,snapshot,atCore,nearest,interaction,interact,withdraw,drop,revision:()=>revision,
-  view:()=>crystals.map(c=>({...c}))};
+ function tick(dt){if(Number.isFinite(dt)&&dt>0)clock+=dt;}
+ return {carried:()=>copy(held()),selected:()=>core().map(copy),snapshot,atCore,nearest:p=>copy(nearestWorld(p)),interaction,target,interact,withdraw,drop,tick,
+  revision:()=>revision,view:()=>crystals.map(c=>({...c,pickupReady:c.owner==='world'&&c.availableAt<=clock}))};
 }

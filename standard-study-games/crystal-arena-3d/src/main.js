@@ -17,8 +17,9 @@ function openQuestion(){if(item)dialogs.question(item,state);}
 function useSkill(kind){if(!state?.active()||!state.useSkill(kind))return;controller?.invalidate();hud.render(state);}
 function select(){
  if(!state?.active())return;const result=state.crystals.interact(state.player);
- if(result.kind==='pickup')hud.announce('Carrying crystal '+result.letter+'. Bring it to the core.');
+ if(result.kind==='pickup')hud.announce('Carrying '+result.letter+' · Reach the core to deposit.');
  else if(result.kind==='deposit')hud.announce('Crystal '+result.letter+' selected.');
+ else if(result.kind==='drop')hud.announce('Crystal '+result.letter+' placed down.');
  else if(result.kind==='manage')dialogs.collection(state);
  hud.render(state);
 }

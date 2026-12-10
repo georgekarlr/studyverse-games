@@ -23,7 +23,7 @@ export function createTemple(layout){
  add('ring','ice',0,.77,0,.9,.16,.9,0,.4,.3,3);
  return commands;
 }
-export function dynamicScene(view,reduced=false){
+export function dynamicScene(view,reduced=false,crystalVisuals=[]){
  const c=[],add=(...a)=>c.push(cmd(...a)),p=view.player,a=p.heading;
  const pose=playerPose(p,reduced),held=view.crystals.some(c=>c.owner==='player');
  const actor=(mesh,color,dx,y,dz,sx,sy,sz,glow=0,metal=.3,pitch=0)=>add(mesh,color,p.x+dx*Math.cos(a)+dz*Math.sin(a),y+pose.body,p.z-dx*Math.sin(a)+dz*Math.cos(a),sx,sy,sz,a,glow,metal,2,pitch);
@@ -45,12 +45,16 @@ export function dynamicScene(view,reduced=false){
  add('guardianCrown','gold',guardian.x,2.11,guardian.z,.38,.45,.34,0,0,.7,2);
  add('crystal','ice',guardian.x,1.35,guardian.z+.42,.17,.28,.09,0,.7,.35,3);
  for(const side of [-1,1])add('shoulder','gold',guardian.x+side*.77,1.42,guardian.z,.27,.3,.34,0,0,.6,2);
- const selected=view.crystals.filter(c=>c.owner==='core');
- for(const crystal of view.crystals){
-  if(crystal.owner==='world'){add('plinth','slate',crystal.x,.1,crystal.z,.33,.1,.33,0,0,.2,0);add('crystal','ice',crystal.x,.68,crystal.z,.26,.5,.26,0,.52,.28,3);}
-  else if(crystal.owner==='player')actor('crystal','ice',.36,1.02,.26,.18,.33,.18,.65,.3);
+ const target=view.interaction;
+ for(const crystal of crystalVisuals){
+  const aimed=target?.kind==='pickup'&&target.id===crystal.id;
+  if(crystal.owner==='world'){
+   const ground=view.crystals[crystal.slot];add('plinth','slate',ground.x,.1,ground.z,.33,.1,.33,0,0,.2,0);
+   if(aimed)add('ring','ice',ground.x,.025,ground.z,.65,.34,.65,0,.95,.3,3);
+   else if(!crystal.pickupReady)add('ring','gold',ground.x,.025,ground.z,.46,.24,.46,0,.50,.3,1);
+  }
+  add('crystal','ice',crystal.x,crystal.y,crystal.z,crystal.sx,crystal.sy,crystal.sz,crystal.angle,aimed?.9:.55,.30,3);
  }
- // Selected crystals are represented by visible slots on concentric rings, not duplicate world objects.
- for(let i=0;i<selected.length;i++){const ring=Math.floor(i/12),n=Math.min(12,selected.length-ring*12),t=(i%12)*Math.PI*2/n,rr=.83+ring*.22;add('crystal','ice',Math.cos(t)*rr,.38+ring*.10,Math.sin(t)*rr,.09,.18,.09,0,.55,.3,3);}
+ if(target?.kind==='deposit'||target?.kind==='manage')add('ring','ice',0,.045,0,1.94,.28,1.94,0,.9,.3,3);
  return c;
 }
