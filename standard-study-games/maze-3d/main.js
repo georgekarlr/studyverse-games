@@ -28,6 +28,7 @@ function buildWorld(seed){
 const pageSize=4;
 let cameraCols=9,cameraRows=9;
 const compass=["NW","NE","SW","SE"];
+import {setText,setMeter,setPressed,setTone} from './hud-view.js';
 const get=id=>document.querySelector('#'+id);
 const ui={game:get('game-screen'),probe:get('viewport-probe'),field:get('maze-field'),canvas:get('maze-world'),options:get('options'),question:get('question'),progress:get('progress'),status:get('status'),play:get('play-area'),page:get('page-info'),modal:get('question-modal'),info:get('info'),close:get('close-question'),resume:get('resume'),confirm:get('confirm'),previous:get('previous'),next:get('next'),reset:get('reset'),exit:get('exit'),map:get('map'),mapModal:get('map-modal'),mapView:get('map-view'),mapClose:get('close-map'),mapResume:get('map-resume'),newMaze:get('new-maze')};
 const directions=[
@@ -289,7 +290,7 @@ function paintOptions(){
  for(let i=0;i<optionRows.length;i++){
   const row=optionRows[i],option=active[i],tracked=option&&option.id===targetId;
   row.hidden=!option;setDisabled(row,!option||phase!=='playing'||overlay!=='question');
-  updateClass(row,tracked?'option selected':'option');
+  updateClass(row,tracked?'option selected':'option');setPressed(row,tracked);
   updateText(row,option?(tracked?'Tracking ':'Gate ')+gateNumber(i)+' ['+compass[i]+'] '+option.text:'');
  }
  updateText(ui.page,'Track a destination | Gates '+(page*pageSize+1)+'-'+(page*pageSize+active.length)+' of '+options.length);
@@ -319,7 +320,13 @@ function paintControls(){
  updateText(ui.confirm,choice?'Enter gate '+gateNumber(atGate(position.x,position.y)):'Reach a gate');
  setDisabled(ui.info,phase!=='playing'||!!overlay);setDisabled(ui.map,phase!=='playing'||!!overlay);
  setDisabled(ui.exit,phase==='submitting'||phase==='exiting'||phase==='exited'||!!overlay);
- updateText(ui.progress,'Moves '+moves+' | '+(targetIndex()>=0?'Target '+gateNumber(targetIndex()):'Gates '+(page*pageSize+1)+'-'+(page*pageSize+activeOptions().length)));
+ updateText(ui.progress,'Moves '+moves+' · '+(targetIndex()>=0?'Gate '+gateNumber(targetIndex()):'Gates '+(page*pageSize+1)+'–'+(page*pageSize+activeOptions().length)));
+ const gate=targetGate(),at=atGate(position.x,position.y),direction=gate?bearing(gate):'',remaining=gate?targetDistances.get(keyOf(position.x,position.y)):null;
+ const degrees={N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315};
+ const needle=get('compass-needle');needle.style.transform='rotate('+(degrees[direction]??0)+'deg)';needle.style.opacity=gate&&direction!=='HERE'?'1':'.4';
+ setText(get('route-title'),choice?'Gate '+gateNumber(at)+' · Ready':gate?'Gate '+gateNumber(targetIndex())+' · '+direction:'Choose a gate');
+ setText(get('route-detail'),choice?'Enter gate to submit your choice':gate?(remaining===undefined?'Check the explored map':remaining+' steps by corridor'):'Open Q&A to track a destination');
+ setTone(get('route-title'),choice?'ready':'neutral');setMeter(get('exploration-meter'),explored.size,world.size*world.size);
 }
 function draw(){paintMaze();paintOptions();paintControls();paintMap();}
 function stopHold(){

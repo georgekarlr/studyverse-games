@@ -1,0 +1,23 @@
+/* Driver cockpit overlay; no change to the physics, camera or answer logic. */
+.game-shell{--cockpit:#101c27ee;--edge:#b9d0dd60;--signal:#83dbb7;--amber:#f4c57b}
+.game-shell .hud{background:linear-gradient(180deg,#08121bea,#142530bc);border-bottom:1px solid var(--edge);padding-bottom:8px}
+.game-mark .mark{background:#213e4d;border:1px solid #86bbce;color:#ddf4ff;box-shadow:none}
+.game-shell .instrument{background:#091721e8;border:1px solid var(--edge);border-radius:7px;min-width:42px}
+.instrument strong{font-variant-numeric:tabular-nums;color:#e4f5ff}
+.speed-readout{display:flex;align-items:baseline;gap:3px}.speed-readout strong{font-size:clamp(1rem,2.4vw,1.45rem);line-height:1}.speed-readout small{font-size:9px;color:#a8c4d1}
+.speed-instrument meter{width:52px;height:5px;display:block;margin:3px 0 0;accent-color:#75d5bd}
+.game-shell .info-button{width:auto;min-width:44px;padding:0 10px;gap:4px;display:flex;justify-content:center;font-style:normal;font-size:13px;background:#20394b;border-color:#86b7ce}.info-button>span:first-child{font-size:18px;font-weight:800}
+.drive-assist{position:absolute;z-index:14;top:calc(76px + var(--safe-top));left:50%;transform:translateX(-50%);display:flex;align-items:flex-start;gap:8px;max-width:min(360px,calc(100% - 24px));width:max-content;background:#0c1c29e8;border:1px solid var(--edge);border-radius:9px;padding:8px 11px;color:#e4eff6;pointer-events:none}
+.drive-assist strong{font-size:12px;color:#e4f2f7;display:block}.assist-light{flex:none;width:8px;height:8px;border-radius:50%;background:#9ab3c0;margin-top:4px}
+.drive-assist[data-tone=ready]{border-color:#75d5ad}.drive-assist[data-tone=ready] .assist-light{background:var(--signal)}.drive-assist[data-tone=attention] .assist-light{background:var(--amber)}
+.game-shell .drive-assist .guide{position:static!important;width:auto!important;height:auto!important;padding:0!important;margin:3px 0 0!important;overflow:visible!important;clip:auto!important;white-space:normal!important;border:0!important;transform:none!important;background:none!important;color:#bdd1dd;font-size:11px;line-height:1.35;text-align:left}
+.game-shell .status-toast:not(.is-quiet){top:calc(142px + var(--safe-top))}
+.game-shell .joystick{background:radial-gradient(circle,#2b4655b8 0 29%,#122732e8 30% 33%,#1c303bdb 34% 65%,#b3c5cc70 66% 69%,#0d1b25ec 70%);border-color:#b1c5cb9c}
+.game-shell .joystick-thumb{background:radial-gradient(circle at 36% 30%,#8fa9b8,#3a5665 48%,#162c38 85%)}
+.game-shell .park-button:not(:disabled){background:#176449!important;border-color:#a2f5cf;color:#fff;box-shadow:0 0 0 2px #98efbc36}
+.game-shell .reset-button{background:#142630ec!important}.game-shell .brake-button{background:#552e2fe8}
+.question-dialog .modal-header{border-bottom:1px solid #7898ad50}.question-dialog .modal-question{font-size:clamp(1rem,3.2vw,1.3rem);line-height:1.5}
+@media(max-width:550px){.game-shell .game-mark h1{max-width:100px}.game-shell .hud-instruments .instrument:last-child{display:none}.question-button-label{display:none}.game-shell .info-button{padding:0;width:44px}.speed-instrument meter{width:40px}}
+@media(max-width:385px){.game-shell .hud-instruments .speed-instrument{display:flex}.game-shell .game-mark .mark{display:none}.game-shell .game-mark h1{max-width:80px}}
+@media(max-height:480px){.drive-assist{top:calc(58px + var(--safe-top));max-width:min(320px,65%);padding:5px 8px}.drive-assist strong{font-size:11px}.game-shell .drive-assist .guide{font-size:10px}.game-shell .status-toast:not(.is-quiet){top:calc(112px + var(--safe-top))}.game-shell .hud{padding-bottom:3px}}
+@media(prefers-reduced-motion:reduce){.game-shell *{transition:none!important;animation:none!important}}

@@ -1,6 +1,7 @@
 // Supported Study Item Type: matching
 import { createSession } from './studyverse-session.js';
 import {createCargoScene} from './cargo-scene.js';
+import {setText,setMeter,setTone} from './hud-view.js';
 import {gameplayKey,nativeActivation,restoreGameFocus} from './keyboard-controls.js';
 import { makeYard, newRun, sameCell, currentPairs, advanceCrane, brakeCrane, withinBay, tickTraffic, cargoAction, shipment } from './yard.js';
 
@@ -19,9 +20,12 @@ async function start(){
   function paint(){
     const pairs=currentPairs(run);
     scene({yard,run,target,pairs,cell:tile});
-    progress.textContent='Delivered '+pairs.length+'/'+yard.cargo.length+' · Distance '+Math.floor(run.moves);
-    grab.textContent=run.holding===null?'Grab cargo':'Release cargo';
+    setText(progress,'Delivered '+pairs.length+'/'+yard.cargo.length+' · Travel '+Math.floor(run.moves));setMeter($('#delivery-meter'),pairs.length,yard.cargo.length);
+    setText(grab,run.holding===null?'Lift cargo':'Lower cargo');
     const aligned=run.holding===null?yard.cargo.some(c=>withinBay(run.positions.get(c.id),run.crane)):yard.bays.some(b=>withinBay(b,run.crane)&&!pairs.some(p=>p.right===b.id))||withinBay(yard.cargo.find(c=>c.id===run.holding),run.crane);
+    const cargo=yard.cargo.find(c=>c.id===run.holding),destination=yard.bays.find(b=>b.id===target);
+    setText($('#cc-load'),cargo?'C'+cargo.number+' · Lifted':'Empty');setText($('#cc-target'),destination?'Bay '+destination.number:'Not tracked');
+    setText($('#cc-alignment-text'),run.submitted?'Submitted':aligned?(cargo?'Lower ready':'Lift ready'):(cargo?'Align with bay':'Align with cargo'));setTone($('#cc-alignment'),aligned&&!run.submitted?'ready':'neutral');
     grab.disabled=run.submitted;grab.classList.toggle('cc-ready',aligned);send.disabled=run.submitted||run.holding!==null||pairs.length!==yard.cargo.length;
     root.querySelectorAll('[data-move],[data-ui="reset"]').forEach(n=>n.disabled=run.submitted);
   }
@@ -45,7 +49,7 @@ async function start(){
     a.append(make('h3','','Cargo manifest'));b.append(make('h3','','Delivery bays'));
     const pairs=currentPairs(run);
     for(const c of yard.cargo){const p=pairs.find(p=>p.left===c.id),destination=yard.bays.find(x=>x.id===p?.right);a.append(make('p','cc-entry','C'+c.number+' · '+c.label+(destination?' — Bay '+destination.number:run.holding===c.id?' — lifted':' — awaiting delivery')));}
-    for(const x of yard.bays){const button=make('button','cc-entry','Bay '+x.number+' · '+x.label);button.type='button';button.setAttribute('aria-pressed',String(target===x.id));button.addEventListener('click',()=>{target=target===x.id?null:x.id;manifest();paint();const choices=body.querySelectorAll('button');choices[x.number-1]?.focus();});b.append(button);}
+    for(const x of yard.bays){const button=make('button','cc-entry','Bay '+x.number+' · '+x.label);button.type='button';button.setAttribute('aria-pressed',String(target===x.id));button.addEventListener('click',()=>{target=target===x.id?null:x.id;announce(target?'Tracking Bay '+x.number+'. Alignment does not check correctness.':'Destination tracking cleared.');manifest();paint();const choices=body.querySelectorAll('button');choices[x.number-1]?.focus();});b.append(button);}
     groups.append(a,b);body.append(groups,keyboardHelp());
   }
   function map(){
