@@ -80,7 +80,7 @@ function createRenderer(canvas,authored){
   }
   let collected=null;
   function draw(shape,base,color,glow=0,metal=.2,ground=0,opacity=1){
-    if(collected){collected.push({shape,base,color,glow,metal,ground,opacity});return;}
+    if(collected){const i=collected.length,c=i<commandPool.length?commandPool[i]:{};Object.assign(c,{shape,base,color,glow,metal,ground,opacity});if(i<192)commandPool[i]=c;collected.push(c);return;}
     const m=shapes[shape];gl.uniformMatrix4fv(uniforms.model,false,base);material(color,glow,metal,ground,opacity);
     bind(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0);
   }
@@ -122,11 +122,39 @@ function createRenderer(canvas,authored){
     }
     if(!drawn)for(const c of commands)draw(c.shape,c.base,c.color,c.glow,c.metal,c.ground,c.opacity);
   }
-  const actorCommands=[];
-  function drawActor(renderActor){
-    if(!rigBatch){renderActor();return;}
-    actorCommands.length=0;collected=actorCommands;try{renderActor();}finally{collected=null;}
-    drawOrdered(actorCommands);actorCommands.length=0;
+  // One reusable capture buffer; bound opaque batches so variable visual counts
+  // cannot grow GPU layouts without limit. No transparent passes enter this path.
+  const actorCommands=[],commandPool=[];
+  function captureOpaque(renderGroup){
+    if(!rigBatch){renderGroup();return;}
+    actorCommands.length=0;collected=actorCommands;try{renderGroup();}finally{collected=null;}
+    for(let i=0;i<actorCommands.length;i+=96)drawOrdered(i===0&&actorCommands.length<=96?actorCommands:actorCommands.slice(i,i+96));
+    actorCommands.length=0;
+  }
+  // Same mesh and same material for all ambient particles: reuse the original
+  // ball geometry and stream only model transforms, not duplicate vertices.
+  const particleMatrices=new Float32Array(38*16);
+  let particleBatch=null;
+  {
+    const m=shapes.ball,vao=gl.createVertexArray(),buffer=gl.createBuffer();
+    if(vao&&buffer){
+      gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,m.vbo);
+      for(const [location,offset] of [[0,0],[1,12]]){gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,3,gl.FLOAT,false,24,offset);}
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ibo);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,particleMatrices.byteLength,gl.DYNAMIC_DRAW);
+      for(let i=0;i<4;i++){gl.enableVertexAttribArray(2+i);gl.vertexAttribPointer(2+i,4,gl.FLOAT,false,64,i*16);gl.vertexAttribDivisor(2+i,1);}
+      gl.bindVertexArray(null);particleBatch={vao,buffer,m};
+    }else{if(vao)gl.deleteVertexArray(vao);if(buffer)gl.deleteBuffer(buffer);}
+  }
+  function renderParticles(t,count){
+    if(!count)return;
+    for(let i=0;i<count;i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3,model=transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035);
+      if(particleBatch)particleMatrices.set(model,i*16);else draw('ball',model,'cyan',.8);
+    }
+    if(!particleBatch)return;
+    gl.uniform1i(uniforms.instanced,1);material('cyan',.8,.2,0,1);bind(particleBatch.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,particleBatch.buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,particleMatrices,0,count*16);
+    gl.drawElementsInstanced(gl.TRIANGLES,particleBatch.m.count,gl.UNSIGNED_SHORT,0,count);
+    gl.uniform1i(uniforms.instanced,0);
   }
   function render(world,settings){
     quality=settings.quality;budget=getVisualBudget(quality);
@@ -147,21 +175,25 @@ function createRenderer(canvas,authored){
       if(o){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);if(hide)continue;}
       drawOrdered(group.commands[budget.detail]);
     }
-    drawActor(()=>guardian(boss,t,!settings.eligible,world));
-    drawActor(()=>hero(player,t,world));
+    captureOpaque(()=>guardian(boss,t,!settings.eligible,world));
+    captureOpaque(()=>hero(player,t,world));
     const ga=world.guardianAction,magicColor=world.phase===3?'gold':world.phase===2?'violet':[1,.38,.08],magicAccent=world.phase===3?'ivory':world.phase===2?'ice':[1,.85,.30];
+    const aegis=world.guardianAegis,showAegis=Boolean(aegis)&&settings.phase!=='victory';
+    captureOpaque(()=>{
     if(ga?.kind==='orb_warning'){draw('ball',transform(boss.x+Math.sin(boss.heading)*1.05,2.6,boss.z+Math.cos(boss.heading)*1.05,.22+ga.progress*.22,.32,.22+ga.progress*.22),magicColor,1.25);
       if(ga.target)draw('facet',transform(ga.target.x,1.9,ga.target.z,.12,.22,.12),ga.locked?[1,.32,.08]:[1,.75,.24],1.1);
     }
     for(const p of world.projectiles||[]){draw('ball',transform(p.x,1.15,p.z,.38,.38,.38),magicColor,1.25);draw('ball',transform(p.x,1.15,p.z,.19,.19,.19),magicAccent,1.4);}
     if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const brightness=ga.kind==='smash_warning'?.6+ga.progress:1.5*(1-ga.progress);for(const side of [-1,1])draw('facet',transform(boss.x+side*1.1*Math.cos(boss.heading),2.55,boss.z-side*1.1*Math.sin(boss.heading),.24,.32,.24),magicColor,brightness);}
-    const aegis=world.guardianAegis,showAegis=Boolean(aegis)&&settings.phase!=='victory';
     // Charging crystals remain above the guardian, never on the floor.
     if(showAegis&&!aegis.active){const count=world.reducedMotion?2:3;for(let i=0;i<count;i++){const a=i*2*Math.PI/count+(world.reducedMotion?0:t*.65),r=1.05-.32*aegis.progress;draw('crystal',transform(boss.x+Math.cos(a)*r,4.25,boss.z+Math.sin(a)*r,.10,.17+.14*aegis.progress,.10,a),'ivory',.20+.45*aegis.progress);}}
-    for(const f of world.summons||[])renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:budget.detail});
+    });
+    for(const f of world.summons||[])captureOpaque(()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:budget.detail}));
+    captureOpaque(()=>{
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),w.id==='convergence'?'gold':'purple',1.2);}
     renderRadiance({world,draw,detail:budget.detail});
-    if(!world.reducedMotion)for(let i=0;i<budget.particles;i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('ball',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
+    });
+    if(!world.reducedMotion)renderParticles(t,budget.particles);
     // Translucent magical domes after the opaque scene. No ground expansion.
     const domes=[];
     if(showAegis&&aegis.active)domes.push({x:boss.x,y:2.15,z:boss.z,sx:2.0,sy:2.25,sz:1.9,color:'violet',glow:aegis.flash>0?.95:.36,alpha:aegis.flash>0?.50:.26});
@@ -173,7 +205,7 @@ function createRenderer(canvas,authored){
       finally{gl.depthMask(true);gl.disable(gl.BLEND);}
     }
   }
-  return {render,useAuthoredMeshes(next){Object.assign(geometry,next);},dispose(){rigBatch?.dispose();for(const b of batches){gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buffer);}for(const m of Object.values(shapes)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.vbo);gl.deleteBuffer(m.ibo);}gl.deleteProgram(p);}};
+  return {render,useAuthoredMeshes(next){Object.assign(geometry,next);},dispose(){rigBatch?.dispose();if(particleBatch){gl.deleteVertexArray(particleBatch.vao);gl.deleteBuffer(particleBatch.buffer);}commandPool.length=0;for(const b of batches){gl.deleteVertexArray(b.vao);gl.deleteBuffer(b.buffer);}for(const m of Object.values(shapes)){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.vbo);gl.deleteBuffer(m.ibo);}gl.deleteProgram(p);}};
 }
 
 // Context restoration rebuilds all GPU resources; study state remains outside the renderer.
