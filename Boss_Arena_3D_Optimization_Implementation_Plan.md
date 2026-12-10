@@ -1,8 +1,8 @@
 # Boss Arena 3D — asset-based optimization
 ## Implementation plan and living tracker
 
-**Status:** B01 and B03–B09 source complete within documented scope; B02 assembled binary assets and B10 final closure remain  
-**Progress:** 38 / 40 implementation tasks (95.0%)  
+**Status:** B01–B10 source complete within documented native rigid-layout scope; device, browser import and deployment unverified  
+**Progress:** 40 / 40 implementation tasks (100.0%)  
 **Target:** `georgekarlr/studyverse-games/stage-1`, `study-session-games/boss-arena-3d`  
 **Baseline:** [0bfec73](https://github.com/georgekarlr/studyverse-games/commit/0bfec7371c1107002477594b631078a10354713b)  
 **Last updated:** 2026-12-10  
@@ -78,7 +78,7 @@ Each phase has four source tasks. Check only completed source requirements; no d
 | Phase | Goal | Progress |
 |---|---|---:|
 | B01 | Source audit and invariants | 4/4 |
-| B02 | Original character geometry extraction and consolidation | 3/4 |
+| B02 | Original character geometry extraction and consolidation | 4/4 |
 | B03 | Reusable animation representation | 4/4 |
 | B04 | Environment asset consolidation | 4/4 |
 | B05 | Optimized asset-backed renderer | 4/4 |
@@ -86,7 +86,7 @@ Each phase has four source tasks. Check only completed source requirements; no d
 | B07 | Adaptive frame pacing and quality | 4/4 |
 | B08 | Resource ownership and pooling | 4/4 |
 | B09 | Gameplay and study invariants | 4/4 |
-| B10 | Documentation and source closure | 3/4 |
+| B10 | Documentation and source closure | 4/4 |
 
 ### B01 — Audit
 - [x] B01.01 Inventory current mesh/shader/renderer and quality code.
@@ -97,7 +97,7 @@ Each phase has four source tasks. Check only completed source requirements; no d
 ### B02 — Geometry
 - [x] B02.01 Extract character presentation from scene ownership; bake original eight rigid profiles into an uncompressed local GLB library.
 - [x] B02.02 Build assembled hero/guardian rigid-joint mesh layout and material groups from original transforms, including detail/phase/ascension variants; preserve original local shading coordinates.
-- [ ] B02.03 Generate consolidated character assets with bounded vertices, indices, joints and GPU memory; record generation reproducibility and asset metadata.
+- [x] B02.03 Generate consolidated character assets with bounded vertices, indices, joints and GPU memory; record generation reproducibility and asset metadata.
 - [x] B02.04 Integrate scoped async loader and exact source fallback for the new character data; keep unchanged behavior when asset loading fails.
 
 ### B03 — Animation
@@ -146,7 +146,7 @@ Each phase has four source tasks. Check only completed source requirements; no d
 - [x] B10.01 Update in-game guide for actual changed presentation behavior only.
 - [x] B10.02 Document asset preparation, generated resources, import instructions and supported formats.
 - [x] B10.03 Record source improvements and unresolved device/runtime limitations, without invented benchmarks.
-- [ ] B10.04 Reconcile tracker, direct commit links, changed paths and remaining work.
+- [x] B10.04 Reconcile tracker, direct commit links, changed paths and remaining work.
 
 ## 5. Initial extracted asset inventory
 
@@ -170,12 +170,12 @@ The optional GLB is now read through StudyVerseAssets.readArrayBuffer and a narr
 
 The character adapter emits the existing ordered opaque draw commands, including contact shadows, quality branches, ascension/phase materials and current dynamic accents. A consolidated vertex/index layout retains each original local position/normal and adds a part index. The WebGL2 shader receives one std140 uniform block with 96 model matrices, two vec4 material arrays and 288 padded normal-matrix columns (13,824 bytes). This retains original shading and ordered primitive submission rather than changing material or pose semantics. A successful eligible batch uses one indexed draw per actor or visible perimeter pillar group; the original path remains available if shader setup, geometry bounds or batch creation fails. No measured draw counts or timing claims.
 
-Layout bounds: 96 parts, 65,535 vertices, 16 cached layouts total and 8 MiB cached geometry, with LRU eviction. The bound is for new layout geometry only, not all GPU/JS memory. The original base meshes remain uploaded for scenery/effects/fallback, and the pose math still executes per rendered frame. Layout rebuild/upload on a cache miss and extra shader/UBO overhead may offset benefits on some devices. Source inspection only; WebGL behavior, allocation pressure and visual parity are unverified. Fully offline baked assembled rigs are not claimed.
+Layout bounds: 96 parts, 65,535 vertices, 16 cached layouts total and 8 MiB cached geometry, with LRU eviction. The bound is for new layout geometry only, not all GPU/JS memory. The original base meshes remain uploaded for scenery/effects/fallback, and the pose math still executes per rendered frame. Layout rebuild/upload on a cache miss and extra shader/UBO overhead may offset benefits on some devices. Source inspection only; WebGL behavior, allocation pressure and visual parity are unverified. Persisted native rigid-layout resources are described below; conventional skinned GLB rigs and skeletal animation clips are not claimed.
 
 ### Reusable pose clips, ordered scenery and normal transforms
 
 - `arena-pose-clip.js` compiles immutable normalized scalar keyframe tracks once. Walking and the five original cast tracks now sample the same continuous smoothstep curve, retaining authored timings and channel values without quantizing frame time. The render-only blend state reuses a cast target object; the character renderer reuses the already evaluated left gait pose. Guardian action targets, mobility, reduced-motion adjustments, simulation and trusted study state remain unchanged. These are reusable source pose tracks, not baked glTF skeletal animation clips. Guardian phase and mobility curves still use their original procedural target formulas.
-- `arena-environment.js` separates unchanged interior prop definitions. The three existing detail variants are precomputed; adjacent opaque parts of the same pillar use the ordered rigid batch path after the original camera obstruction/hysteresis decision. The prior static instances, material parameters, primitive order within each group, quality thresholds, and empty exterior are retained. Additional consolidation of non-obstructing static geometry remains B04.02.
+- `arena-environment.js` separates unchanged interior prop definitions. The three existing detail variants are precomputed; adjacent opaque parts of the same pillar use the ordered rigid batch path after the original camera obstruction/hysteresis decision. The prior static instances, material parameters, primitive order within each group, quality thresholds, and empty exterior are retained. Additional static consolidation was subsequently completed in B04.02.
 - Batched normals use an inverse-transpose matrix prepared once per part on the CPU. The normal matrix columns are uploaded with the model/material block; the batched vertex shader no longer calculates a matrix inverse per vertex. Non-finite or singular transforms reject batching and use the previous draw path. The original single and static-instanced shader still computes its original inverse-transpose. The new uniform block is 13.5 KiB, below WebGL2's minimum 16 KiB block capacity; actual shader linking and numerical visual parity remain unverified.
 - Cache entry count was expanded to 16 for the additional pillar layouts, while retaining the same 8 MiB geometry-byte limit. Ordered actor command array is reused; per-command allocations and full uniform block upload still occur. Per-pillar draw submissions and per-vertex inverses are reduced on the eligible batched path; no measured performance gain is claimed.
 
@@ -186,7 +186,7 @@ Layout bounds: 96 parts, 65,535 vertices, 16 cached layouts total and 8 MiB cach
 - `arena-frame-pacing.js` provides presentation deadlines independent of the original RAF simulation updates and dt bound. Low targets 30 FPS; Medium/High/Ultra target 60 FPS; inactive visible views retain 125 ms cadence. Missed deadlines skip presentations instead of issuing catch-up renders. No rendering while document hidden. Visibility, quality change, reduced motion and graphics restoration invalidate presentation deadlines. Camera and viewport sizing retain existing behavior, with redraw on the next eligible presentation.
 - Auto still observes RAF intervals rather than the intentionally capped presentation rate, adding a conservative CPU submission-duration heuristic. This is not GPU timing, and no actual FPS or battery benefit is established. The 2.5M-pixel cap and original resolution scales remain unchanged.
 - Continuous HUD refresh is throttled to approximately 30 Hz, subject to display cadence; phase/blocking changes and existing explicit action/host callbacks update immediately. Hidden tabs skip periodic HUD writes. Simulation, host submission and handoff timing are unchanged. The in-game graphics guide reflects the implemented frame targets.
-- Known limits: the opaque effect layout cache can churn for changing effect counts; WebGL allocation errors and device behavior have not been exercised; frame cadence may not achieve the target. Further static consolidation, persisted assembled asset generation and comprehensive lifecycle ownership remain open.
+- Known limits: the opaque effect layout cache can churn for changing effect counts; WebGL allocation errors and device behavior have not been exercised; frame cadence may not achieve the target. Further static consolidation, persisted native layout generation and lifecycle ownership were subsequently implemented; actual performance remains unverified.
 
 ### Static geometry and lifecycle completion (B04, B05, B08)
 
@@ -201,7 +201,27 @@ Reviewed the branch comparison from baseline `0bfec73` through `2875684`. The ga
 
 ### Asset preparation and import (B10.02)
 
-Import the complete Boss Arena project folder into the Study Session IDE using a resource-aware GitHub/folder import, retaining the existing game descriptor and relative source structure. Include the optional local GLB library under the assets directory. It is a 33,868-byte self-contained glTF 2.0 binary generated from the original numeric profiles and octagonal cross sections in `arena-assets.js`; the original generator defines the vertex order, normal calculations, and triangle indices. The narrow reader checks bounded structure, mesh names, exact vertex/normal/index equality and the original mesh validation before accepting bytes. The game starts from procedural fallback geometry, uses matching accepted data in future layouts/restoration, and requires no external decoder, CDN, texture, worker, or additional engine. Current consolidated character layouts are deterministic runtime geometry with part indices and live transform palettes. They are not persisted fully assembled character GLBs or baked skeletal animations. That asset generation/reproducibility task remains B02.03. Save/install the imported project through the existing Universal Runtime workflow; use the supported offline package path for distribution when resources are included. Actual IDE import and installation are unverified. No user-facing layout or manual change is necessary for these internal ownership and static batching changes.
+Import the complete Boss Arena project folder into the Study Session IDE using a resource-aware GitHub/folder import, retaining the existing game descriptor and relative source structure. Include the optional local GLB library under the assets directory. It is a 33,868-byte self-contained glTF 2.0 binary generated from the original numeric profiles and octagonal cross sections in `arena-assets.js`; the original generator defines the vertex order, normal calculations, and triangle indices. The narrow reader checks bounded structure, mesh names, exact vertex/normal/index equality and the original mesh validation before accepting bytes. The game starts from procedural fallback geometry, uses matching accepted data in future layouts/restoration, and requires no external decoder, CDN, texture, worker, or additional engine. Include the four BAR1 native binary layout files described below. They contain persisted consolidated geometry with rigid part indices; the runtime supplies live transforms and materials. The asset-backed renderer validates each matching layout before uploading it. These files are not standalone posed GLB models or skinned animation clips. Save/install the imported project through the existing Universal Runtime workflow; use the supported offline package path for distribution when resources are included. Actual IDE import and installation are unverified. No user-facing layout or manual change is necessary for these internal ownership and static batching changes.
+
+### Persisted native character geometry and final closure (B02.03 / B10.04)
+
+The final asset format intentionally matches the existing native WebGL2 renderer rather than introducing a general-purpose skinned-model loader. The four little-endian BAR1 v1 binary resources store preassembled ordered vertex/index layouts: interleaved float32 original local position, normal and rigid part index; uint16 triangle indices; and the exact ordered shape key. Model transforms and materials remain live in the uniform palette. This is persisted consolidated character geometry for the existing renderer, not a conventionally posed standalone model, a glTF skin, or baked skeletal animation.
+
+| Asset | Layouts | Bytes | Max parts | Max vertices | Max triangles |
+|---|---:|---:|---:|---:|---:|
+| hero-rigid-layouts.bin | 6 | 1,947,324 | 70 | 10,599 | 14,032 |
+| guardian-phase-1-layouts.bin | 6 | 1,413,416 | 41 | 6,935 | 10,472 |
+| guardian-phase-2-layouts.bin | 6 | 1,555,336 | 49 | 7,907 | 11,088 |
+| guardian-phase-3-layouts.bin | 6 | 1,619,328 | 52 | 8,320 | 11,432 |
+| Total | 24 | 6,535,404 | — | — | — |
+
+Hero variants cover normal/ascended at three detail levels. Each guardian phase covers protected/unprotected at three detail levels. Dynamic cast accents or other shape sequences without a matching record use the original runtime layout assembler. The native layout files are individually under the current 4 MiB GitHub binary import cap and use the registered application/octet-stream .bin asset format. Together with the earlier GLB component library they add 6,569,272 bytes of binary resources to the project.
+
+`tools/generate-boss-arena-layouts.mjs` is the reproducible source generator: captures the current character adapter's ordered neutral draw shapes and packs the original procedural mesh geometry. Run from the repository root with Node.js 22+ using `node --experimental-default-type=module tools/generate-boss-arena-layouts.mjs` when regenerating assets. The committed asset bytes were generated from the corresponding source geometry formulas and manually enumerated shape layouts in the repository operation; the committed Node regeneration command was not run or compared byte-for-byte. Runtime verification rejects any mismatch, including invalid dimensions, key, part index or triangle index. Cross-engine float tolerance is 2e-7 per original position/normal component; it is not a cryptographic equivalence guarantee or a visual benchmark.
+
+`arena-baked-layouts.js` reads scoped binary data, bounds headers/records/counts and checks canonical geometry before first use. It retains at most the hero file and current guardian phase file (maximum current committed payload 3,566,652 bytes, about 3.40 MiB; parser limit 4 MiB per file). It aborts and releases replaced phase reads and disposes the source at session teardown. Brief overlapping in-flight browser/broker allocations and existing geometry, uniform and framebuffer memory are additional. Missing/invalid files, absent matching keys, unsupported host APIs or pending asset loads retain the original rendering path. Successful eligible layout cache misses upload persisted buffers directly, without allocating and filling another consolidated vertex/index array. Canonical comparison still costs CPU on first use; GPU upload, dynamic transform evaluation and layout cache eviction remain. No measured performance improvement is implied.
+
+**Final source decision:** native rigid layout assets and reusable source pose clips satisfy the optimized native renderer's assembly/animation requirements. No engine migration, standalone skinned GLB characters or animation baking is claimed. The 40-task tracker is complete for this bounded design; optional future enhancements and measured browser/device acceptance remain outside the completed source scope.
 
 ## 6. Progress ledger
 
@@ -220,13 +240,17 @@ Import the complete Boss Arena project folder into the Study Session IDE using a
 | 2026-12-10 | B04.02, B05.02–B05.04, B08.03–B08.04 | [ed88ece](https://github.com/georgekarlr/studyverse-games/commit/ed88ecedc73ff2c8cd62d78f81a544fe2f19b63a) | Static consolidated layout/immutable UBO reuse, GPU allocation scope, partial-failure fallback, context generation cleanup. Source only. |
 | 2026-12-10 | B08.01, B09.01–B09.04, B10.02–B10.03 | [2875684](https://github.com/georgekarlr/studyverse-games/commit/2875684d02211f9c486deaaf7fcafbb33abc8994) | Session lifetime ownership, baseline-to-head invariant review, current asset import and limitation documentation. Source only. |
 
+| 2026-12-10 | B02.03 | [b6ed927](https://github.com/georgekarlr/studyverse-games/commit/b6ed927b1da5601bfba392288ed339720a850399) | Four persisted BAR1 binary files, 24 bounded native layouts and source regeneration tool. Generator rerun not performed. |
+| 2026-12-10 | B02.03, B05 final integration | [3cbee00](https://github.com/georgekarlr/studyverse-games/commit/3cbee007ccdf5c88932cf9f23e7bac0c89905aba), [6f701b2](https://github.com/georgekarlr/studyverse-games/commit/6f701b269875e8e8dd5bc3c7b341a1a25fa7d364) | Scoped phase-aware binary reader, canonical comparison, direct layout upload, metadata error fallback and cancellation. |
+| 2026-12-10 | B10.04 | This final tracker reconciliation | 40/40 source tasks; documented native format decision, actual asset inventory, verification limitations and commit references. |
+
 ## 7. Risks and open decisions
 
-- Native narrow GLB reader and GPU rigid-part assembly are implemented. Asset validity in StudyVerse's actual strict Session decoder, shader compilation and visual equivalence are unverified. Persisted fully assembled character models and reusable animation clips remain open.
+- Native narrow GLB reader, persisted native rigid layouts, reusable scalar pose tracks and GPU assembly are implemented. StudyVerse IDE import, strict GLB decoder compatibility, binary regeneration equivalence, shader compilation and visual equivalence are unverified. Conventional skinned GLB models and baked skeletal clips are not part of this native renderer design.
 - Rig batching must preserve local shader coordinates, animation blend semantics, material differences and opaque/transparent ordering.
 - Current runtime's scoped asset request, quota, editor and GLB decoder safety bounds apply. No compressed decoder is required for the initial uncompressed resources.
 - An imported geometry file is not inherently faster than the already-uploaded procedural meshes. Performance improvement must come from reduced submissions, allocations, vertices, or present work.
 - The production app's existing CAS ownership/GC concurrency limitations remain a separate maintenance concern; do not change app storage from this game project.
 - Actual device FPS, memory pressure, browser import and deployment have not been measured. Keep original source and fallback.
 
-**Next:** B02.03 reproducible persisted assembled character assets (the current rigid component library and consolidated runtime layouts are not fully assembled character files). Then B10.04 final tracker closure. Retain original silhouettes and no aesthetic redesign. Source completion does not establish mobile performance, visual equivalence or deployment.
+**Closure:** All 40 scheduled source tasks are checked within the documented native rigid-layout design. Actual browser import/launch, shader compatibility, mobile FPS, visual equivalence, regeneration comparison and live deployment remain unverified. No tests, CI, builds or benchmarks were run. Keep StudyVerse storage-safety maintenance separate; any further model/engine changes should be driven by observed device needs.
