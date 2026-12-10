@@ -58,9 +58,12 @@ function refreshControls(){
 }
 function releaseAll(){controls?.releaseAll();}
 controls=createDrivingControls({
-  joystick:byId('joystick'),thumb:byId('joystick-thumb'),brake:byId('drive-brake'),
+  joystick:byId('joystick'),thumb:byId('joystick-thumb'),brake:byId('drive-brake'),wheel:byId('steering-wheel'),rim:byId('wheel-rim'),pedals:[['forward',byId('accelerator-pedal')],['reverse',byId('reverse-pedal')]],
   onCommand:(command,pressed)=>lot.setDrive(command,pressed)
 });
+let wheelMode=false,overhead=false;
+byId('input-mode').addEventListener('click',()=>{releaseAll();wheelMode=!wheelMode;byId('input-mode').setAttribute('aria-pressed',String(wheelMode));byId('input-mode').textContent=wheelMode?'Joystick mode':'Wheel mode';setVisible(byId('joystick'),!wheelMode);setVisible(byId('steering-wheel'),wheelMode);setVisible(byId('pedals'),wheelMode);setText(byId('drive-caption'),wheelMode?'STEERING':'DRIVE / STEER');});
+byId('camera-mode').addEventListener('click',()=>{overhead=!overhead;lot.setCamera(overhead?'overhead':'chase');setText(byId('camera-mode'),overhead?'Chase':'View');byId('camera-mode').setAttribute('aria-label',overhead?'Switch to chase camera':'Switch to overhead camera');});
 function setDialogItem(next){
   dialog.setItem(next);
   const select=byId('assist-bay');

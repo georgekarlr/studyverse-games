@@ -11,23 +11,25 @@ export function combineCommands(keys,pointers){
 }
 const KEY_MAP=new Map([['arrowup','forward'],['w','forward'],['arrowdown','reverse'],['s','reverse'],['arrowleft','left'],['a','left'],['arrowright','right'],['d','right'],[' ','brake'],['b','brake']]);
 
-export function createDrivingControls({joystick,thumb,brake,onCommand}){
-  const keys=new Set(),sticks=new Map(),brakes=new Set();
+export function createDrivingControls({joystick,thumb,brake,wheel,rim,pedals=[],onCommand}){
+  const keys=new Set(),sticks=new Map(),brakes=new Set(),steering=new Map(),pedalHolds=new Map();
   let enabled=false,held=new Set();
   const arrows=[...joystick.querySelectorAll('[data-command]')];
   function sync(){
-    const active=enabled?combineCommands([...keys].map(key=>KEY_MAP.get(key)),[...sticks.values()].map(p=>p.commands).concat(brakes.size?[['brake']]:[])):new Set();
+    const active=enabled?combineCommands([...keys].map(key=>KEY_MAP.get(key)),[...sticks.values()].map(p=>p.commands).concat(brakes.size?[['brake']]:[],[...steering.values()].map(v=>[v]),[...pedalHolds.values()].map(v=>[v]))):new Set();
     const previous=held;held=active;
     for(const command of ['forward','reverse','left','right','brake']){
       if(previous.has(command)!==active.has(command))onCommand(command,active.has(command));
     }
     for(const arrow of arrows)arrow.classList.toggle('is-held',held.has(arrow.dataset.command));
     brake.classList.toggle('is-held',held.has('brake'));
+    if(rim)rim.style.transform='rotate('+((held.has('right')?1:0)-(held.has('left')?1:0))*38+'deg)';
+    for(const [command,button] of pedals)button.classList.toggle('is-held',held.has(command));
     const point=[...sticks.values()].at(-1);
     thumb.style.transform=point?'translate(-50%, -50%) translate('+point.dx+'px, '+point.dy+'px)':'translate(-50%, -50%)';
   }
   function releaseAll(){
-    keys.clear();sticks.clear();brakes.clear();sync();
+    wheelIds.clear();keys.clear();sticks.clear();brakes.clear();steering.clear();pedalHolds.clear();sync();
   }
   function readPoint(event){
     const rect=joystick.getBoundingClientRect(),radius=Math.min(rect.width,rect.height)/2;
@@ -59,12 +61,19 @@ export function createDrivingControls({joystick,thumb,brake,onCommand}){
     joystick.addEventListener(type,releaseStick);
     brake.addEventListener(type,releaseBrake);
   }
+  function readWheel(event){const rect=wheel.getBoundingClientRect(),x=(event.clientX-rect.left)/Math.max(1,rect.width);if(x<.42)steering.set(event.pointerId,'left');else if(x>.58)steering.set(event.pointerId,'right');else steering.set(event.pointerId,'');sync();}
+  const wheelIds=new Set();
+  wheel?.addEventListener('pointerdown',event=>{if(!enabled||event.button!==0)return;event.preventDefault();wheelIds.add(event.pointerId);try{wheel.setPointerCapture(event.pointerId);}catch{}readWheel(event);});
+  wheel?.addEventListener('pointermove',event=>{if(enabled&&wheelIds.has(event.pointerId))readWheel(event);});
+  function releaseExtra(event){wheelIds.delete(event.pointerId);const a=steering.delete(event.pointerId),b=pedalHolds.delete(event.pointerId);if(a||b)sync();}
+  for(const [command,button] of pedals){button.addEventListener('pointerdown',event=>{if(!enabled||event.button!==0)return;event.preventDefault();try{button.setPointerCapture(event.pointerId);}catch{}pedalHolds.set(event.pointerId,command);sync();});for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,releaseExtra);}
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])wheel?.addEventListener(type,releaseExtra);
   // Fallback if pointer capture is unavailable.
-  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,event=>{releaseStick(event);releaseBrake(event);});
+  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,event=>{releaseStick(event);releaseBrake(event);releaseExtra(event);});
   return {
     setEnabled(value){
       value=Boolean(value);if(value===enabled)return;
-      enabled=value;joystick.setAttribute('aria-disabled',String(!value));brake.disabled=!value;
+      enabled=value;joystick.setAttribute('aria-disabled',String(!value));brake.disabled=!value;wheel?.setAttribute('aria-disabled',String(!value));for(const [,button] of pedals)button.disabled=!value;
       if(!enabled)releaseAll();
     },
     releaseAll,

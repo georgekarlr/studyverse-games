@@ -17,9 +17,9 @@ async function start(){
   const progress=$('.cc-progress'),status=$('.cc-status'),grab=$('[data-ui="grab"]'),send=$('[data-ui="submit"]');
   const make=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   function announce(message){if(message)status.textContent=message;}
-  function paint(){
+  function paint(dt=0){
     const pairs=currentPairs(run);
-    scene({yard,run,target,pairs,cell:tile});
+    scene({yard,run,target,pairs,cell:tile,dt});
     setText(progress,'Delivered '+pairs.length+'/'+yard.cargo.length+' · Travel '+Math.floor(run.moves));setMeter($('#delivery-meter'),pairs.length,yard.cargo.length);
     setText(grab,run.holding===null?'Lift cargo':'Lower cargo');
     const aligned=run.holding===null?yard.cargo.some(c=>withinBay(run.positions.get(c.id),run.crane)):yard.bays.some(b=>withinBay(b,run.crane)&&!pairs.some(p=>p.right===b.id))||withinBay(yard.cargo.find(c=>c.id===run.holding),run.crane);
@@ -37,7 +37,7 @@ async function start(){
   function playable(){return !run.submitted&&!dialog.open&&!document.hidden;}
   function nudge(dx,dy){if(!playable())return;for(let i=0;i<4;i++){const msg=advanceCrane(run,dx,dy,.04);if(msg){announce(msg);break;}}brakeCrane(run);paint();}
   function act(){if(!playable())return;brakeCrane(run);announce(cargoAction(run));paint();}
-  function reset(){if(!playable())return;stopHold();run=newRun(yard);target=null;announce('Yard reset. Deliver every cargo.');paint();}
+  function reset(){if(!playable())return;stopHold();run=newRun(yard);scene.resetMotion();target=null;announce('Yard reset. Deliver every cargo.');paint();}
   async function finish(){if(!playable())return;const answer=shipment(run);if(!answer)return;stopHold();paint();try{await session.submit(item,answer.pairs);announce(session.hosted?'Shipment submitted for StudyVerse checking.':'Sample shipment complete. No study grade recorded.');}catch(error){announce(error.message+' Use the StudyVerse session menu to retry.');}}
   function stopHold(){heldKeys.clear();pointers.clear();actionPointers.clear();brakePointers.clear();brakeCrane(run);}
   function keyboardHelp(){return make('p','cc-help','Arrow keys / WASD move. On touchscreens, hold a direction while pressing Grab/Release or hold Brake with a second finger. Space grabs or releases; B brakes; I opens Manifest; M opens Map; R resets; Enter submits when all cargo is delivered; Esc closes information. Focused buttons retain normal Enter/Space activation.');}
@@ -122,8 +122,8 @@ async function start(){
       const vectors=[...Array.from(heldKeys,k=>keys[k]),...pointers.values()];
       const dx=Math.sign(vectors.reduce((n,v)=>n+v[0],0)),dy=Math.sign(vectors.reduce((n,v)=>n+v[1],0));
       const msg=brakePointers.size?(brakeCrane(run),null):advanceCrane(run,dx,dy,dt);
-      if(msg){stopHold();announce(msg);}if(tickTraffic(run,dt)){stopHold();announce('Forklift crossing! Cargo returned to its pickup point.');}
-      paint();
+      if(msg){stopHold();announce(msg);}if(tickTraffic(run,dt)){stopHold();scene.resetMotion();announce('Forklift crossing! Cargo returned to its pickup point.');}
+      paint(dt);
     }
     if(!run.submitted)requestAnimationFrame(animate);
   }

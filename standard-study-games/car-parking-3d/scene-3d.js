@@ -1,9 +1,10 @@
 // Perspective 3D software renderer: world coordinates, elevated meshes,
 // camera-space projection, near-plane clipping and depth-sorted opaque faces.
 // Canvas2D draws projected 3D geometry without external engines or network.
-function makeCamera(x,y,width,height){
-  const cam={x,y:y+420,z:560},length=Math.hypot(600,560),cos=600/length,sin=560/length;
-  const focal=Math.max(390,height*.96);
+import {blend,reducedMotion} from './visual-motion.js';
+function makeCamera(x,y,width,height,mode){
+  const overhead=mode==='overhead',offset=overhead?80:420,elevation=overhead?820:560,cam={x,y:y+offset,z:elevation},length=Math.hypot(offset,elevation),cos=offset/length,sin=elevation/length;
+  const focal=Math.max(390,height*(overhead?1.03:.96));
   function view(p){
     const dx=p[0]-cam.x,dy=p[1]-cam.y,dz=p[2]-cam.z;
     return [dx,-dy*sin+dz*cos,-dy*cos-dz*sin];
@@ -40,7 +41,7 @@ const palette={
 export function createScene3D(canvas){
   const ctx=canvas.getContext('2d');
   if(!ctx)throw Error('3D parking needs a browser Canvas drawing context.');
-  let width=0,height=0,camera=null;
+  let width=0,height=0,camera=null,follow=null;
   const faces=[];
   function resize(){
     width=canvas.clientWidth;height=canvas.clientHeight;
@@ -99,14 +100,22 @@ export function createScene3D(canvas){
     }
     const shape=screenPolygon(points);if(shape)fill(shape.points,'rgba(7,14,20,.36)');
   }
-  function model(car,colors,w=50,l=82){
+  const rear=['#ef8175','#952f38','#c7464b','#7b2931','#af353d'],bright=['#fff0cb','#df5c4d','#ff9281','#ba403b','#f36d59'],rimColor=['#b9c9d1','#627a87','#91a7b2','#4b626f','#8297a3'];
+  function wheel(car,x,y,sx,sy,phase,steer){
+    const a=car.heading*Math.PI/180,c=Math.cos(a),s=Math.sin(a),cx=car.x+x*c-y*s,cy=car.y+x*s+y*c,heading=a+steer,cs=Math.cos(heading),ss=Math.sin(heading),radius=9*sy;
+    const point=(side,t)=>{const yy=Math.cos(t)*radius,xx=side*5*sx;return [cx+xx*cs-yy*ss,cy+xx*ss+yy*cs,10*sy+Math.sin(t)*radius];};
+    for(let j=0;j<8;j++){const t=j*Math.PI/4,u=(j+1)*Math.PI/4,poly=[point(-1,t),point(1,t),point(1,u),point(-1,u)],shape=screenPolygon(poly);if(shape)faces.push({...shape,color:j%2?'#26323b':'#1a242c'});}
+    const side=x<0?-1:1;for(let j=0;j<4;j++){const t=phase+j*Math.PI/2,u=t+.32,center=[cx+side*5.1*sx*cs,cy+side*5.1*sx*ss,10*sy],shape=screenPolygon([center,point(side,t),point(side,u)]);if(shape)faces.push({...shape,color:rimColor[0]});}
+  }
+  function model(car,colors,w=50,l=82,visual=null){
     const sx=w/50,sy=l/82;
     const part=(x,y,z,a,b,h,color)=>box(car,x*sx,y*sy,z,a*sx,b*sy,h,color);
-    for(const x of [-19,19])for(const y of [-25,25])part(x,y,1,12,19,15,palette.rubber);
+    for(const x of [-19,19])for(const y of [-25,25]){if(visual)wheel(car,x*sx,y*sy,sx,sy,visual.wheelPhase||0,y<0?(visual.steer||0)*.32:0);else part(x,y,1,12,19,15,palette.rubber);}
     part(0,0,7,40,82,17,colors);
     part(0,4,24,33,38,20,palette.glass);
     part(0,5,44,31,28,3,colors);
-    for(const x of [-13,13])part(x,-38,23,9,4,2,palette.light);
+    for(const x of [-13,13]){part(x,-38,23,9,4,2,palette.light);part(x,38,20,9,4,3,visual?.braking?bright:visual&&car.speed< -2?palette.light:rear);}
+    part(0,-36,7,32,5,5,palette.rubber);part(0,36,7,32,5,5,palette.rubber);
   }
   function anchor(x,y,z){
     const p=camera.view([x,y,z]);
@@ -115,10 +124,12 @@ export function createScene3D(canvas){
     if(sx<23||sx>width-23||sy<58||sy>height-25)return null;
     return {x:sx,y:sy};
   }
-  function draw(track,vehicle,movingCars,parking){
+  function draw(track,vehicle,movingCars,parking,visual={}){
     if(!width||!height)resize();
     if(!width||!height)return [];
-    camera=makeCamera(vehicle.x,vehicle.y,width,height);faces.length=0;
+    const instant=visual.reset||reducedMotion()||!follow;const alpha=1-Math.exp(-12*(visual.dt||0));
+    follow=instant?{x:vehicle.x,y:vehicle.y}:{x:blend(follow.x,vehicle.x,alpha),y:blend(follow.y,vehicle.y,alpha)};
+    camera=makeCamera(follow.x,follow.y,width,height,visual.mode);faces.length=0;
     const bg=ctx.createLinearGradient(0,0,0,height);
     bg.addColorStop(0,'#678a9f');bg.addColorStop(.35,'#344f58');bg.addColorStop(1,'#203a32');
     ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
@@ -146,7 +157,7 @@ export function createScene3D(canvas){
     for(const npc of npcs)shadow(npc,42,74);
     shadow(player,50,82);
     for(const npc of npcs)model(npc,palette.traffic[npc.id%palette.traffic.length],42,74);
-    model(player,palette.player);
+    model(player,palette.player,50,82,visual);
     faces.sort((a,b)=>b.depth-a.depth);
     for(const face of faces)fill(face.points,face.color);
     return track.bays.map(bay=>anchor(bay.centerX,bay.minY+28,28));

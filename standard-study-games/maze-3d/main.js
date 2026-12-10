@@ -147,10 +147,10 @@ function arrowViewport(){
  const h=nativeFull?lastHeight:gameHeight;
  return {cell,width:lastWidth/cell,height:h/(cell*.76),pixelWidth:lastWidth,pixelHeight:h};
 }
-function renderProjectiles(){
+function renderProjectiles(dt=0){
  const v=arrowViewport();
  if(!world||!position||!v)return;
- renderScene({world,position,cell:v.cell,tileView,hazard:arrows.current()});
+ renderScene({world,position,cell:v.cell,tileView,hazard:arrows.current(),dt:dt/1000,instant:scopedHazardsFinished||Boolean(overlay)||phase!=='playing'});
 }
 function projectileHit(swept=false){
  // Retain the protected START and answer gates from the previous version.
@@ -161,7 +161,7 @@ function tickHazards(dt){
  if(!v||!canMove()||document.hidden)return;
  arrows.step(dt,position,v);
  if(projectileHit(true)){resetPlayer('Arrow hit — back to START. Moves reset to 0.');return;}
- renderProjectiles();
+ renderProjectiles(dt);
 }
 function hazardAnimation(stamp){
  hazardFrame=null;
@@ -334,7 +334,7 @@ function stopHold(){
  if(held){updateClass(held.direction.button,'direction');held=null;}
 }
 function resetPlayer(message,clearMap=false){
- stopHold();arrows.reset();position={...world.start};moves=0;
+ stopHold();arrows.reset();position={...world.start};renderScene.resetMotion();moves=0;
  if(clearMap)explored=new Set();
  reveal();draw();announce(message);
 }
