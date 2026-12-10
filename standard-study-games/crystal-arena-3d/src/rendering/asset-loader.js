@@ -1,6 +1,7 @@
+import {ArenaStartupError,fail} from '../arena-errors.js';
 // Strict local rigid mesh libraries; no procedural substitute or alternate renderer.
 const MAX_BYTES=512*1024;
-function require(ok){if(!ok)throw Error('Invalid arena mesh library.');}
+function require(ok){if(!ok)fail('mesh');}
 export function decodeMeshLibrary(buffer,names){
  require(buffer instanceof ArrayBuffer&&buffer.byteLength>=28&&buffer.byteLength<=MAX_BYTES);
  const view=new DataView(buffer),size=buffer.byteLength;
@@ -41,23 +42,27 @@ export function decodeMeshLibrary(buffer,names){
 const RIG=['helmet','chest','shoulder','greave','guardianCrown','guardianPlate','plinth','crystal'],TEMPLE=['disc','ring','column','facet'];
 const DETAIL=["wraithCowl","wraithCowlLow","wraithMantle","wraithMantleLow","wraithSleeve","wraithSleeveLow","heroCuirass","heroCuirassLow","heroHelm","heroHelmLow","guardianCarapace","guardianCarapaceLow","templeColumn","templeColumnLow","altarCrown","altarCrownLow","reliefSeal","reliefSealLow","answerGem","answerGemLow"];
 async function read(path,limit,signal){
- if(signal.aborted)throw Error('Graphics loading cancelled.');
+ if(signal.aborted)fail('cancelled');
  const api=window.StudyVerseAssets;let value;
  if(api){
-  if(!api.has?.(path)||typeof api.readArrayBuffer!=='function')throw Error('Required offline graphics are missing.');
-  const meta=api.getMetadata?.(path);if(meta&&(!Number.isSafeInteger(meta.byteLength)||meta.byteLength<1||meta.byteLength>limit))throw Error('Invalid offline graphics size.');
-  value=await api.readArrayBuffer(path,{signal});if(meta&&value?.byteLength!==meta.byteLength)throw Error('Incomplete offline graphics.');
+  if(typeof api.has!=='function'||typeof api.readArrayBuffer!=='function')fail('asset_service');if(!api.has(path))fail('asset_missing');
+  const meta=api.getMetadata?.(path);if(meta&&(!Number.isSafeInteger(meta.byteLength)||meta.byteLength<1||meta.byteLength>limit))fail('asset_read');
+  try{value=await api.readArrayBuffer(path,{signal});}catch{fail(signal.aborted?'cancelled':'asset_read');}if(meta&&value?.byteLength!==meta.byteLength)fail('asset_read');
  }else if(!window.GameSDK?.module){
   // Development preview served from the game directory only; no remote dependency.
-  const response=await fetch('./'+path,{signal,credentials:'same-origin'});if(!response.ok)throw Error('Required offline graphics are missing.');value=await response.arrayBuffer();
- }else throw Error('StudyVerse offline asset service is unavailable.');
- if(signal.aborted||!(value instanceof ArrayBuffer)||value.byteLength<1||value.byteLength>limit)throw Error('Invalid offline graphics.');
+  const response=await fetch('./'+path,{signal,credentials:'same-origin'});if(!response.ok)fail('asset_missing');value=await response.arrayBuffer();
+ }else fail('asset_service');
+ if(signal.aborted)fail('cancelled');if(!(value instanceof ArrayBuffer)||value.byteLength<1||value.byteLength>limit)fail('asset_read');
  return value;
 }
+async function readMesh(path,names,signal){
+ const bytes=await read(path,MAX_BYTES,signal);
+ try{return decodeMeshLibrary(bytes,names);}catch(error){if(error instanceof ArenaStartupError)throw error;fail('mesh');}
+}
 export async function loadArenaAssets(signal){
- const rig=decodeMeshLibrary(await read('assets/rig-mesh-library.glb',512*1024,signal),RIG);
- const temple=decodeMeshLibrary(await read('assets/temple-mesh-library.glb',512*1024,signal),TEMPLE);
- const detail=decodeMeshLibrary(await read('assets/crystal-detail.glb',512*1024,signal),DETAIL);
- const material=await read('assets/celestial-material-array.bin',262144,signal);if(material.byteLength!==262144)throw Error('Incomplete arena materials.');
+ const rig=await readMesh('assets/rig-mesh-library.glb',RIG,signal);
+ const temple=await readMesh('assets/temple-mesh-library.glb',TEMPLE,signal);
+ const detail=await readMesh('assets/crystal-detail.glb',DETAIL,signal);
+ const material=await read('assets/celestial-material-array.bin',262144,signal);if(material.byteLength!==262144)fail('material');
  return {meshes:{...rig,...temple,...detail},material:new Uint8Array(material)};
 }

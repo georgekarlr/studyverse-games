@@ -1,0 +1,40 @@
+// Only allowlisted messages and numeric WebGL codes reach the player UI.
+const MESSAGES=Object.freeze({
+ item:'Crystal Arena requires a valid Multiple Select item.',
+ count:'Crystal Arena requires between 2 and 100 answer options.',
+ option:'The Multiple Select item contains an invalid or duplicate answer option.',
+ question_service:'StudyVerse could not provide the question. Reopen the study item.',
+ arena_state:'The arena could not prepare the question layout.',
+ webgl:'WebGL 2 is unavailable on this device or browser.',
+ context:'WebGL 2 was interrupted while preparing the arena.',
+ asset_service:'The offline asset service is unavailable. Re-import and save the complete game.',
+ asset_missing:'Required offline graphics are missing. Re-import and save the complete game.',
+ asset_read:'StudyVerse could not deliver the offline graphics. Re-import and save the complete game.',
+ mesh:'The offline 3D models are incomplete or invalid. Re-import the complete game.',
+ material:'The offline material data is incomplete or invalid. Re-import the complete game.',
+ shader_compile:'A native 3D shader could not compile on this device.',
+ shader_link:'The native 3D shader program could not link on this device.',
+ shadow:'The GPU could not prepare the shadow framebuffer.',
+ allocation:'The GPU could not create a required graphics resource.',
+ controls:'The arena controls could not initialize. Re-import the complete game.',
+ render:'The native 3D renderer encountered an unexpected error.',
+ cancelled:'Arena preparation was cancelled.',
+ startup:'The arena could not initialize. Reopen the game.'
+});
+const STAGES=Object.freeze({shader:'Shader setup',shadow:'Shadow texture setup',material:'Material texture setup',mesh:'Mesh upload',instance:'Instance upload',frame:'Scene rendering',setup:'Graphics setup'});
+const GL_ERRORS=Object.freeze({1280:'Invalid graphics enum',1281:'Invalid graphics value',1282:'Invalid graphics operation',1285:'Graphics memory allocation failed',1286:'Invalid framebuffer operation',37442:'Graphics context lost'});
+export class ArenaStartupError extends Error{
+ constructor(code,detail=null){super(MESSAGES[code]||MESSAGES.startup);this.name='ArenaStartupError';this.code=code;this.detail=detail;}
+}
+export function fail(code){throw new ArenaStartupError(code);}
+export function checkGraphics(gl,stage){
+ const status=gl.getError();if(status===gl.NO_ERROR)return;
+ throw new ArenaStartupError('gpu',{stage:STAGES[stage]||STAGES.setup,status:Number.isSafeInteger(status)?status:null});
+}
+export function safeArenaMessage(error,fallback='startup'){
+ if(error instanceof ArenaStartupError){
+  if(error.code==='gpu'){const d=error.detail||{},stage=Object.values(STAGES).includes(d.stage)?d.stage:STAGES.setup,status=Number.isSafeInteger(d.status)?d.status:null;return stage+': '+(GL_ERRORS[status]||'Graphics error')+(status===null?'':' ('+status+')')+'.';}
+  return MESSAGES[error.code]||MESSAGES.startup;
+ }
+ return MESSAGES[fallback]||MESSAGES.startup;
+}

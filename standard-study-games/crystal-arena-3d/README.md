@@ -44,7 +44,7 @@ The Rift Wraith alternates eight simulation seconds active and eight hidden, sta
 - Sound: original offline effects, enabled on user interaction, with toggle and volume. Audio pauses with the encounter; missing audio does not prevent study.
 - Performance diagnostics: last sampled FPS estimate, optional GPU time, CPU submission time, draw calls, triangles, culling and tracked buffer/texture memory, not total device GPU memory. Refresh in Settings to see the latest sample.
 
-Preferences are session-local. Use Settings to exit to Study Standard in hosted mode. Graphics interruption pauses the round; restoration uses the same WebGL 2 engine. If graphics cannot initialize or recover, return to Study Standard and check the complete game import and device support.
+Preferences are session-local. Use Settings to exit to Study Standard in hosted mode. Graphics interruption pauses the round; restoration uses the same WebGL 2 engine. If graphics cannot initialize or recover, the round status identifies the failing stage (question, offline graphics delivery, model/material validation, shader setup, shadow framebuffer or graphics operation). Error 1282 means an invalid graphics operation; 1285 means a memory allocation failure. Re-import the complete folder for missing or invalid graphics, or return to Study Standard if WebGL 2 cannot initialize. The game does not display asset filenames or raw errors. If reporting a problem, include the exact round status and any numeric graphics code.
 
 ## Integration status
 
