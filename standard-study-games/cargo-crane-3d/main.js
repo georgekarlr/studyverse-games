@@ -9,7 +9,7 @@ async function start(){
   let item,yard;
   try{item=await session.load();yard=makeYard(item.content);}catch(error){root.querySelector('.cc-status').textContent=error.message;root.querySelectorAll('button').forEach(n=>n.disabled=true);const exit=root.querySelector('[data-ui="exit"]');exit.disabled=false;exit.addEventListener('click',()=>session.exit());return;}
   let run=newRun(yard),target=null,tile=64,lastFocus=null,lastTime=null;
-  const heldKeys=new Set(),pointers=new Map();
+  const heldKeys=new Set(),pointers=new Map(),actionPointers=new Map(),brakePointers=new Set();
   if(!session.hosted)root.querySelector('[data-ui="exit"]').hidden=true;
   const $=selector=>root.querySelector(selector);
   const field=$('.cc-field'),scene=createCargoScene($('.world-3d')),dialog=$('.cc-dialog'),body=$('.cc-dialog-body');
@@ -35,8 +35,8 @@ async function start(){
   function act(){if(!playable())return;brakeCrane(run);announce(cargoAction(run));paint();}
   function reset(){if(!playable())return;stopHold();run=newRun(yard);target=null;announce('Yard reset. Deliver every cargo.');paint();}
   async function finish(){if(!playable())return;const answer=shipment(run);if(!answer)return;stopHold();paint();try{await session.submit(item,answer.pairs);announce(session.hosted?'Shipment submitted for StudyVerse checking.':'Sample shipment complete. No study grade recorded.');}catch(error){announce(error.message+' Use the StudyVerse session menu to retry.');}}
-  function stopHold(){heldKeys.clear();pointers.clear();brakeCrane(run);}
-  function keyboardHelp(){return make('p','cc-help','Arrow keys / WASD move. Space grabs or releases; B brakes; I opens Manifest; M opens Map; R resets; Enter submits when all cargo is delivered; Esc closes information. Focused buttons retain normal Enter/Space activation.');}
+  function stopHold(){heldKeys.clear();pointers.clear();actionPointers.clear();brakePointers.clear();brakeCrane(run);}
+  function keyboardHelp(){return make('p','cc-help','Arrow keys / WASD move. On touchscreens, hold a direction while pressing Grab/Release or hold Brake with a second finger. Space grabs or releases; B brakes; I opens Manifest; M opens Map; R resets; Enter submits when all cargo is delivered; Esc closes information. Focused buttons retain normal Enter/Space activation.');}
   function manifest(){
     body.replaceChildren();
     body.append(make('p','cc-help','Match each cargo term to a delivery bay. Track any bay to highlight it; tracking does not check correctness.'));
@@ -60,14 +60,38 @@ async function start(){
   function open(mode){if(run.submitted||dialog.open)return;stopHold();lastFocus=document.activeElement;dialog.querySelector('h2').textContent=mode==='map'?'Yard map':'Cargo manifest';if(mode==='map')map();else manifest();dialog.showModal();$('[data-ui="close"]').focus({preventScroll:true});}
   function close(){if(dialog.open)dialog.close();}
   dialog.addEventListener('close',()=>{restoreGameFocus(lastFocus,field);lastFocus=null;paint();});
-  for(const [name,fn] of [['manifest',()=>open('manifest')],['map',()=>open('map')],['close',close],['resume',close],['grab',act],['reset',reset],['brake',stopHold],['exit',()=>{stopHold();session.exit().catch(error=>announce(error.message));}],['submit',finish]])$('[data-ui="'+name+'"]').addEventListener('click',fn);
+  for(const [name,fn] of [['manifest',()=>open('manifest')],['map',()=>open('map')],['close',close],['resume',close],['reset',reset],['exit',()=>{stopHold();session.exit().catch(error=>announce(error.message));}],['submit',finish]])$('[data-ui="'+name+'"]').addEventListener('click',fn);
+  // Each touch owns its own movement or action. Physical presses fire immediately;
+  // native keyboard/assistive clicks still activate once, without a duplicate tap.
+  function releasePointer(e){pointers.delete(e.pointerId);actionPointers.delete(e.pointerId);brakePointers.delete(e.pointerId);}
+  function bindAction(button,activate,holdBrake=false){
+    let mirrorPress=false;
+    button.addEventListener('pointerdown',e=>{
+      if(!playable()||button.disabled||(e.button!=null&&e.button!==0)||actionPointers.has(e.pointerId))return;
+      e.preventDefault();mirrorPress=true;actionPointers.set(e.pointerId,button);
+      if(holdBrake)brakePointers.add(e.pointerId);
+      try{button.setPointerCapture(e.pointerId);}catch{}
+      activate();
+    });
+    const release=e=>{if(actionPointers.get(e.pointerId)===button){actionPointers.delete(e.pointerId);brakePointers.delete(e.pointerId);}};
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,release);
+    button.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')mirrorPress=false;});
+    button.addEventListener('click',e=>{
+      // The trusted DOM mirror supplies no detail; consume the matching click.
+      if(e.detail==null&&mirrorPress){mirrorPress=false;return;}
+      mirrorPress=false;
+      if((e.detail==null||e.detail===0)&&!e.pointerType&&playable()&&!button.disabled)activate();
+    });
+  }
+  bindAction(grab,act);
+  bindAction($('[data-ui="brake"]'),()=>brakeCrane(run),true);
   root.querySelectorAll('[data-move]').forEach(button=>{
     const vector=button.dataset.move.split(',').map(Number);
-    button.addEventListener('pointerdown',e=>{if(!playable()||e.button!==0)return;e.preventDefault();pointers.set(e.pointerId,vector);try{button.setPointerCapture(e.pointerId);}catch{}});
+    button.addEventListener('pointerdown',e=>{if(!playable()||(e.button!=null&&e.button!==0))return;e.preventDefault();pointers.set(e.pointerId,vector);try{button.setPointerCapture(e.pointerId);}catch{}});
     for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,e=>pointers.delete(e.pointerId));
     button.addEventListener('click',e=>{if(e.detail===0)nudge(...vector);});
   });
-  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,event=>pointers.delete(event.pointerId));
+  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,releasePointer);
   const keys={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};
   function keydown(e){
     if(dialog.open){if(e.key==='Escape'){e.preventDefault();close();}return;}
@@ -88,12 +112,12 @@ async function start(){
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(fit):null;
   if(observer)observer.observe(field);else window.addEventListener('resize',fit);
   function animate(now){
-    if(!root.isConnected){stopHold();observer?.disconnect();window.removeEventListener('resize',fit);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',stopHold);document.removeEventListener('visibilitychange',stopHold);return;}
+    if(!root.isConnected){stopHold();observer?.disconnect();window.removeEventListener('resize',fit);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',stopHold);window.removeEventListener('pagehide',stopHold);for(const type of ['pointerup','pointercancel'])window.removeEventListener(type,releasePointer);document.removeEventListener('visibilitychange',stopHold);return;}
     const dt=lastTime===null?0:Math.min(.05,(now-lastTime)/1000);lastTime=now;
     if(playable()){
       const vectors=[...Array.from(heldKeys,k=>keys[k]),...pointers.values()];
       const dx=Math.sign(vectors.reduce((n,v)=>n+v[0],0)),dy=Math.sign(vectors.reduce((n,v)=>n+v[1],0));
-      const msg=advanceCrane(run,dx,dy,dt);
+      const msg=brakePointers.size?(brakeCrane(run),null):advanceCrane(run,dx,dy,dt);
       if(msg){stopHold();announce(msg);}if(tickTraffic(run,dt)){stopHold();announce('Forklift crossing! Cargo returned to its pickup point.');}
       paint();
     }
