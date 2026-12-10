@@ -11,7 +11,7 @@ export function createArenaLayout(count){
  // Large sets use the same predictable rings, expanding the collection region if necessary.
  const outer=Math.max(waveRadius,ring-spacing+.6),arenaRadius=Math.max(radius,outer+1.4);
  const relocation=Array.from({length:16},(_,i)=>{const a=i*Math.PI/8;return {x:Math.cos(a)*(outer-.45),z:Math.sin(a)*(outer-.45)};});
- return Object.freeze({radius:arenaRadius,waveRadius:outer,spawns:Object.freeze(spawns),relocation:Object.freeze(relocation),start:Object.freeze({x:0,z:Math.min(outer-.2,arenaRadius-2)})});
+ return Object.freeze({radius:arenaRadius,waveRadius:outer,spawns:Object.freeze(spawns),relocation:Object.freeze(relocation),start:Object.freeze({x:0,z:arenaRadius-.65})});
 }
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function boundPoint(p,r){const d=Math.hypot(p.x,p.z);return d>r?{x:p.x*r/d,z:p.z*r/d}:{x:p.x,z:p.z};}

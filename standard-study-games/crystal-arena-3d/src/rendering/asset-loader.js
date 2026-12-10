@@ -10,7 +10,7 @@ export function decodeMeshLibrary(buffer,names){
  const binSize=view.getUint32(binHeader,true),binStart=binHeader+8;
  require(view.getUint32(binHeader+4,true)===0x004e4942&&binSize%4===0&&binStart+binSize===size);
  const doc=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(buffer,20,jsonSize)));
- require(doc.asset?.version==='2.0'&&doc.buffers?.length===1&&doc.buffers[0].uri===undefined&&doc.buffers[0].byteLength<=binSize&&binSize-doc.buffers[0].byteLength<=3);
+ require(doc.asset?.version==='2.0'&&doc.buffers?.length===1&&doc.buffers[0].uri===undefined&&Number.isSafeInteger(doc.buffers[0].byteLength)&&doc.buffers[0].byteLength>0&&doc.buffers[0].byteLength<=binSize&&binSize-doc.buffers[0].byteLength<=3);
  require(doc.meshes?.length===names.length&&doc.accessors?.length===names.length*3&&doc.bufferViews?.length===names.length*2);
  require(!doc.extensionsUsed&&!doc.extensionsRequired&&!doc.images&&!doc.textures&&!doc.skins&&!doc.animations);
  function accessor(index,component,type){

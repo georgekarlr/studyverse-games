@@ -3,7 +3,7 @@ import {loadCueLibrary} from './cue-library.js';
 export function createArenaAudio(signal){
  let context=null,master=null,bank=null,enabled=true,volume=.55,paused=true,closed=false,unavailable=false;const voices=new Set(),buffers=new Map();
  void loadCueLibrary(signal).then(value=>{if(!closed){bank=value;if(!bank)unavailable=true;}}).catch(()=>{unavailable=true;});
- function unlock(){if(closed||!enabled||unavailable)return;try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio){unavailable=true;return;}if(!context){context=new Audio();master=context.createGain();master.gain.value=paused?0:volume;master.connect(context.destination);}if(context.state==='suspended')void context.resume().catch(()=>{});}catch{unavailable=true;}}
+ function unlock(){if(closed||!enabled||unavailable)return;try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio){unavailable=true;return;}if(!context){context=new Audio();master=context.createGain();master.gain.value=paused?0:volume;master.connect(context.destination);}if(context.state==='suspended'||context.state==='interrupted')void context.resume().catch(()=>{});}catch{unavailable=true;}}
  function stop(){for(const s of voices){try{s.stop();}catch{}try{s.disconnect();}catch{}}voices.clear();}
  function pause(value){paused=!!value;if(paused)stop();if(master&&context)master.gain.setValueAtTime(!paused&&enabled?volume:0,context.currentTime);}
  function set(patch){if(typeof patch.enabled==='boolean')enabled=patch.enabled;if(Number.isFinite(patch.volume))volume=Math.max(0,Math.min(1,patch.volume));if(!enabled)stop();else unlock();pause(paused);}

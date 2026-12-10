@@ -7,7 +7,7 @@ export function createControls({joystick,thumb,field,onMove,onSelect,onQuestion,
  function thumbAt(x,z){thumb.style.transform='translate('+x+'px,'+z+'px)';}
  function release(){keys.clear();const old=pointer;pointer=null;origin=null;if(old!==null){try{joystick.releasePointerCapture(old);}catch{}}axis={x:0,z:0};thumbAt(0,0);publish();}
  function update(e){const b=joystick.getBoundingClientRect(),r=Math.max(1,Math.min(b.width,b.height)*.34),x=(e.clientX-(origin?.x??b.left+b.width/2))/r,z=(e.clientY-(origin?.y??b.top+b.height/2))/r,n=Math.max(1,Math.hypot(x,z));const magnitude=Math.hypot(x/n,z/n);axis=magnitude<.09?{x:0,z:0}:{x:x/n,z:z/n};thumbAt(axis.x*r,axis.z*r);publish();}
- listen(joystick,'pointerdown',e=>{if(!enabled()||pointer!==null||e.button!==0)return;e.preventDefault();pointer=e.pointerId;const b=joystick.getBoundingClientRect();origin={x:b.left+b.width/2,z:b.top+b.height/2,y:b.top+b.height/2};try{joystick.setPointerCapture(pointer);}catch{}update(e);});
+ listen(joystick,'pointerdown',e=>{if(!enabled()||pointer!==null||e.button!==0)return;e.preventDefault();pointer=e.pointerId;const b=joystick.getBoundingClientRect();origin={x:b.left+b.width/2,y:b.top+b.height/2};try{joystick.setPointerCapture(pointer);}catch{}update(e);});
  listen(joystick,'pointermove',e=>{if(e.pointerId===pointer&&enabled())update(e);});
  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(joystick,type,e=>{if(e.pointerId===pointer){pointer=null;origin=null;axis={x:0,z:0};thumbAt(0,0);publish();}});
  listen(window,'keydown',e=>{
