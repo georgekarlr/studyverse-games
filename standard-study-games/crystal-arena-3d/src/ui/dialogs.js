@@ -1,0 +1,35 @@
+// Modal UI owns focus and pauses the authoritative simulation via callbacks.
+function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
+function button(text,fn,disabled=false){const b=el('button',text);b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b;}
+export function createDialogs(root,{onOpen,onClose,onExit,signal}){
+ const overlay=root.querySelector('[data-overlay]'),panel=overlay.querySelector('.ca-dialog'),heading=panel.querySelector('h2'),body=panel.querySelector('[data-dialog-body]'),footer=panel.querySelector('[data-dialog-footer]'),closeButton=panel.querySelector('[data-ui="close"]');
+ let kind=null,priorFocus=null,locked=false;const background=[...root.children].filter(n=>n!==overlay);
+ function open(name,title){const wasOpen=!!kind;if(!wasOpen)priorFocus=document.activeElement;kind=name;if(!wasOpen)onOpen();locked=false;closeButton.disabled=false;heading.textContent=title;body.replaceChildren();footer.replaceChildren();overlay.hidden=false;for(const n of background)n.inert=true;panel.focus();}
+ function close(){if(!kind||locked)return;overlay.hidden=true;for(const n of background)n.inert=false;kind=null;onClose();if(priorFocus?.isConnected&&!priorFocus.disabled)priorFocus.focus({preventScroll:true});priorFocus=null;}
+ function done(label='Resume'){footer.append(button(label,close));}
+ function question(item,state){
+  open('question','Question');body.append(el('p',item.question,'ca-question'));
+  if(item.hint)body.append(el('p',item.hint,'ca-hint'));
+  for(const o of item.options){const row=el('div',undefined,'ca-option');row.append(el('strong',o.letter),el('span',o.text));body.append(row);}done();
+ }
+ function collection(state){
+  open('collection','Selected crystals');const selected=state.crystals.selected();
+  if(!selected.length)body.append(el('p','No crystals deposited.'));
+  for(const c of selected){const row=el('div',undefined,'ca-option');row.append(el('strong',c.letter),el('span',c.text),button('Withdraw',()=>{if(state.crystals.withdraw(c.id,state.player))close();},!state.crystals.atCore(state.player)||!!state.crystals.carried()||state.phase()!=='playing'));body.append(row);}
+  body.append(el('p','Stand near the core with empty hands to withdraw a crystal.','ca-hint'));done();
+ }
+ function review(state,onConfirm){
+  open('review','Review & Confirm');
+  for(const c of state.crystals.selected()){const row=el('div',undefined,'ca-option');row.append(el('strong',c.letter),el('span',c.text));body.append(row);}
+  body.append(el('p','Confirm to send these answers to StudyVerse.','ca-hint'));
+  footer.append(button('Continue playing',close),button('Confirm',()=>{locked=true;closeButton.disabled=true;for(const b of footer.querySelectorAll('button'))b.disabled=true;void onConfirm();},!state.crystals.snapshot().length));
+ }
+ function settings(hosted){open('settings','Settings');body.append(el('p','Move with WASD, arrow keys or the joystick. Press F to collect or deposit. Press I to read the question.'),el('p','Arena foundation: Dash, Blink, 3D graphics and encounter hazards are not active yet.','ca-hint'));if(hosted)footer.append(button('Exit to Study Standard',()=>void onExit()));done();}
+ function result(message){locked=false;open('result','Round status');body.append(el('p',message));done('Close');}
+ closeButton.addEventListener('click',close,{signal});
+ panel.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();close();return;}
+  if(e.key==='Tab'){const focusable=[...panel.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]')];if(!focusable.length){e.preventDefault();return;}const first=focusable[0],last=focusable[focusable.length-1],active=document.activeElement;if(e.shiftKey&&(active===first||active===panel)){e.preventDefault();last.focus();}else if(!e.shiftKey&&active===last){e.preventDefault();first.focus();}}
+ },{signal});
+ return {question,collection,review,settings,result,close,isOpen:()=>!!kind};
+}

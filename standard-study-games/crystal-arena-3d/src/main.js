@@ -1,0 +1,48 @@
+import {createStudyContract} from './study-contract.js';
+import {createArenaState} from './arena-state.js';
+import {createArenaController} from './arena-controller.js';
+import {createControls} from './ui/controls.js';
+import {createHud} from './ui/hud.js';
+import {createDialogs} from './ui/dialogs.js';
+import {createFoundationView} from './rendering/foundation-view.js';
+const root=document.querySelector('.ca-game'),field=root.querySelector('.ca-world'),abort=new AbortController(),signal=abort.signal;
+const session=createStudyContract(window.GameSDK?.module),hud=createHud(root);
+let state=null,controls=null,controller=null,renderer=null,item=null,disposed=false,hidden=document.hidden,exitPending=false;
+const ui=name=>root.querySelector('[data-ui="'+name+'"]');
+const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal});
+function updatePause(){if(state)state.pause(hidden||dialogs.isOpen()||exitPending);controls?.release();controller?.resetClock();}
+const dialogs=createDialogs(root,{onOpen:updatePause,onClose:updatePause,onExit:exit,signal});
+function openQuestion(){if(item)dialogs.question(item,state);}
+function select(){
+ if(!state?.active())return;const result=state.crystals.interact(state.player);
+ if(result.kind==='pickup')hud.announce('Carrying crystal '+result.letter+'. Bring it to the core.');
+ else if(result.kind==='deposit')hud.announce('Crystal '+result.letter+' selected.');
+ else if(result.kind==='manage')dialogs.collection(state);
+ hud.render(state);
+}
+async function confirm(){
+ const ids=state?.beginSubmit();if(!ids){dialogs.result('No crystals selected.');return;}hud.render(state);
+ try{const result=await session.submit(ids);if(disposed)return;state.finish(true);dialogs.result(result?.status==='sample_only'?'Sample complete. No grade or progress was saved.':result?.status==='preview_only'?'Preview received your selection. No study progress changed.':'Selection sent to StudyVerse.');}
+ catch{if(disposed)return;state.finish(false);dialogs.result('Submission could not be confirmed. Return to Study Standard or restart Preview; do not submit again.');}
+}
+async function exit(){if(exitPending||disposed)return;exitPending=true;updatePause();try{await session.exit();if(!disposed){state?.exit();hud.announce('Exit requested.');dialogs.result('Returning to Study Standard.');}}catch{if(!disposed)dialogs.result('Use the StudyVerse host controls to exit.');}finally{exitPending=false;updatePause();}}
+function dispose(){if(disposed)return;disposed=true;controls?.release();controller?.dispose();renderer?.dispose();abort.abort();}
+listen(window,'pagehide',e=>{if(e.persisted){hidden=true;updatePause();}else dispose();});
+listen(window,'pageshow',()=>{hidden=document.hidden;updatePause();});
+listen(document,'visibilitychange',()=>{hidden=document.hidden;updatePause();});
+listen(ui('settings'),'click',()=>dialogs.settings(session.hosted));
+listen(ui('question'),'click',openQuestion);
+listen(ui('collection'),'click',()=>{if(state)dialogs.collection(state);});
+listen(ui('select'),'click',select);
+listen(ui('review'),'click',()=>{if(state?.active()&&state.crystals.snapshot().length)dialogs.review(state,confirm);});
+ui('question').disabled=ui('collection').disabled=true;
+async function start(){
+ try{
+  item=await session.load();if(disposed||!root.isConnected)return;
+  state=createArenaState(item);renderer=createFoundationView(root.querySelector('canvas'));
+  controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onSelect:select,onQuestion:openQuestion,enabled:()=>state.active()&&!hidden,signal});
+  controller=createArenaController({state,draw:renderer.draw,onFrame:()=>hud.render(state),onDisconnect:dispose,root});
+  ui('question').disabled=ui('collection').disabled=false;updatePause();controller.start();hud.announce(session.hosted?'Collect crystals inside the marked region and deposit them at the core.':'Sample round · No grade. Collect crystals and deposit them at the core.');
+ }catch(e){if(!disposed){hud.announce(e instanceof Error?e.message:'Could not prepare the arena.');}}
+}
+void start();

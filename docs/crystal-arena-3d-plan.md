@@ -1,0 +1,25 @@
+# Crystal Arena 3D implementation roadmap
+
+## Goals and decisions
+A standalone Standard Study Multiple Select action arena, retaining the Celestial Temple visual identity and improving usability over Boss Arena. Academic grading stays with StudyVerse. Use the full-screen scene and minimal four-corner HUD: wave/wraith status top left; selected crystal letters (no count), Question and Settings top right; joystick bottom left; Dash, Blink, Select and Review & Confirm bottom right. All dialogs pause simulation. Crystals spawn and relocate within the wave-swept region. No permanently lost or duplicated answer objects. Offline native WebGL2, authored assets and GPU-conscious rendering are targets, not verified performance.
+
+## Architecture
+StudyVerse module SDK -> study contract -> authoritative arena state / fixed simulation clock -> crystal ownership, movement, future hazard and thief modules -> read-only scene snapshots and HUD. Input routes through controller actions. Renderer cannot grade or submit. Snapshot selected IDs after pausing and send once. Assets are scoped to the game directory.
+
+## Phase 1 (implemented on feature branch)
+HTML entry, metadata, public item validation, one-owner crystal store, bounded circular layout, fixed-step movement, touch/keyboard input, provisional planar layout view, four-corner HUD and paused modal flow. The existing Boss Arena is untouched. This is a functional foundation, not final 3D art. Current 2–100 option bound and provisional view are chosen for the foundation. No asset files or GPU engine yet. No tests or CI.
+
+## Remaining phases
+2. Adapt compatible celestial renderer/environment and camera foundation; build an independently importable offline 3D asset path.
+3. Responsive movement, natural locomotion, camera, Dash and Blink.
+4. Complete crystal collection visuals, interaction, core and safe withdrawal/drop.
+5. Animated fictional energy waves and fireballs, warnings and recovery.
+6. Rift Wraith: 8 seconds active / 8 seconds absent, relocates crystals inside the region, drops carried crystal on magical impact, safe despawn; proposed core theft remains subject to balance.
+7. Detailed assets, materials, lighting and shadows.
+8. Animated character/effect presentation and optional offline audio.
+9. Responsive HUD refinements, accessibility and settings.
+10. GPU batching, authored LOD, adaptive resolution, resource lifecycle and diagnostics.
+11. Host integration review, independent packaging and user documentation.
+
+## Invariants / causes and solutions
+Single authoritative ownership prevents duplicate selection; safe bounded positions prevent lost crystals; pause before review prevents concurrent theft; single submission guard prevents accidental replay; fixed simulation steps prevent render-rate-dependent timers; local files prevent external dependencies. No gameplay status exposes filenames. No new host-level workflow is planned; host manual remains unchanged unless workflow changes.
