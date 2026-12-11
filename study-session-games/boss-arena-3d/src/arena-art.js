@@ -18,25 +18,16 @@ function guardianPoseTarget(world){
  }
  return {arm:arm+pose.arm,lean:lean+pose.lean,knee:pose.knee,lift:pose.lift*2,stride,elbow};
 }
+// Position, heading and gait already share an interpolated presentation sample.
+// Avoid lagging that sample with a second exponential filter.
 export function createPoseBlend(){
- let state=null,cast=null,heads=null,guardianPose=null;
- const nextCast={};
- return {reset(){state=null;cast=null;heads=null;guardianPose=null;},update(world,dt){
-   const desired={moving:clamp(world.moving||0,0,1),bossMoving:clamp(world.bossMoving||0,0,1)};
-   if(!state||world.reducedMotion)state=desired;
-   else{const alpha=1-Math.exp(-12*clamp(dt||0,0,.1));for(const k of Object.keys(desired))state[k]+=(desired[k]-state[k])*alpha;}
-   const next=playerCastPose(world.swing?.index,world.swing?.progress,{reducedMotion:world.reducedMotion},nextCast);
-   if(!cast||world.reducedMotion||!world.swing&&dt<=0){if(!cast)cast={};Object.assign(cast,next);}
-   else {const a=1-Math.exp(-30*clamp(dt,0,.05));for(const k of Object.keys(next))cast[k]+=(next[k]-cast[k])*a;}
-   const nextHeads={player:world.player.heading,boss:world.boss.heading};
-   if(!heads||world.reducedMotion)heads=nextHeads;else if(dt>0){const a=1-Math.exp(-18*clamp(dt,0,.05));for(const k of Object.keys(nextHeads)){const delta=Math.atan2(Math.sin(nextHeads[k]-heads[k]),Math.cos(nextHeads[k]-heads[k]));heads[k]+=delta*a;}}
-   const nextGuardian=guardianPoseTarget(world);
-   if(!guardianPose||world.reducedMotion)guardianPose=nextGuardian;
-   else if(dt>0){const a=1-Math.exp(-18*clamp(dt,0,.1));for(const k of Object.keys(nextGuardian))guardianPose[k]+=(nextGuardian[k]-guardianPose[k])*a;}
-   return {...world,...state,player:{...world.player,heading:heads.player},boss:{...world.boss,heading:heads.boss},castPose:{...cast},guardianPose:{...guardianPose}};
+ const cast={},out={};
+ return {reset(){},update(world){
+  const next=playerCastPose(world.swing?.index,world.swing?.progress,{reducedMotion:world.reducedMotion},cast);
+  return Object.assign(out,world,{moving:clamp(world.moving||0,0,1),bossMoving:clamp(world.bossMoving||0,0,1),castPose:next,guardianPose:guardianPoseTarget(world)});
  }};
 }
-const VISUAL_BUDGETS=Object.freeze(Object.fromEntries(Object.entries({Low:{detail:0,particles:0,scale:.55,pixels:700000,materialStrength:0,lighting:0},Medium:{detail:1,particles:8,scale:.75,pixels:1200000,materialStrength:0,lighting:1},High:{detail:2,particles:19,scale:1,pixels:2000000,materialStrength:.19,lighting:2},Ultra:{detail:2,particles:38,scale:1,pixels:2500000,materialStrength:.25,lighting:2}}).map(([name,value])=>[name,Object.freeze(value)])));
+const VISUAL_BUDGETS=Object.freeze(Object.fromEntries(Object.entries({Medium:{detail:1,particles:8,scale:.75,pixels:1200000,materialStrength:0,lighting:1},High:{detail:2,particles:19,scale:1,pixels:2000000,materialStrength:.19,lighting:2},Ultra:{detail:2,particles:38,scale:1,pixels:2500000,materialStrength:.25,lighting:2}}).map(([name,value])=>[name,Object.freeze(value)])));
 export function getVisualBudget(quality){return Object.hasOwn(VISUAL_BUDGETS,quality)?VISUAL_BUDGETS[quality]:VISUAL_BUDGETS.High;}
 export function renderSize(width,height,dpr,quality,resolutionScale=1,limits=null){
  const budget=getVisualBudget(quality),scale=budget.scale*clamp(Number.isFinite(resolutionScale)?resolutionScale:1,.65,1);
@@ -47,7 +38,7 @@ export function renderSize(width,height,dpr,quality,resolutionScale=1,limits=nul
 
 // Fast pressure relief; slower recovery. Fresh render samples only, no paused time.
 export function createAdaptiveQuality(){
- const levels=['Low','Medium','High'];let index=1,scale=.9,seconds=0,frames=0,cost=0,costCount=0,gpu=0,gpuCount=0,stable=0;
+ const levels=['Medium','High'];let index=1,scale=.9,seconds=0,frames=0,cost=0,costCount=0,gpu=0,gpuCount=0,stable=0;
  function clear(){seconds=frames=cost=costCount=gpu=gpuCount=0;}
  return {observe(dt,active,submissionSeconds=null,gpuMs=null,targetSeconds=1/60){
   if(!active||!Number.isFinite(dt)||dt<=0){clear();stable=0;return levels[index];}
@@ -58,7 +49,7 @@ export function createAdaptiveQuality(){
    const mean=seconds/frames,cpu=costCount?cost/costCount:0,g=gpuCount?gpu/gpuCount:0;
    const slow=mean>Math.max(.022,targetSeconds*1.25)||cpu>.014||g>17.5,fast=mean<Math.max(.0188,targetSeconds*1.12)&&cpu<.009&&g<11&&costCount>0;
    if(slow){stable=0;if(scale>.66)scale=Math.max(.65,scale-.10);else if(index>0){index--;scale=.9;}}
-   else if(fast){stable+=seconds;if(stable>=3.5){if(scale<.99)scale=Math.min(1,scale+.05);else if(index<2){index++;scale=.9;}stable=0;}}
+   else if(fast){stable+=seconds;if(stable>=3.5){if(scale<.99)scale=Math.min(1,scale+.05);else if(index<levels.length-1){index++;scale=.9;}stable=0;}}
    else stable=0;clear();
   }
   return levels[index];

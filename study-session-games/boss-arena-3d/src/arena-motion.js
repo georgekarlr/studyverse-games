@@ -54,7 +54,7 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
     const dx=Number.isFinite(input.x)?input.x:0,dz=Number.isFinite(input.z)?input.z:0,n=Math.max(1,Math.hypot(dx,dz));
     const pacing=getPlayerPacing(),moveScale=Number.isFinite(pacing.move)?Math.max(1,Math.min(1.2,pacing.move)):1,tempo=Number.isFinite(pacing.tempo)?Math.max(1,Math.min(1.25,pacing.tempo)):1;
     const beforeX=player.x,beforeZ=player.z,tx=dx/n,tz=dz/n,deltaX=tx-velocity.x,deltaZ=tz-velocity.z,delta=Math.hypot(deltaX,deltaZ),a=delta?Math.min(1,(Math.hypot(dx,dz)>.06?29:38)/5*dt/delta):0;velocity.x+=deltaX*a;velocity.z+=deltaZ*a;if(Math.hypot(velocity.x,velocity.z)<.012)velocity.x=velocity.z=0;player.x+=velocity.x*dt*5*moveScale;player.z+=velocity.z*dt*5*moveScale;bound(player,10.3);const travelled=Math.hypot(beforeX-player.x,beforeZ-player.z);moving=dt>0?Math.min(1,travelled/(dt*5*moveScale)):0;heroGaitPhase=(heroGaitPhase+travelled*.58)%1;
-    if(Math.hypot(dx,dz)>.04&&!swing)player.heading=Math.atan2(dx,dz);
+    if(Math.hypot(dx,dz)>.04&&!swing){const desired=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(desired-player.heading),Math.cos(desired-player.heading));player.heading+=Math.max(-14*dt,Math.min(14*dt,delta));}
     if(swing){
       const target=distance(player,boss)<=3.25?null:getFamiliarTarget();
       player.heading=heading(player,target||boss);swing.elapsed+=dt*tempo;
@@ -121,5 +121,6 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
     }
     let kept=0;for(const p of projectiles)if(!p.remove)projectiles[kept++]=p;const excess=Math.max(0,kept-6);if(excess)projectiles.copyWithin(0,excess,kept);projectiles.length=kept-excess;
   }
-  return {attack,step,view,actionKind:()=>guardian.kind,resetActions,stopMovement};
+  const gait={};function gaitView(){gait.moving=moving;gait.bossMoving=bossMoving;gait.gaitPhase=gaitPhase;gait.heroGaitPhase=heroGaitPhase;return gait;}
+  return {attack,step,view,gaitView,actionKind:()=>guardian.kind,resetActions,stopMovement};
 }

@@ -32,11 +32,11 @@ try{
    const display=[...container.querySelectorAll('.ba-menu-tab')].find(x=>x.textContent==='Display');display.click();
    const report=container.textContent;check(report.includes('callback gap')&&report.includes('simulation backlog'),'telemetry missing');
    const long=report.match(/(\d+) frames ≥50 ms/);check(long&&Number(long[1])>=1,'injected stall not detected');
-   const q=container.querySelector('select[aria-label="Graphics quality"]'),toggle=[...container.querySelectorAll('label')].find(x=>x.textContent.includes('GPU timing diagnostics'))?.querySelector('input');check(q.value==='Auto'&&toggle&&!toggle.checked,'unexpected default');
-   q.value='Low';q.dispatchEvent(new Event('change'));[...container.querySelectorAll('button')].find(b=>b.textContent==='Resume').click();await wait(350);
+   const q=container.querySelector('select[aria-label="Graphics quality"]'),toggle=[...container.querySelectorAll('label')].find(x=>x.textContent.includes('GPU timing diagnostics'))?.querySelector('input');check(q.value==='High'&&![...q.options].some(o=>o.value==='Low')&&toggle&&!toggle.checked,'unexpected default');
+   q.value='Medium';q.dispatchEvent(new Event('change'));[...container.querySelectorAll('button')].find(b=>b.textContent==='Resume').click();await wait(350);
    menu.click();[...container.querySelectorAll('.ba-menu-tab')].find(x=>x.textContent==='Display').click();const high=container.querySelector('select[aria-label="Graphics quality"]');high.value='High';high.dispatchEvent(new Event('change'));[...container.querySelectorAll('button')].find(b=>b.textContent==='Resume').click();await wait(350);
    check(!container.textContent.includes('Arena unavailable'),'quality resume failed');check(gl.getError()===gl.NO_ERROR,'WebGL error');check(audio===0,'audio created');check(counters.createQuery===0&&counters.getQueryParameter===0,'default GPU timing active');
-   return {audioCreations:audio,defaultGpuQueries:counters.createQuery,antialias:gl.getContextAttributes().antialias,lowAndHighResume:true,detectedLongFrames:Number(long[1]),gpuErrors:window.reports.filter(x=>x.severity==='error').length};
+   return {audioCreations:audio,defaultGpuQueries:counters.createQuery,antialias:gl.getContextAttributes().antialias,mediumAndHighResume:true,detectedLongFrames:Number(long[1]),gpuErrors:window.reports.filter(x=>x.severity==='error').length};
   }finally{off();for(const [k,v] of Object.entries(originals))proto[k]=v;}
  });
  assert.deepEqual(errors,[]);assert.equal(result.gpuErrors,0);console.log('Boss Arena Chromium smoke:',JSON.stringify(result));

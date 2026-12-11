@@ -51,7 +51,6 @@ export function createInstanceBatches(gl,scope,geometry,palette,metrics){
  function warm(name){const m=acquire(name),count=['facet','ball','low_ball','greave','crystal','ring','low_ring'].includes(name)?128:32;
   for(let i=0;i<3;i++)reserve(bufferFor(m,'dynamic'+i),count);
   dynamic.set(name,{data:new Float32Array(count*STRIDE),count:0});
-  if(name==='ball'||name==='low_ball')for(let i=0;i<6;i++)reserve(bufferFor(m,'transparent'+i),1);
  }
  function warmBase(){for(const name of Object.keys(geometry))if(!name.startsWith('high_'))warm(name);
   for(const name of Object.keys(geometry))if(name.startsWith('high_')){try{warm(name);}catch(error){if(gl.isContextLost())throw error;const m=meshes.get(name);if(m)release(name,m);failedHigh.add(name);}}
@@ -86,7 +85,7 @@ export function createInstanceBatches(gl,scope,geometry,palette,metrics){
  }
  function prepareStatic(groups){
   const maxima=new Map();
-  for(const [detail,low] of [[0,true],[1,false],[2,false]]){const counts=new Map();for(const group of groups)for(const p of prepareGroup(group,detail,low))counts.set(p.name,(counts.get(p.name)||0)+p.count);for(const [name,n] of counts)maxima.set(name,Math.max(n,maxima.get(name)||0));}
+  for(const [detail,low] of [[1,false],[2,false]]){const counts=new Map();for(const group of groups)for(const p of prepareGroup(group,detail,low))counts.set(p.name,(counts.get(p.name)||0)+p.count);for(const [name,n] of counts)maxima.set(name,Math.max(n,maxima.get(name)||0));}
   for(const [name,n] of maxima){const m=acquire(name);for(let i=0;i<3;i++)reserve(bufferFor(m,'static'+i),n);staticVisible.set(name,{parts:[],previous:[],count:0,data:new Float32Array(n*STRIDE),slot:0});}
  }
  function includeStatic(group,detail,low){for(const p of prepareGroup(group,detail,low)){const s=staticVisible.get(p.name);s.parts.push(p);s.count+=p.count;}}
