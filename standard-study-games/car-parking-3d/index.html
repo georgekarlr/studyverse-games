@@ -18,20 +18,22 @@
     </div>
 
     <header class="hud" aria-label="Game controls and information">
-      <div class="game-mark"><span class="mark" aria-hidden="true">P</span><div><h1 id="game-title">CAR PARKING 3D</h1><span id="mode-tag" class="mode-tag">PRIVATE PREVIEW</span></div></div>
-      <div class="hud-instruments" aria-label="Driving dashboard">
-        <div class="instrument"><span>GEAR</span><strong id="gear">N</strong></div>
-        <div class="instrument speed-instrument"><span>SPEED</span><div class="speed-readout"><strong id="speed">0</strong><small>km/h</small></div><meter id="speed-meter" min="0" max="60" value="0" aria-label="Simulated speed"></meter></div>
-        <div class="instrument"><span>STATUS</span><strong id="driving-state">READY</strong></div>
-      </div>
+      <h1 id="game-title" class="sr-only">Car Parking 3D</h1>
+      <section class="drive-status" id="drive-assist" data-tone="neutral" aria-label="Driving status">
+        <div class="hud-instruments">
+          <div class="instrument"><span>GEAR</span><strong id="gear">N</strong></div>
+          <div class="instrument speed-instrument"><span>SPEED</span><div class="speed-readout"><strong id="speed">0</strong><small>km/h</small></div></div>
+        </div>
+        <strong id="driving-state" class="drive-state">Preparing</strong>
+        <p class="sr-only" id="parking-guide" role="status" aria-live="polite">Open Question to read your answer choices.</p>
+        <div class="status-toast is-quiet" id="status-panel"><p id="status" role="status" aria-live="polite">Connecting to StudyVerse…</p><span id="status-short" aria-hidden="true"></span></div>
+      </section>
       <div class="hud-actions" role="group" aria-label="Game menu">
-        <button id="info" aria-keyshortcuts="I" class="info-button" type="button" aria-label="View full question and answer choices" aria-haspopup="dialog" aria-controls="question-modal" title="Question and choices"><span aria-hidden="true">?</span><span class="question-button-label">Question</span></button>
+        <button id="info" aria-keyshortcuts="I" class="info-button" type="button" aria-label="View full question and answer choices" aria-haspopup="dialog" aria-controls="question-modal"><span class="question-button-label">Question</span></button>
         <button id="camera-mode" class="camera-mode" type="button" aria-label="Switch to overhead camera">View</button>
         <button id="exit" class="exit-button is-hidden" type="button" aria-label="Exit game to Study Standard">×</button>
       </div>
     </header>
-
-    <aside class="drive-assist" id="drive-assist" data-tone="neutral" aria-label="Parking guidance"><span class="assist-light" aria-hidden="true"></span><div><strong id="parking-objective">Choose a parking bay</strong><div class="guide" id="parking-guide" role="status" aria-live="polite">Open Question to read your answer choices.</div></div></aside>
 
     <div class="game-controls" role="group" aria-label="Driving and parking controls">
       <div class="joystick-wrap">
@@ -44,7 +46,7 @@
           <span id="joystick-thumb" class="joystick-thumb" aria-hidden="true"></span>
         </div>
         <div id="steering-wheel" class="steering-wheel is-hidden" role="group" aria-label="Hold left or right side to steer" aria-disabled="true"><span id="wheel-rim" aria-hidden="true"><span>◀</span><span>●</span><span>▶</span></span></div>
-        <span id="drive-caption" class="joystick-caption" aria-hidden="true">DRIVE / STEER</span>
+        <span id="drive-caption" class="sr-only" aria-hidden="true">DRIVE / STEER</span>
       </div>
       <div class="parking-actions">
         <div class="pedals is-hidden" id="pedals" role="group" aria-label="Arcade driving pedals"><button type="button" id="reverse-pedal" disabled>Reverse</button><button type="button" id="accelerator-pedal" disabled>Accelerate</button></div>
@@ -54,20 +56,18 @@
       </div>
     </div>
 
-    <div class="status-toast is-quiet" id="status-panel"><span class="status-light" aria-hidden="true"></span><p id="status" role="status" aria-live="polite">Connecting to StudyVerse…</p></div>
-
     <div id="question-modal" class="modal-backdrop is-hidden">
       <section id="question-dialog-panel" class="question-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-description" tabindex="-1">
-        <header class="modal-header"><div><p class="modal-eyebrow">STUDYVERSE · MULTIPLE CHOICE</p><h2 id="modal-title">Question &amp; choices</h2></div><button id="close-info" class="close-info" type="button" aria-label="Close question and return to driving">×</button></header>
+        <header class="modal-header"><div><p class="modal-eyebrow">MULTIPLE CHOICE · <span id="mode-tag">PRIVATE PREVIEW</span></p><h2 id="modal-title">Question &amp; choices</h2></div><button id="close-info" class="close-info" type="button" aria-label="Close question and return to driving">×</button></header>
         <div class="modal-scroll">
-          <p class="modal-label">FULL QUESTION</p>
+          <p id="modal-status" class="modal-note is-hidden"></p><p class="modal-label">QUESTION</p>
           <p id="modal-question" class="modal-question">Loading question…</p>
-          <p class="modal-label">PARKING BAYS · ANSWER CHOICES</p>
+          <p class="modal-label">ANSWER BAYS</p>
           <ul id="modal-options" class="option-list" aria-label="Complete answer choices, numbered by parking bay"></ul>
           <p id="modal-description" class="modal-note">The number next to each choice matches a numbered bay in the driving game. Choosing a bay is not an answer submission: you must park inside it. Correct choices are never revealed here.</p>
-          <div class="how-to"><h3>Driving controls</h3><p>Keyboard: <strong>↑ / W</strong> accelerate, <strong>↓ / S</strong> reverse, <strong>← / A · → / D</strong> steer, <strong>Space / B</strong> brake, <strong>Enter / P</strong> park, <strong>R</strong> reset, <strong>I</strong> question, <strong>Esc</strong> close. When a button has focus, Enter or Space activates that button. Touchscreen: drag the circular joystick, or switch to Wheel mode for separate steering and forward/reverse pedals. Hold Brake with another finger. View switches between chase and overhead cameras. Tap a numbered bay for optional assisted driving, then park yourself.</p></div>
-          <div class="assist-picker"><label for="assist-bay">Optional assisted driving</label><div><select id="assist-bay" disabled><option value="">Choose a bay</option></select><button type="button" id="assist-go" disabled>Drive to bay</button></div></div>
-          <section class="graphics-settings" aria-label="Graphics settings"><label>Graphics quality <select data-graphics-quality aria-label="Graphics quality"><option>Auto</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><p data-graphics-report>Rendering diagnostics appear after gameplay begins.</p><p>Changes apply when play resumes. Diagnostics describe the last rendered frames; GPU time is available only on supported devices.</p></section><div class="modal-session-actions" aria-label="Sample driving options">
+          <details class="how-to"><summary>Driving controls &amp; game rules</summary><p>Keyboard: <strong>↑ / W</strong> accelerate, <strong>↓ / S</strong> reverse, <strong>← / A · → / D</strong> steer, <strong>Space / B</strong> brake, <strong>Enter / P</strong> park, <strong>R</strong> reset, <strong>I</strong> question, <strong>Esc</strong> close. When a button has focus, Enter or Space activates that button. Touchscreen: drag the circular joystick, or switch to Wheel mode for separate steering and forward/reverse pedals. Hold Brake with another finger. View switches between chase and overhead cameras. Tap a numbered bay for optional assisted driving, then park yourself.</p></details>
+          <details class="assist-picker"><summary>Optional assisted driving</summary><label for="assist-bay">Choose an answer bay</label><div><select id="assist-bay" disabled><option value="">Choose a bay</option></select><button type="button" id="assist-go" disabled>Drive to bay</button></div></details>
+          <details class="graphics-settings"><summary>Graphics settings</summary><label>Graphics quality <select data-graphics-quality aria-label="Graphics quality"><option>Auto</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><p data-graphics-report>Rendering diagnostics appear after gameplay begins.</p><p>Changes apply when play resumes. Diagnostics describe the last rendered frames; GPU time is available only on supported devices.</p></details><div class="modal-session-actions" aria-label="Sample driving options">
             <button id="demo" class="session-button is-hidden" type="button">Try a sample drive</button>
             <button id="again" class="session-button is-hidden" type="button">Play sample again</button>
           </div>

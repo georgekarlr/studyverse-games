@@ -3,34 +3,36 @@ import {createParkingLot} from './parking-lot.js';
 import {createQuestionDialog} from './question-dialog.js';
 import {createDrivingControls} from './driving-controls.js';
 import {gameplayKey,nativeActivation} from './keyboard-controls.js';
-import {setText,setMeter,setTone} from './hud-view.js';
+import {setText,setTone} from './hud-view.js';
 
 const byId=id=>document.getElementById(id);
 const ui={
-  status:byId('status'),statusPanel:byId('status-panel'),mode:byId('mode-tag'),
+  status:byId('status'),statusPanel:byId('status-panel'),shortStatus:byId('status-short'),modalStatus:byId('modal-status'),mode:byId('mode-tag'),
   gear:byId('gear'),speed:byId('speed'),drivingState:byId('driving-state'),guide:byId('parking-guide'),
   park:byId('park'),reset:byId('reset-car'),demo:byId('demo'),again:byId('again'),exit:byId('exit')
 };
 const setVisible=(element,visible)=>element.classList.toggle('is-hidden',!visible);
 let controls;
 let session=null,item=null,finished=true,busy=false,latestGuide='',collisionNotice=0;
-function announce(message,kind='normal'){
+function announce(message,kind='normal',brief=''){
   if(ui.status.textContent!==message)ui.status.textContent=message;
   ui.statusPanel.classList.toggle('status-error',kind==='error');
   ui.statusPanel.classList.toggle('status-success',kind==='success');
-  // Normal driving hints remain available to screen readers without covering the road.
+  // One compact corner notice; complete messages remain available on demand.
+  setText(ui.shortStatus,brief||(kind==='success'?'Submitted':kind==='error'?'See Question':' '));
+  setText(ui.modalStatus,message);setVisible(ui.modalStatus,kind!=='normal');
   ui.statusPanel.classList.toggle('is-quiet',kind==='normal');
 }
-let dialog;
+let dialog,exitPending=false;
 const lot=createParkingLot({
   bays:byId('bays'),canvas:byId('world'),scroller:byId('lot-viewport'),
   onAssist(index){releaseAll();announce('Assisted driving toward Bay '+index+'. Park still requires your confirmation.');},
   onCollision(){
     releaseAll();
     const serial=++collisionNotice;
-    announce('Traffic collision! Back to START. Find a safe gap between the moving cars.','error');
+    announce('Traffic collision! Back to START. Find a safe gap between the moving cars.','error','Back to START');
     window.setTimeout(()=>{
-      if(serial===collisionNotice&&!finished&&!busy&&!dialog?.isOpen()&&lot.canDrive()){
+      if(serial===collisionNotice&&!finished&&!busy&&!exitPending&&!dialog?.isOpen()&&lot.canDrive()){
         announce('Watch the moving traffic as you approach a numbered parking bay.');
       }
     },2200);
@@ -38,10 +40,9 @@ const lot=createParkingLot({
   onChange(state){
     if(!state.car)return;
     const speed=Math.min(60,Math.round(Math.abs(state.car.speed)*60/190));
-    setText(ui.gear,state.car.speed>2?'D':state.car.speed< -2?'R':'N');setText(ui.speed,speed);setMeter(byId('speed-meter'),speed,60);
-    setText(ui.drivingState,state.parking.ready?'PARK READY':state.assisted?'AUTO DRIVE':state.parking.index>=0?'IN BAY':speed?'DRIVING':'STOPPED');
+    setText(ui.gear,state.car.speed>2?'D':state.car.speed< -2?'R':'N');setText(ui.speed,speed);
     const bay=state.parking.index>=0?state.parking.index+1:null;
-    setText(byId('parking-objective'),state.locked?'Study parking':state.parking.ready?'Bay '+bay+' · Ready to park':state.assisted?'Assisted drive':bay?'Bay '+bay+' · Align vehicle':'Find your answer bay');
+    setText(ui.drivingState,state.locked?'Parked':state.parking.ready?'Bay '+bay+' · Park ready':state.assisted?'Auto · Bay '+(state.assistedIndex+1):bay?'Bay '+bay+' · Align car':'Find answer bay');
     setTone(byId('drive-assist'),state.parking.ready?'ready':state.parking.index>=0?'attention':'neutral');
     setText(byId('park-label'),state.parking.ready?'PARK '+bay:'PARK');
     if(state.guide!==latestGuide){latestGuide=state.guide;ui.guide.textContent=state.guide;}
@@ -84,16 +85,16 @@ dialog=createQuestionDialog({
   trigger:byId('info'),backdrop:byId('question-modal'),closeButton:byId('close-info'),
   resumeButton:byId('resume-drive'),questionNode:byId('modal-question'),optionsNode:byId('modal-options'),
   onOpen(){releaseAll();lot.setPaused(true);refreshControls();},
-  onClose(){lot.setPaused(false);refreshControls();}
+  onClose(){lot.setPaused(document.hidden||exitPending);refreshControls();}
 });
 function lockGame(){releaseAll();lot.lock();refreshControls();}
 function showSampleFallback(message){
   item=null;finished=true;busy=false;lockGame();
   setDialogItem(null);
-  ui.mode.textContent='SAMPLE AVAILABLE';
+  ui.mode.textContent='SAMPLE AVAILABLE';ui.drivingState.textContent='Sample available';
   setVisible(ui.demo,true);setVisible(ui.again,false);setVisible(ui.exit,false);
   ui.guide.textContent='Open Question for driving help or a sample game.';
-  announce(message,'error');
+  announce(message,'error','Open Question');
 }
 async function start(nextSession){
   lockGame();
@@ -102,7 +103,7 @@ async function start(nextSession){
   setVisible(ui.demo,false);setVisible(ui.again,false);
   setVisible(ui.exit,nextSession.kind==='module');
   ui.mode.textContent=nextSession.kind==='module'?'PRIVATE PREVIEW':'SAMPLE • NO GRADE';
-  ui.drivingState.textContent='LOADING';
+  ui.drivingState.textContent='Loading…';
   ui.guide.textContent='Starting the engine…';
   announce('Getting your Multiple Choice driving challenge…');
   refreshControls();
@@ -117,32 +118,30 @@ async function start(nextSession){
     announce('Ready! Drive using arrow keys, WASD or the circular joystick. Press I for the full question and choices.');
   }catch(error){
     if(session!==nextSession)return;
-    const message=error instanceof Error?error.message:'The question could not be loaded.';
-    showSampleFallback(message+' The sample drive uses no saved progress.');
+    showSampleFallback('The Multiple Choice question could not be loaded. The sample drive uses no saved progress.');
   }
 }
 async function park(){
   if(!session||!item||finished||busy||dialog.isOpen())return;
   const choice=lot.parkingChoice();
-  if(choice===null){announce(lot.state().parking.reason,'error');return;}
+  if(choice===null){announce(lot.state().parking.reason,'error','Align inside bay');return;}
   busy=true;
   const parked=lot.park();
   if(parked===null){busy=false;refreshControls();return;}
   finished=true;
   releaseAll();refreshControls();
-  announce('Parked! Submitting your chosen bay to StudyVerse…');
+  setText(ui.drivingState,'Submitting…');announce('Parked! Submitting your chosen bay to StudyVerse…');
   try{
     const receipt=await session.submit(item,parked);
     if(session.kind==='sample'){
-      announce('Sample parked. No answer was checked, graded or saved.','success');
+      announce('Sample parked. No answer was checked, graded or saved.','success','Sample complete');
       setVisible(ui.again,true);
     }else if(receipt&&receipt.status==='preview_only'){
-      announce('Private preview received the parked choice. No correctness or score was recorded.','success');
+      announce('Private preview received the parked choice. No correctness or score was recorded.','success','Preview complete');
     }else announce('Choice submitted. Only StudyVerse can grade an actual learner answer.','success');
   }catch(error){
-    const message=error instanceof Error?error.message:'Parking submission could not be verified.';
-    announce(message+' Do not submit again; restart private Preview.','error');
-  }finally{busy=false;refreshControls();}
+    announce('Parking submission could not be verified. Do not submit again; restart private Preview.','error','Submission uncertain');
+  }finally{busy=false;setText(ui.drivingState,'Parked');refreshControls();}
 }
 ui.park.addEventListener('click',()=>{void park();});
 ui.reset.addEventListener('click',()=>{
@@ -151,7 +150,6 @@ ui.reset.addEventListener('click',()=>{
 });
 ui.demo.addEventListener('click',()=>{void start(createSampleSession());});
 ui.again.addEventListener('click',()=>{void start(createSampleSession());});
-let exitPending=false;
 ui.exit.addEventListener('click',async()=>{
   // The compact top-right X exits through the approved StudyVerse SDK only.
   if(!session||session.kind!=='module'||exitPending||busy||dialog.isOpen())return;

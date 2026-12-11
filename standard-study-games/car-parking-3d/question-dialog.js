@@ -2,6 +2,7 @@ import {restoreGameFocus} from './keyboard-controls.js';
 // Accessible, pause-on-open read-only Study Item overlay. Never receives an answer key.
 export function createQuestionDialog({trigger,backdrop,closeButton,resumeButton,questionNode,optionsNode,onOpen,onClose}) {
   const panel=document.getElementById('question-dialog-panel');
+  const background=[...backdrop.parentElement.children].filter(node=>node!==backdrop);
   let opened=false;
   let restoreFocus=null;
   function setItem(item) {
@@ -25,12 +26,15 @@ export function createQuestionDialog({trigger,backdrop,closeButton,resumeButton,
     opened=true;
     onOpen();
     backdrop.classList.remove('is-hidden');
-    closeButton.focus();
+    for(const node of background)node.inert=true;
+    panel.querySelector('.modal-scroll').scrollTop=0;
+    closeButton.focus({preventScroll:true});
   }
   function close() {
     if(!opened)return;
     opened=false;
     backdrop.classList.add('is-hidden');
+    for(const node of background)node.inert=false;
     onClose();
     restoreGameFocus(restoreFocus,document.getElementById('lot-viewport')||trigger);
     restoreFocus=null;
@@ -39,8 +43,8 @@ export function createQuestionDialog({trigger,backdrop,closeButton,resumeButton,
     if(!opened)return;
     if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return;}
     if(event.key!=='Tab')return;
-    const focusables=[...panel.querySelectorAll('button,select')]
-      .filter(node=>!node.disabled&&!node.classList.contains('is-hidden'));
+    const focusables=[...panel.querySelectorAll('button,select,summary')]
+      .filter(node=>!node.disabled&&!node.closest('.is-hidden,[hidden]')&&node.getClientRects().length>0);
     if(!focusables.length){event.preventDefault();panel.focus();return;}
     const [first]=focusables;
     const last=focusables.at(-1);
