@@ -19,13 +19,14 @@ export function createInstanceBatches(gl,scope,geometry,palette,metrics){
   try{
    vbo=scope.buffer();ibo=scope.buffer();
    gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data.vertices,gl.STATIC_DRAW);
-   // Upload indices through ARRAY_BUFFER to avoid modifying a bound VAO.
-   gl.bindBuffer(gl.ARRAY_BUFFER,ibo);gl.bufferData(gl.ARRAY_BUFFER,data.indices,gl.STATIC_DRAW);
+   // WebGL index buffers must be initialized with ELEMENT_ARRAY_BUFFER.
+   // Use the default VAO so a previously rendered batch is never modified.
+   gl.bindVertexArray(null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,data.indices,gl.STATIC_DRAW);
    assertGpuUpload(gl,'Arena shared geometry');
    const mesh={vbo,ibo,count:data.indices.length,bytes:data.vertices.byteLength+data.indices.byteLength,used:frame,static:null,dynamic:null};
    meshes.set(name,mesh);return mesh;
   }catch(error){scope.release(vbo);scope.release(ibo);throw error;}
-  finally{gl.bindBuffer(gl.ARRAY_BUFFER,null);}
+  finally{gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);gl.bindBuffer(gl.ARRAY_BUFFER,null);}
  }
  function acquire(name){const m=meshes.get(name)||allocate(name);m.used=frame;return m;}
  function bufferFor(m,kind){
