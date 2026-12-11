@@ -1,5 +1,6 @@
 import {createWorldView} from './world-view.js';
-import {blend,reducedMotion,ease} from './visual-motion.js';
+import {blend,reducedMotion} from './visual-motion.js';
+import {drawYardSurface,drawYardEdges} from './yard-surface.js';
 
 export function createCargoScene(canvas){
   const view=createWorldView(canvas);
@@ -7,20 +8,9 @@ export function createCargoScene(canvas){
   let camera=null;const lifts=new Map();
   function draw({yard,run,target,pairs,cell,dt=0}){
     const reduced=reducedMotion(),a=1-Math.exp(-14*dt);camera=!camera||reduced?{...run.crane}:{x:blend(camera.x,run.crane.x,a),y:blend(camera.y,run.crane.y,a)};
-    if(!view.begin({x:camera.x,y:camera.y,cell,background:'#142831'}))return;
+    if(!view.begin({x:camera.x,y:camera.y,cell,background:'#26383f'}))return;
     let hookHeight=.54;
-    const range=view.range(yard.width,yard.height);for(let y=range.y0;y<range.y1;y++)for(let x=range.x0;x<range.x1;x++){
-      if(!view.visible(x,y))continue;
-      view.ground(x,y,1,1,y===yard.lane?'#59616a':(x+y)%2?'#455760':'#4a5e66','#35474e');
-      if(y===yard.lane&&x%2===0)view.ground(x,y,.55,.06,'#e9ca77');
-    }
-    for(const b of yard.bays){
-      if(!view.visible(b.x,b.y))continue;
-      const color=b.id===target?'#f9cf63':pairs.some(p=>p.right===b.id)?'#7cddbe':'#bdd8e5';
-      view.ground(b.x,b.y,.95,.95,color);
-      view.ground(b.x,b.y,.83,.83,'#213d48');
-      view.label(b.x,b.y-.38,.05,'B'+b.number,color);for(const side of [-1,1])view.model(b.x+side*.37,b.y-.37,.015,.10,.10,.045,['#f0ce75','#8d712f','#b59a4b'],'bay-marker',0);
-    }
+    drawYardSurface(view,yard,target,pairs);drawYardEdges(view,yard);
     for(const b of yard.blocks)if(view.visible(b.x,b.y))view.model(b.x,b.y,0,.93,.93,.64,['#9aaab0','#56696f','#798c96'],'barrier',3);
     for(const [i,c] of yard.cargo.entries()){
       const p=run.positions.get(c.id);
@@ -48,7 +38,7 @@ export function createCargoScene(canvas){
     view.model(x,y+.43,1.22,1.1,.15,.15,steel,'gantry-beam',0);
     view.model(x,y,1.22,.19,.94,.14,steel,'gantry-beam',0);
     const cableColors=['#a9b6b8','#52626a','#79868e'];const top=1.22,lower=Math.min(1.16,hookHeight);for(const dx of [-.16,.16])view.box(x+dx,y,lower,.025,.025,top-lower,cableColors);
-    view.model(x,y,lower,.48,.42,.07,steel,'spreader',0);view.label(x,y,1.63,'CRANE','#ffe19b');
+    view.model(x,y,lower,.48,.42,.07,steel,'spreader',0);
     view.end();
   }
   draw.resetMotion=()=>{camera=null;lifts.clear();};draw.dispose=()=>{lifts.clear();view.dispose();};return draw;

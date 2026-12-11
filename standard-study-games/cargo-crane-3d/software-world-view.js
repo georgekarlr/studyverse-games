@@ -13,12 +13,10 @@ export function createSoftwareWorldView(canvas){
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return false;
-    if(w!==width||h!==height){
-      width=w;height=h;
-      const ratio=Math.min(window.devicePixelRatio||1,1.8,Math.sqrt(2000000/(w*h)));
-      canvas.width=Math.max(1,Math.round(w*ratio));canvas.height=Math.max(1,Math.round(h*ratio));
-      ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
-    }
+    width=w;height=h;
+    const ratio=Math.min(window.devicePixelRatio||1,1.8,Math.sqrt(2000000/(w*h))),bw=Math.max(1,Math.round(w*ratio)),bh=Math.max(1,Math.round(h*ratio));
+    if(canvas.width!==bw)canvas.width=bw;if(canvas.height!==bh)canvas.height=bh;
+    ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
     return true;
   }
   const project=(x,y,z)=>projectPoint(x,y,z,cx,cy,width,height,scale);
@@ -29,8 +27,9 @@ export function createSoftwareWorldView(canvas){
     ctx.closePath();ctx.fillStyle=color;ctx.fill();
     if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
   }
-  function ground(x,y,w,d,color,stroke){
-    polygon([[x-w/2,y-d/2,0],[x+w/2,y-d/2,0],[x+w/2,y+d/2,0],[x-w/2,y+d/2,0]],color,stroke);
+  function ground(x,y,w,d,color,stroke,z=0){
+    const rect=(ww,dd,height,fill)=>polygon([[x-ww/2,y-dd/2,height],[x+ww/2,y-dd/2,height],[x+ww/2,y+dd/2,height],[x-ww/2,y+dd/2,height]],fill);
+    if(stroke){rect(w,d,z,stroke);rect(Math.max(.001,w-.018),Math.max(.001,d-.018),z+.002,color);}else rect(w,d,z,color);
   }
   function box(x,y,z,w,d,h,colors){
     const x1=x-w/2,x2=x+w/2,y1=y-d/2,y2=y+d/2,t=z+h;
@@ -47,7 +46,7 @@ export function createSoftwareWorldView(canvas){
   function label(x,y,z,text,accent='#eaf9ff'){
     if(!text)return;
     queue.push({depth:y+.7+z*.18,order:1,draw(){
-      const [sx,sy]=project(x,y,z);const size=Math.max(11,Math.min(20,scale*.27));
+      const [sx,sy]=project(x,y,z);const size=Math.max(11,Math.min(14,scale*.21));
       ctx.font='bold '+size+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
       const w=ctx.measureText(text).width+12,h=size+7;
       ctx.fillStyle='#0b1b2de8';ctx.fillRect(sx-w/2,sy-h/2,w,h);

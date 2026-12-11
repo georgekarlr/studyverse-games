@@ -5,7 +5,7 @@ export {projectPoint};
 export function createWorldView(canvas){
  const software=createSoftwareWorldView(canvas),gpu=createGpuView(canvas),ctx=canvas.getContext('2d');
  let width=0,height=0,scale=48,cx=0,cy=0,active=false,frame=null;
- const calls=[],labels=[];let layer=0;
+ const calls=[],labels=[];
  function resize(){
   width=canvas.clientWidth;height=canvas.clientHeight;if(!width||!height)return false;
   const ratio=Math.min(window.devicePixelRatio||1,1.8,Math.sqrt(2000000/(width*height))),w=Math.max(1,Math.round(width*ratio)),h=Math.max(1,Math.round(height*ratio));
@@ -13,19 +13,19 @@ export function createWorldView(canvas){
   ctx.setTransform(w/width,0,0,h/height,0,0);return true;
  }
  function begin(options){
-  if(!resize())return false;frame=options;cx=options.x;cy=options.y;scale=Math.max(1,options.cell);layer=0;calls.length=0;labels.length=0;
+  if(!resize())return false;frame=options;cx=options.x;cy=options.y;scale=Math.max(1,options.cell);calls.length=0;labels.length=0;
   active=gpu.begin(orthographicMatrix(cx,cy,width,height,scale),options.background||'#0b1b26');
   if(!active)return software.begin(options);
   ctx.clearRect(0,0,width,height);return true;
  }
  function replay(name,args){if(!active){software[name](...args);return true;}calls.push([name,args]);return false;}
- function ground(...args){if(replay('ground',args))return;const [x,y,w,d,color,stroke]=args,z=.00001*(++layer);
+ function ground(...args){if(replay('ground',args))return;const [x,y,w,d,color,stroke,z=0]=args;
   const rect=(ww,dd,zz,c)=>gpu.polygon([[x-ww/2,y-dd/2,zz],[x+ww/2,y-dd/2,zz],[x+ww/2,y+dd/2,zz],[x-ww/2,y+dd/2,zz]],c);
-  if(stroke){rect(w,d,z,stroke);rect(Math.max(.001,w-.018),Math.max(.001,d-.018),z+.000002,color);}else rect(w,d,z,color);
+  if(stroke){rect(w,d,z,stroke);rect(Math.max(.001,w-.018),Math.max(.001,d-.018),z+.002,color);}else rect(w,d,z,color);
  }
  function box(...args){if(replay('box',args))return;gpu.box(...args);}
  function model(x,y,z,w,d,h,palette,name='study-detail',material=0,angle=0){if(replay('box',[x,y,z,w,d,h,palette]))return;gpu.box(x,y,z,w,d,h,palette,angle,name,material);}
- function shadow(...args){if(replay('shadow',args))return;const [x,y,w,d]=args,points=[];for(let i=0;i<16;i++){const a=i*Math.PI/8;points.push([x+Math.cos(a)*w*.5,y+Math.sin(a)*d*.5,.012]);}gpu.polygon(points,'rgba(0,0,0,.32)');}
+ function shadow(...args){if(replay('shadow',args))return;const [x,y,w,d]=args,points=[];for(let i=0;i<16;i++){const a=i*Math.PI/8;points.push([x+Math.cos(a)*w*.5,y+Math.sin(a)*d*.5,.025]);}gpu.polygon(points,'rgba(0,0,0,.32)');}
  function label(...args){if(replay('label',args))return;if(args[3])labels.push(args);}
  function end(){
   if(!active){software.end();return;}
@@ -33,7 +33,7 @@ export function createWorldView(canvas){
   labels.sort((a,b)=>(a[1]+a[2]*.18)-(b[1]+b[2]*.18));
   for(const [x,y,z,text,accent='#eaf9ff'] of labels){
    const [sx,sy]=projectPoint(x,y,z,cx,cy,width,height,scale);if(sx<0||sx>width||sy<0||sy>height)continue;
-   const size=Math.max(11,Math.min(20,scale*.27));ctx.font='bold '+size+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+   const size=Math.max(11,Math.min(14,scale*.21));ctx.font='bold '+size+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
    const w=ctx.measureText(text).width+12,h=size+7;ctx.fillStyle='#0b1b2de8';ctx.fillRect(sx-w/2,sy-h/2,w,h);ctx.fillStyle=accent;ctx.fillText(text,sx,sy);
   }
   calls.length=0;labels.length=0;
