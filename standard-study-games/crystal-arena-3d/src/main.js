@@ -24,7 +24,7 @@ function openQuestion(){if(item&&state)dialogs.question(item,state);}
 function useSkill(kind){if(!state?.active()||!state.useSkill(kind))return;audio.play(kind);controller?.invalidate();hud.render(state);}
 function reportAttack(result){
  if(result.kind==='hit'){audio.play('impact');hud.announce('Golem '+result.letter+' · '+result.hitsLeft+' hits remaining.');}
- else if(result.kind==='deposit'){audio.play('deposit');hud.announce('Crystal '+result.letter+' selected automatically.');}
+ else if(result.kind==='deposit'){audio.play('deposit');hud.announce('Crystal '+result.letter+' selected. Tap the selected crystals to review.');}
  else if(result.kind==='no_target')hud.announce('Move closer to a highlighted golem.');
  controller?.invalidate();hud.render(state);
 }
@@ -44,7 +44,8 @@ listen(root,'pointerdown',()=>audio.unlock());listen(root,'keydown',()=>audio.un
 listen(ui('settings'),'click',()=>dialogs.settings(session.hosted,camera,patch=>{camera.set(patch);controller?.invalidate();},audio,preferences,quality,()=>controller?.invalidate()));
 listen(ui('question'),'click',openQuestion);
 listen(ui('info'),'click',openInfo);
-listen(ui('review'),'click',()=>{if(state?.active()&&state.crystals.snapshot().length)dialogs.review(state,item,confirm);});
+function openSelectionReview(){if(!hidden&&!dialogs.isOpen()&&state?.active()&&item&&state.crystals.snapshot().length)dialogs.review(state,item,confirm);}
+listen(ui('review'),'click',openSelectionReview);
 ui('question').disabled=true;
 async function start(){
  let stage='question_service';
@@ -53,7 +54,7 @@ async function start(){
   stage='arena_state';state=createArenaState(item);updatePause();stage='asset_read';assets=await loadArenaAssets(signal,(done,total)=>hud.announce('Preparing offline graphics · '+done+'/'+total));if(disposed){assets.dispose();return;}stage='ui';root.style.setProperty('--ca-art','url("'+assets.uiUrl+'")');const image=new Image();image.src=assets.uiUrl;await image.decode();if(disposed)return;root.classList.add('ca-art-ready');stage='render';renderer=await createGpuScene({assets,canvas:root.querySelector('canvas'),labels:root.querySelector('[data-world-labels]'),layout:state.layout,signal,camera,quality,onAvailability(ok,message){graphicsBlocked=!ok;updatePause();controller?.invalidate();hud.announce(message);if(!ok&&!message.includes('Waiting for WebGL 2'))dialogs.result(message,session.hosted?exit:null);}});if(disposed||!root.isConnected){renderer.dispose();dispose();return;}graphicsBlocked=false;
   stage='controls';controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onQuestion:openQuestion,onSkill:useSkill,onAttack:attack,onInfo:openInfo,actions:[{button:ui('attack'),activate:()=>attack()},{button:ui('dash'),activate:()=>useSkill('dash')},{button:ui('blink'),activate:()=>useSkill('blink')}],enabled:()=>state.active()&&!hidden,signal});
   controller=createArenaController({state,draw:renderer.draw,onFrame:view=>{for(const result of state.crystals.drainAttacks())reportAttack(result);hud.render(state);sceneCues.frame(view);for(const e of state.drainEvents()){sceneCues.event(e);controls?.release();const source=e.kind==='wave'?'Crystal wave':'Tower fireball';hud.announce(source+' · Returned to START.'+(e.resetCount?' '+e.resetCount+(e.resetCount===1?' crystal reformed as a golem.':' crystals reformed as golems.'):''));}},onDisconnect:dispose,root});
-  ui('question').disabled=false;dialogs.question(item,state,true);updatePause();controller.start();hud.announce(session.hosted?'Five successful hits automatically select a crystal. Review & Submit when ready.':'Sample round · No grade. Five hits automatically select a crystal.');
+  ui('question').disabled=false;dialogs.question(item,state,true);updatePause();controller.start();hud.announce(session.hosted?'Five successful hits automatically select a crystal. Tap the selected crystals to review and submit.':'Sample round · No grade. Five hits select a crystal. Tap the selected crystals to review.');
  }catch(e){if(!disposed){const code=e?.code==='asset_missing'?'asset_missing':['mesh','ui','material'].includes(e?.code)?'asset_integrity':e?.code==='webgl'?'capability_unsupported':'unknown_error';reportGraphicsDiagnostic({code,stage:stage==='asset_read'?'decode':'init',severity:'error',rendererKind:'webgl2'});renderer?.dispose();assets?.dispose();graphicsBlocked=true;updatePause();const message=safeArenaMessage(e,stage)+(session.hosted?' Return to Study Standard or restart Preview.':' Restart the local game.');hud.announce(message);dialogs.result(message,session.hosted?exit:null);}}
 }
 void start();

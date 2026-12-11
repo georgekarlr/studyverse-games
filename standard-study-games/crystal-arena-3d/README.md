@@ -14,7 +14,7 @@ A self-contained Standard Study game for **Multiple Select** items with 2–100 
 1. Read the initial paused question and its lettered options. Enter the arena when ready.
 2. Approach a lettered passive golem in the purple collection region and use Attack (R). Five successful magical hits automatically deposit its crystal at CORE and select that answer. The label shows remaining hits and the targeted golem is highlighted.
 3. Repeat for all chosen answers. The top-right read-only summary shows the selected letters. Avoid hazards to keep deposited answers. There is no manual removal.
-4. Open Review & Submit to see the question and deposited answers. Continue playing to add more, or submit once when ready. StudyVerse handles grading.
+4. Tap or click the selected crystals in the top-right HUD to review the question and all deposited answers. Continue playing to add more, or submit once when ready. StudyVerse handles grading.
 
 ## Controls
 
@@ -26,9 +26,9 @@ A self-contained Standard Study game for **Multiple Select** items with 2–100 
 | Magical energy attack | R | Attack |
 | How to play | H | Information (ⓘ) |
 | Read question | I | Question |
-| Review and submit | Focus and activate Review & Submit | Review & Submit |
+| Review and submit | Focus the selected crystals and press Enter or Space | Tap the selected crystals |
 
-The joystick can be held while tapping Attack, Dash or Blink with another finger. Dash and Blink follow the input direction or facing and have 3-second and 8-second cooldowns. Question, Information, Settings and Review pause the encounter. The top-left HUD displays the central crystal wave and fireball tower countdowns; top-right shows selected letters, Question and Settings. The bottom-right contains Dash, Blink, Attack and Review & Submit. The top-right information icon opens a paused guide covering gameplay, controllers and rules.
+The joystick can be held while tapping Attack, Dash or Blink with another finger. Dash and Blink follow the input direction or facing and have 3-second and 8-second cooldowns. Question, Information, Settings and Review pause the encounter. The top-left HUD displays the central crystal wave and fireball tower countdowns; top-right shows the clickable selected letters, Question and Settings. The selected-crystal control is disabled until at least one crystal is deposited and opens a paused review dialog, never an automatic submission. The bottom-right contains only Dash, Blink and Attack. The top-right information icon opens a paused guide covering gameplay, controllers and rules.
 
 ## Magical arena
 
