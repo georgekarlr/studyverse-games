@@ -13,7 +13,7 @@ A self-contained Standard Study game for **Multiple Select** items with 2–100 
 
 1. Read the initial paused question and its lettered options. Enter the arena when ready.
 2. Approach a lettered passive golem in the purple collection region and use Attack (R). Five successful magical hits automatically deposit its crystal at CORE and select that answer. The label shows remaining hits and the targeted golem is highlighted.
-3. Repeat for all chosen answers. The top-right read-only summary shows the selected letters. Choose carefully: deposited answers cannot be removed.
+3. Repeat for all chosen answers. The top-right read-only summary shows the selected letters. Avoid hazards to keep deposited answers. There is no manual removal.
 4. Open Review & Submit to see the question and deposited answers. Continue playing to add more, or submit once when ready. StudyVerse handles grading.
 
 ## Controls
@@ -34,9 +34,9 @@ The joystick can be held while tapping Attack, Dash or Blink with another finger
 
 Each uncollected answer is a moving stone golem. Golems never attack; they patrol and flee from the player within the purple wave boundary, avoiding the core. Each starts with five hits remaining. The player uses a short-range magical energy pulse (3.4 arena units, 0.24–0.30-second combo intervals); the fifth hit automatically deposits and selects the answer. A target stays locked while in range, and an independent action pointer starts the cast immediately and one early tap may queue the next cast. The existing game meshes are reused for the animated stone constructs. The required assets are read once at startup with a progress notice; the validated GLB bytes are shared directly by vertex/index views rather than copied. The base library consolidates the former rig and temple libraries; the detail library is unchanged. The shared static UI atlas supplies control artwork. No Canvas 2D or procedural mesh fallback is used.
 
-The central crystal emits an expanding wave every eight simulation seconds, and a stationary fireball tower launches warned magical fireballs every three seconds. An unprotected wave or fireball hit returns the avatar to START, clears movement and grants one second of recovery protection. Dash and Blink provide brief protection. Deposited answers are unaffected by player recovery.
+The central crystal emits an expanding wave every eight simulation seconds, and a stationary fireball tower launches warned magical fireballs every three seconds. An unprotected wave or fireball hit returns the avatar to START, clears movement and grants one second of recovery protection. Dash and Blink provide brief protection. All deposited crystals are removed from CORE and reform as five-hit golems at their original spawn slots. The selected-letter HUD clears immediately. Uncollected golems retain their remaining hits; queued attacks and stale attack notifications are cleared.
 
-There is no thief or other attacking mobile enemy. Only the tower and central crystal create hazards. Deposited answers remain selected until the round ends. No loose pickups, health-based academic failure or automatic submission occur.
+There is no thief or other attacking mobile enemy. Only the tower and central crystal create hazards. Deposited answers remain selected until submission or an unprotected hazard hit. No loose pickups, health-based academic failure or automatic submission occur.
 
 ## Settings
 

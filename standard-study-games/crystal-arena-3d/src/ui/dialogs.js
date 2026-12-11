@@ -15,7 +15,7 @@ export function createDialogs(root,{onOpen,onClose,onExit,signal}){
  function done(label='Resume'){footer.append(button(label,close));}
  function question(item,state,initial=false){
   open('question','Question');body.append(el('p',item.question,'ca-question'));
-  body.append(el('p','Approach a lettered golem and use Attack five times. Its crystal automatically enters CORE and becomes a selected answer. Choose carefully; collected answers stay selected.','ca-hint'));
+  body.append(el('p','Approach a lettered golem and use Attack five times. Its crystal automatically enters CORE and becomes a selected answer. Avoid the wave and fireballs: an unprotected hit resets all collected answers.','ca-hint'));
   if(item.hint)body.append(el('p',item.hint,'ca-hint'));
   const selected=new Set(state.crystals.snapshot());
   for(const o of item.options){const row=answerRow(o);if(selected.has(o.id)){const mark=el('small','In core','ca-choice-state');row.append(mark);}body.append(row);}done(initial?'Enter arena':'Resume');
@@ -23,13 +23,13 @@ export function createDialogs(root,{onOpen,onClose,onExit,signal}){
  function review(state,item,onConfirm){
   open('review','Review & Submit');body.append(el('p',item.question,'ca-question'),el('h3','Answers in the core','ca-section-title'));
   for(const c of state.crystals.selected())body.append(answerRow(c));
-  body.append(el('p','Submit sends these deposited answers to StudyVerse. Continue playing if you want to collect more. Collected answers cannot be removed.','ca-hint'));
+  body.append(el('p','Submit sends these deposited answers to StudyVerse. Continue playing if you want to collect more. An unprotected hazard hit clears all collected answers; there is no manual removal.','ca-hint'));
   footer.append(button('Continue playing',close),button('Submit',()=>{if(locked)return;locked=true;panel.setAttribute('aria-busy','true');closeButton.disabled=true;for(const b of footer.querySelectorAll('button'))b.disabled=true;footer.lastElementChild.textContent='Submitting…';panel.focus();void onConfirm();},!state.crystals.snapshot().length));
  }
  function helpSections(){
-  const play=section('How to play');play.append(el('p','Each answer has a lettered, passive stone golem. Golems patrol and flee within the purple wave boundary; they never attack. Hit the highlighted golem with five magical energy pulses. Its crystal automatically deposits at CORE on the fifth hit. Continue attacking other golems. Collected answers remain selected; choose carefully. Review & Submit sends only deposited answers.'));
+  const play=section('How to play');play.append(el('p','Each answer has a lettered, passive stone golem. Golems patrol and flee within the purple wave boundary; they never attack. Hit the highlighted golem with five magical energy pulses. Its crystal automatically deposits at CORE on the fifth hit. Continue attacking other golems. Avoid hazards to keep collected answers. Review & Submit sends only deposited answers.'));
   const controls=section('Controls');for(const line of ['Move — WASD, arrow keys or joystick','Attack — R or tap Attack; short combo buffer, multi-touch movement and abilities','Dash — Shift or Dash (3s)','Blink — 1 / E or Blink (8s)','Question — I or Question','Information — H or ⓘ','Review & Submit — review deposited answers'])controls.append(el('p',line));
-  const rules=section('Arena rules');rules.append(el('p','The central crystal emits an energy wave every eight seconds. A stationary tower launches magical fireballs every three seconds. Either hazard returns you to START on an unprotected hit. All deposited answers remain in CORE, even after recovery. Dash and Blink briefly protect you. No manual carrying or crystal removal. Only StudyVerse grades your answers.','ca-hint'));
+  const rules=section('Arena rules');rules.append(el('p','The central crystal emits an energy wave every eight seconds. A stationary tower launches magical fireballs every three seconds. Either hazard returns you to START on an unprotected hit. An unprotected hit empties CORE and reforms every deposited crystal as a golem with five hits at its original spawn. Golems that have not been collected keep their remaining hits. Dash and Blink briefly protect you. There is no manual carrying or removal. Only StudyVerse grades your answers.','ca-hint'));
   return [play,controls,rules];
  }
  function info(){open('info','How to play');body.append(...helpSections());done();}

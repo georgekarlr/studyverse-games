@@ -34,8 +34,21 @@ export function createCrystalSystem(options,layout){
   queued=null;return execute(p,pressedId);
  }
  function cancelAttack(){queued=null;pulse=null;combo=0;lastCast=-Infinity;attackLock=null;}
+ // Hazard recovery is one atomic ownership reset. No new answer objects or loose items.
+ // Return only deposited golems to their original spawn slots; partially hit world
+ // golems retain their progress. Existing movement separation handles nearby golems.
+ function resetDeposits(){
+  cancelAttack();attackEvents=[];attackAt=clock;
+  const deposited=core();
+  for(const c of deposited){
+   Object.assign(c,boundGolem(layout.spawns[c.slot],layout,c.slot),{owner:'world',hitsLeft:R.hits});
+   resetGolem(c,clock);
+  }
+  if(deposited.length)revision++;
+  return deposited.length;
+ }
  function tick(dt,player){if(!Number.isFinite(dt)||dt<=0)return;clock+=dt;const world=crystals.filter(c=>c.owner==='world');for(const c of world)moveGolem(c,player,dt,clock,layout,world);if(pulse&&clock>=pulse.until)pulse=null;if(queued&&clock+1e-8>=attackAt){const next=queued;queued=null;attackEvents.push(execute(player,next.id));}}
- return {selected:()=>core().map(copy),snapshot,allSelected:()=>crystals.every(c=>c.owner==='core'),attackTarget,strike,tick,
+ return {selected:()=>core().map(copy),snapshot,allSelected:()=>crystals.every(c=>c.owner==='core'),attackTarget,strike,tick,resetDeposits,
   cancelAttack,drainAttacks(){const events=attackEvents;attackEvents=[];return events;},attackRemaining:()=>Math.max(0,attackAt-clock),attackDuration:()=>pulse?pulse.until-pulse.start:R.cooldown,queued:()=>!!queued,pulse:()=>pulse?{from:{...pulse.from},to:{...pulse.to},combo:pulse.combo,progress:Math.max(0,Math.min(1,(clock-pulse.start)/(pulse.until-pulse.start)))}:null,
   revision:()=>revision,view:()=>crystals.map(c=>({...c,flash:c.flashUntil>clock}))};
 }
