@@ -203,10 +203,10 @@ export function renderSession(ctx){
     if(disposed){assets.dispose();return;}lifetime.own(()=>assets.dispose());
     root.style.setProperty('--ba-art','url("'+assets.uiUrl+'")');
     const art=new Image();art.src=assets.uiUrl;await art.decode();if(disposed)return;
-    scene=await createScene(canvas,assets,graphicsFailure,graphicsContext,assetAbort.signal);if(disposed){scene.dispose();return;}lifetime.own(()=>scene?.dispose());
+    scene=createScene(canvas,assets,graphicsFailure,graphicsContext);lifetime.own(()=>scene?.dispose());
     loading=false;loadingNotice.remove();root.classList.remove('ba-loading');simulation.reset();prev=0;drawHud();
     if(overlay.hidden)canvas.focus({preventScroll:true});if(!disposed)frame=requestAnimationFrame(loop);
-   }catch(e){if(disposed)return;loading=false;loadingNotice.remove();root.classList.remove('ba-loading');const code=e?.code;if(code==='context_creation_failed'||code==='capability_unsupported'){reportGraphicsDiagnostic({code,stage:'init',severity:'error',rendererKind:'webgl2',rendererSupport:code==='capability_unsupported'?'unsupported':'unknown'});error(code==='context_creation_failed'?'WebGL 2 context creation failed after reduced-setting retries. Close other graphics-heavy tabs or return to StudyVerse.':'WebGL 2 is not exposed by this browser. Return to StudyVerse.');}else error('The offline arena or renderer could not be prepared. Reopen the encounter or return to StudyVerse.');}
+   }catch{if(disposed)return;loading=false;loadingNotice.remove();root.classList.remove('ba-loading');error('The offline arena resources could not be prepared. Re-import the complete game or return to StudyVerse.');}
   })();
   }catch(e){dispose();throw e;}
   return dispose;

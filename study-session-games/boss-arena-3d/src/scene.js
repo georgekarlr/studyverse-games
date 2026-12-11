@@ -1,4 +1,4 @@
-import {acquireWebGl2Context,attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
+import {attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
 import {multiply,transform,viewProjection} from './math3d.js';
 import {sceneryObstructsView} from './arena-motion.js';
 import {createCameraAnchor} from './arena-ux.js';
@@ -65,7 +65,9 @@ function program(gl,vertex=VERTEX,fragment=FRAGMENT){
   const a=compile(gl.VERTEX_SHADER,vertex);let b;try{b=compile(gl.FRAGMENT_SHADER,fragment);}catch(error){gl.deleteShader(a);throw error;}const p=gl.createProgram();if(!p){gl.deleteShader(a);gl.deleteShader(b);throw Error('Arena program allocation unavailable.');}gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);
   if(!gl.getProgramParameter(p,gl.LINK_STATUS)){gl.deleteProgram(p);throw Error('Arena renderer could not start.');}return p;
 }
-function createRenderer(canvas,assets,gl){
+function createRenderer(canvas,assets){
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
+  if(!gl){reportGraphicsDiagnostic({code:'capability_unsupported',stage:'init',severity:'error',rendererKind:'webgl2',rendererSupport:'unsupported'});throw Error('This game needs WebGL 2. Try Study Standard on this device.');}
   const scope=createGpuScope(gl),metrics=createGpuPerformance(gl),frustum=createFrustum();
   const viewport=gl.getParameter(gl.MAX_VIEWPORT_DIMS),renderbuffer=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),limits={width:Math.min(viewport[0],renderbuffer),height:Math.min(viewport[1],renderbuffer)};
   let instances=null;
@@ -159,14 +161,12 @@ function createRenderer(canvas,assets,gl){
 }
 
 // Validated launch assets are borrowed by each graphics generation.
-export async function createScene(canvas,assets,onLost,onContext=()=>{},signal){
- const contextLease=await acquireWebGl2Context(canvas,{signal}),gl=contextLease.gl;
- if(signal?.aborted){contextLease.dispose();throw Error('Arena preparation was cancelled.');}
- let renderer,disposed=false,lost=false,lastReport=-Infinity;
- try{renderer=createRenderer(canvas,assets,gl);}catch(e){contextLease.dispose();throw e;}
+export function createScene(canvas,assets,onLost,onContext=()=>{}){
+ let renderer=createRenderer(canvas,assets),disposed=false,lost=false,lastReport=-Infinity;
+ reportGraphicsDiagnostic({code:'unknown_error',stage:'init',severity:'info',rendererKind:'webgl2',rendererSupport:'supported'});
  const recovery=attachContextLossHandler(canvas,{
   onLost(){if(disposed)return;lost=true;renderer?.dispose({lost:true});renderer=null;onContext(true);},
-  onRebuildResources(){if(!disposed)renderer=createRenderer(canvas,assets,gl);},
+  onRebuildResources(){if(!disposed)renderer=createRenderer(canvas,assets);},
   onRestored(){if(disposed)return;lost=false;lastReport=-Infinity;onContext(false);},
   onRestoreFailed(){if(!disposed)onLost('Arena graphics could not recover. Reopen the encounter.');}
  });
@@ -175,5 +175,5 @@ export async function createScene(canvas,assets,onLost,onContext=()=>{},signal){
   renderer.render(world,settings);
   const now=performance.now(),stats=renderer.performance();
   if(stats&&now-lastReport>=1000){lastReport=now;reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics:{reportedGpuBytes:Math.max(0,stats.instanceBytes+stats.meshBytes+stats.materialBytes)}});}
- },dispose(){if(disposed)return;disposed=true;recovery.dispose();try{renderer?.dispose({lost:lost||gl.isContextLost()});}finally{contextLease.dispose();}renderer=null;}};
+ },dispose(){if(disposed)return;disposed=true;recovery.dispose();renderer?.dispose({lost});renderer=null;}};
 }

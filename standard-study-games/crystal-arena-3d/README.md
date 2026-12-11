@@ -53,6 +53,3 @@ Preferences are session-local. Use Settings to exit to Study Standard in hosted 
 The source contract, asset formats, repository packaging and documented import limits have been reviewed against the host source. This is not an end-to-end import or browser verification. No tests, CI or benchmarks were added or run; visual quality, gameplay balance and performance remain unverified on devices.
 
 Runtime integration: the updated Guest SDK coordinates context recovery and graphics diagnostics. Game-owned buffers bypass duplicate encoded caching. IDE diagnostics reports partial GPU memory estimates, not actual device VRAM.
-
-### Compatible WebGL 2 startup and final disposal
-Requires the updated StudyVerse SDK. The actual game canvas attempts normal WebGL 2 initialization, then retries with antialiasing disabled and default/low-power preferences. A context creation failure is reported separately from missing browser support; neither retry provides a 2D or WebGL 1 substitute. Final game disposal releases the context lease; temporary context restoration reuses the same context and game state. Re-import the updated complete game after updating StudyVerse. No changes to game controls, questions, collision or grading.
