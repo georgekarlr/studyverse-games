@@ -13,6 +13,7 @@ import {createArenaSkills,createSkillBar,DIFFICULTIES,HERO_SKILLS} from './arena
 import {createEncounter,QUESTION_CHARGE_REQUIRED} from './encounter-state.js';
 import {createControls} from './controls.js';
 import {createScene} from './scene.js';
+import {loadArenaAssets} from './arena-asset-store.js';
 import {createStudyFlow} from './study-flow.js';
 import {clearStudyPresentation} from './questions.js';
 import {createArenaMotion} from './arena-motion.js';
@@ -24,7 +25,7 @@ import {createArenaLifetime} from './arena-lifetime.js';
 function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 function button(label,fn){const e=element('button','',label);e.type='button';e.onclick=fn;return e;}
 export function renderSession(ctx){
-  const lifetime=createArenaLifetime();let disposed=false;
+  const lifetime=createArenaLifetime();let disposed=false,loading=true;
   function dispose(){if(disposed)return;disposed=true;lifetime.dispose();}
   try{
   const root=element('main','ba-root ba-celestial-materials'),canvas=element('canvas','ba-scene');
@@ -34,12 +35,13 @@ export function renderSession(ctx){
   overlay.hidden=true;overlay.append(panel);panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Study or game controls');panel.tabIndex=-1;
   const stick=element('div','ba-stick'),thumb=element('div','ba-thumb');stick.append(thumb);stick.setAttribute('aria-label','Movement joystick');
   const actions=element('div','ba-actions');
-  const leftDock=element('div','ba-left-dock'),rightDock=element('div','ba-ux-dock');leftDock.append(stick);hud.menuSlot.append(settings);rightDock.append(actions);root.append(canvas,hud.root,controlsBar,overlay);controlsBar.append(leftDock,rightDock);lifetime.own(()=>root.remove());ctx.container.append(root);
+  const leftDock=element('div','ba-left-dock'),rightDock=element('div','ba-ux-dock');leftDock.append(stick);hud.menuSlot.append(settings);rightDock.append(actions);root.append(canvas,hud.root,controlsBar,overlay);controlsBar.append(leftDock,rightDock);lifetime.own(()=>root.remove());ctx.container.append(root);root.classList.add('ba-loading');
   const audio=createArenaAudio();lifetime.own(()=>audio.dispose());
   const announcements=createArenaAnnouncements(),controlSettings=createControlSettings(root),adaptiveQuality=createAdaptiveQuality(),framePacing=createFramePacing(),simulation=createArenaFixedClock(),arenaCue=createArenaCue();
   const announcement=element('div','ba-ux-sr');announcement.hidden=true;announcement.setAttribute('role','status');root.append(announcement);
   const eventCue=element('div','ba-event-cue');eventCue.hidden=true;eventCue.setAttribute('role','status');hud.cueSlot.append(eventCue);
   const graphicsNotice=element('div','ba-graphics-notice'),graphicsText=element('p','');graphicsNotice.setAttribute('role','status');graphicsNotice.hidden=true;graphicsNotice.append(graphicsText,button('Exit session',()=>exit()));root.append(graphicsNotice);
+  const loadingNotice=element('div','ba-load-notice'),loadingText=element('p','','Preparing offline arena…'),loadingMeter=element('progress','');loadingMeter.max=4;loadingMeter.value=0;loadingMeter.setAttribute('aria-label','Arena resources loaded');loadingNotice.setAttribute('role','status');loadingNotice.append(loadingText,loadingMeter,button('Exit session',()=>exit()));root.append(loadingNotice);
   const unlockAudio=e=>{if(e.isTrusted&&!document.hidden)void audio.unlock();};const onAudioVisibility=()=>{prev=0;simulation.reset();framePacing.reset();lastHud=-Infinity;if(document.hidden){audio.setActive(false);audio.silence();input?.release();motion.stopMovement();}};lifetime.listen(root,'pointerdown',unlockAudio);lifetime.listen(root,'keydown',unlockAudio);lifetime.listen(document,'visibilitychange',onAudioVisibility);
   const encounter=createEncounter(),player={x:0,z:3.8,heading:Math.PI},boss={x:0,z:-1.8,heading:0};
   let scene=null,input=null,frame=0,latest=null,t=0,prev=0,lastHud=-Infinity,lastHudState='',lastRenderCost=0,lastGpuSample=-1,lastRenderSample=-1;
@@ -50,7 +52,7 @@ export function renderSession(ctx){
   const camera=createArenaCamera();let cameraOpen=false;
   const cameraPanel=createCameraPanel(camera,()=>closeCamera(true));root.append(cameraPanel.root);
   function closeCamera(focus=false){cameraOpen=false;cameraPanel.close();cameraButton.setAttribute('aria-expanded','false');if(focus){cameraButton.focus({preventScroll:true});drawHud();}}
-  function blocking(){return cameraOpen||paused||failed||graphicsLost||document.hidden||Boolean(latest?.encounter?.paused)||!overlay.hidden||encounter.view().phase!=='arena';}
+  function blocking(){return loading||cameraOpen||paused||failed||graphicsLost||document.hidden||Boolean(latest?.encounter?.paused)||!overlay.hidden||encounter.view().phase!=='arena';}
   function open(){if(cameraOpen)closeCamera();if(overlay.hidden){priorFocus=document.activeElement;panel.scrollTop=0;audio.cue('open');}audio.setActive(false);overlay.hidden=false;controlsBar.inert=true;settings.inert=true;canvas.inert=true;input?.release();panel.focus({preventScroll:true});}
   function close(){menuOpen=false;infoOpen=false;panel.classList.remove('ba-world-panel');panel.setAttribute('aria-label','Study or game controls');overlay.hidden=true;controlsBar.inert=false;settings.inert=false;canvas.inert=false;clearStudyPresentation(panel);panel.replaceChildren();if(priorFocus instanceof HTMLElement&&priorFocus.isConnected&&root.contains(priorFocus)&&!priorFocus.disabled&&!priorFocus.closest('[hidden]'))priorFocus.focus({preventScroll:true});else canvas.focus({preventScroll:true});drawHud();}
   function notice(title,text,actionsList){
@@ -119,7 +121,7 @@ export function renderSession(ctx){
     const field=element('label','ba-ux-field','Graphics quality'),quality=element('select');quality.setAttribute('aria-label','Graphics quality');
     for(const name of ['Auto','Low','Medium','High','Ultra']){const option=element('option','',name);option.value=name;quality.append(option);}
     quality.value=encounter.view().quality;quality.onchange=()=>{encounter.setQuality(quality.value);adaptiveQuality.reset();framePacing.reset();lastRenderCost=0;};field.append(quality);display.append(field);
-    display.append(element('p','ba-ux-muted','Auto adjusts rendering resolution and detail to maintain smoother presentation. High and Ultra stream detailed armor geometry and layered surface materials. Model detail also adapts to screen coverage.'));
+    display.append(element('p','ba-ux-muted','Auto adjusts rendering resolution and detail to maintain smoother presentation. High and Ultra use packaged detailed armor and layered surface materials. Model detail also adapts to screen coverage.'));
     const perf=scene?.performance();if(perf)display.append(element('p','ba-ux-muted',`Last rendered frame: ${perf.width} × ${perf.height} · ${perf.draws} draws · ${Math.round(perf.triangles).toLocaleString()} submitted triangles · ${perf.culled} culled · ${Math.round((perf.instanceBytes+perf.meshBytes+perf.materialBytes)/1024)} KiB tracked mesh/instance/material buffers (partial estimate) · ${perf.residentMeshes} resident meshes${perf.gpuMs===null?'':` · ${perf.gpuMs.toFixed(1)} ms GPU`}.`));
     function toggle(name,value,change,container){const row=element('label','ba-ux-toggle'),text=element('span','',name),control=element('input');control.type='checkbox';control.checked=value;control.addEventListener('change',()=>change(control.checked));row.append(text,control);container.append(row);return control;}
     const difficultyGroup=element('section','ba-difficulty-setting'),difficultyField=element('label','ba-ux-field','Difficulty'),difficulty=element('select'),difficultyHint=element('p','ba-ux-muted');difficulty.setAttribute('aria-label','Difficulty');for(const name of Object.keys(DIFFICULTIES)){const option=element('option','',name+(name===DEFAULT_ARENA_DIFFICULTY?' (default)':''));option.value=name;difficulty.append(option);}difficulty.value=skills.view().difficulty;const describeDifficulty=()=>{difficultyHint.textContent=DIFFICULTY_DESCRIPTIONS[difficulty.value];};describeDifficulty();difficulty.onchange=()=>{setArenaDifficulty(difficulty.value);relaxedControl.checked=encounter.view().relaxed;describeDifficulty();};difficultyField.append(difficulty);difficultyGroup.append(difficultyField,difficultyHint);gameplay.append(difficultyGroup);
@@ -179,7 +181,7 @@ export function renderSession(ctx){
       if((reducedMotion||t-victoryTime>.9)&&overlay.hidden&&!finishHandoff.view(t).attempted){audio.cue('complete');requestVictory();}
     }
     const v=encounter.view(),victory=v.phase==='victory',renderQuality=quality==='Auto'?auto:quality;
-    if(!failed&&!graphicsLost&&!document.hidden&&framePacing.shouldRender(now,{active:!blocking()&&canUse(),cameraOpen,victory,quality:renderQuality})){
+    if(scene&&!failed&&!graphicsLost&&!document.hidden&&framePacing.shouldRender(now,{active:!blocking()&&canUse(),cameraOpen,victory,quality:renderQuality})){
       try{const start=performance.now();scene.render({player,boss,t,camera:camera.view(),reducedMotion,...motion.view(),...skills.view(),victory:victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},{...v,quality:renderQuality,resolutionScale:quality==='Auto'?adaptiveQuality.resolutionScale():1});lastRenderCost=Math.max(0,(performance.now()-start)/1000);}
       catch(e){error('Unable to render arena. Return to StudyVerse and reopen the encounter.');}
     }
@@ -192,9 +194,20 @@ export function renderSession(ctx){
   function keytrap(e){if(e.key!=='Tab')return;const scope=!overlay.hidden?panel:cameraOpen?cameraPanel.root:null;if(!scope)return;const nodes=Array.from(scope.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,a[href],[tabindex="0"]')).filter(n=>!n.closest('[hidden]')&&n.getClientRects().length);if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes[nodes.length-1],focused=document.activeElement;if(e.shiftKey&&(focused===first||focused===scope||!scope.contains(focused))){e.preventDefault();last.focus();}else if(!e.shiftKey&&(focused===last||!scope.contains(focused))){e.preventDefault();first.focus();}}
   lifetime.listen(root,'keydown',keytrap);
   input=createControls(root,stick,thumb,canvas,{attack,skill:activate,buttons:[{button:attackButton,activate:attack},...skillBar.actionButtons.map(({id,button})=>({button,activate:()=>activate(id)}))],canPlay:()=>!blocking()&&canUse(),getSensitivity:()=>controlSettings.view().sensitivity},camera);lifetime.own(()=>input?.dispose());
-  scene=createScene(canvas,graphicsFailure,graphicsContext);lifetime.own(()=>scene?.dispose());
+  const assetAbort=new AbortController();lifetime.own(()=>assetAbort.abort());
   const unsubscribe=ctx.subscribe(stateChanged);lifetime.own(()=>unsubscribe?.());
-  lifetime.own(()=>cancelAnimationFrame(frame));drawHud();if(!disposed)frame=requestAnimationFrame(loop);
+  lifetime.own(()=>cancelAnimationFrame(frame));drawHud();
+  void (async()=>{
+   try{
+    const assets=await loadArenaAssets(assetAbort.signal,(done,total)=>{if(!disposed){loadingMeter.max=total;loadingMeter.value=done;loadingText.textContent=done===total?'Preparing graphics…':'Preparing offline arena · '+done+'/'+total;}});
+    if(disposed){assets.dispose();return;}lifetime.own(()=>assets.dispose());
+    root.style.setProperty('--ba-art','url("'+assets.uiUrl+'")');
+    const art=new Image();art.src=assets.uiUrl;await art.decode();if(disposed)return;
+    scene=createScene(canvas,assets,graphicsFailure,graphicsContext);lifetime.own(()=>scene?.dispose());
+    loading=false;loadingNotice.remove();root.classList.remove('ba-loading');simulation.reset();prev=0;drawHud();
+    if(overlay.hidden)canvas.focus({preventScroll:true});if(!disposed)frame=requestAnimationFrame(loop);
+   }catch{if(disposed)return;loading=false;loadingNotice.remove();root.classList.remove('ba-loading');error('The offline arena resources could not be prepared. Re-import the complete game or return to StudyVerse.');}
+  })();
   }catch(e){dispose();throw e;}
   return dispose;
 }

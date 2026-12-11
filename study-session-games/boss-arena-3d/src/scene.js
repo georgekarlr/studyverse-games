@@ -1,24 +1,18 @@
-import {multiply,transform,viewProjection,sphere,pillar,ring,disc} from './math3d.js';
+import {multiply,transform,viewProjection} from './math3d.js';
 import {sceneryObstructsView} from './arena-motion.js';
 import {createCameraAnchor} from './arena-ux.js';
 import {cameraPlacement,createCameraFraming} from './arena-camera.js';
 import {createPoseBlend,getVisualBudget,renderSize} from './arena-art.js';
-import {createAuthoredMeshes} from './arena-assets.js';
 import {renderFamiliar} from './arena-familiar-models.js';
-import {createCelestialVisualMeshes} from './arena-celestial-visuals.js';
 import {createArenaEnvironment} from './arena-environment.js';
 import {createCharacterRenderer} from './arena-characters.js';
 import {renderRadiance} from './arena-radiance.js';
-import {loadRigidMeshLibrary} from './arena-mesh-library.js';
 import {createInstanceBatches} from './arena-instance-batches.js';
 import {createGpuScope,assertGpuUpload} from './arena-gpu-scope.js';
-import {createRealismMeshes} from './arena-realism.js';
 import {createGpuPerformance} from './arena-gpu-performance.js';
 import {createFrustum,sceneryBounds} from './arena-visibility.js';
-import {buildOrnamentMeshes,loadOrnamentMeshes,ornamentMeshesMatch} from './arena-detail-assets.js';
-import {createMaterialDetail,readMaterialDetail} from './arena-material-atlas.js';
+import {createMaterialDetail} from './arena-material-atlas.js';
 import {createActorLod} from './arena-mesh-lod.js';
-import {createDetailStream} from './arena-detail-stream.js';
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -70,24 +64,20 @@ function program(gl,vertex=VERTEX,fragment=FRAGMENT){
   const a=compile(gl.VERTEX_SHADER,vertex);let b;try{b=compile(gl.FRAGMENT_SHADER,fragment);}catch(error){gl.deleteShader(a);throw error;}const p=gl.createProgram();if(!p){gl.deleteShader(a);gl.deleteShader(b);throw Error('Arena program allocation unavailable.');}gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);
   if(!gl.getProgramParameter(p,gl.LINK_STATUS)){gl.deleteProgram(p);throw Error('Arena renderer could not start.');}return p;
 }
-function createRenderer(canvas,authored,ornaments,materialBytes){
+function createRenderer(canvas,assets){
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
   if(!gl)throw Error('This game needs WebGL 2. Try Study Standard on this device.');
   const scope=createGpuScope(gl),metrics=createGpuPerformance(gl),frustum=createFrustum();
   const viewport=gl.getParameter(gl.MAX_VIEWPORT_DIMS),renderbuffer=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),limits={width:Math.min(viewport[0],renderbuffer),height:Math.min(viewport[1],renderbuffer)};
-  let stream=null,instances=null;
+  let instances=null;
   try{
   const p=scope.program(program(gl)),uniforms=Object.fromEntries(['vp','eye','lightingQuality','contactActors'].map(k=>[k,gl.getUniformLocation(p,k)]));
   assertGpuUpload(gl,'Arena shader setup');
-  const detailMap=createMaterialDetail(gl,scope);detailMap.upload(materialBytes);
-  const geometry={ball:sphere(),facet:sphere(5,8),column:pillar(),spike:pillar(.02,1,7),ring:ring(),floor:disc(),...authored,...createCelestialVisualMeshes(),...createRealismMeshes(),...ornaments,particle:sphere(5,8),low_ball:sphere(8,12),low_ring:ring(.09,6,24)};
+  const detailMap=createMaterialDetail(gl,scope);detailMap.upload(assets.material);
+  const geometry={...assets.base};
   instances=createInstanceBatches(gl,scope,geometry,palette,metrics);
-  const lod=createActorLod();stream=createDetailStream();let resident=null,actorLod='base',actorBudget=null;
-  function syncDetail(wanted){
-   stream.select(wanted);const next=stream.view();if(next===resident)return;
-   if(resident){instances.releaseDetail();for(const key of Object.keys(geometry))if(key.startsWith('high_'))delete geometry[key];}
-   resident=next;if(next)for(const [name,data] of Object.entries(next))geometry['high_'+name]=data;
-  }
+  const lod=createActorLod();let resident=false,actorLod='base',actorBudget=null;
+  function syncDetail(wanted){if(wanted===resident)return;if(!wanted){instances.releaseDetail();for(const name of Object.keys(assets.high))delete geometry['high_'+name];}else for(const [name,data] of Object.entries(assets.high))geometry['high_'+name]=data;resident=wanted;}
   gl.enable(gl.DEPTH_TEST);
   let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(),framing=createCameraFraming();let budget=getVisualBudget(quality);
   function draw(shape,base,color,glow=0,metal=.2,ground=0,opacity=1){instances.add(instances.resolve(shape,actorLod),base,color,glow,metal,ground,opacity);}
@@ -106,7 +96,7 @@ function createRenderer(canvas,authored,ornaments,materialBytes){
    try{renderGroup();}finally{actorLod='base';actorBudget=null;}
   }
   function renderParticles(t,count){
-   for(let i=0;i<count;i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('particle',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
+   for(let i=0;i<count;i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('facet',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
   }
   function render(world,settings){
     quality=settings.quality;budget=getVisualBudget(quality);
@@ -165,25 +155,15 @@ function createRenderer(canvas,authored,ornaments,materialBytes){
     }finally{instances.end();metrics.end({width:w,height:h,quality,...instances.stats(),materialBytes:detailMap.residentBytes(),detailResident:Boolean(resident)});}
   }
   let closed=false;
-  return {render,performance:metrics.view,useMaterialDetail(bytes){if(!closed)detailMap.upload(bytes);},useOrnamentMeshes(next){if(!closed)Object.assign(geometry,next);},useAuthoredMeshes(next){if(!closed)Object.assign(geometry,next);},dispose({lost=false}={}){if(closed)return;closed=true;stream.dispose();metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};
-  }catch(error){stream?.dispose();metrics.dispose();instances?.dispose();scope.dispose({lost:gl.isContextLost()});throw error;}
+  return {render,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};
+  }catch(error){metrics.dispose();instances?.dispose();scope.dispose({lost:gl.isContextLost()});throw error;}
 }
 
-// Context restoration rebuilds all GPU resources; study state remains outside the renderer.
-export function createScene(canvas,onLost,onContext=()=>{}){
- let authored=createAuthoredMeshes(),ornaments=buildOrnamentMeshes(),materialBytes=null,renderer=createRenderer(canvas,authored,ornaments,materialBytes),disposed=false,lost=false;
- const assetAbort=new AbortController();
- // Start immediately with exact procedural geometry; validated equivalent assets feed future layouts and restoration.
- void (async()=>{
-  // Prioritize materials, then read the equivalent geometry libraries sequentially.
-  try{const bytes=await readMaterialDetail(assetAbort.signal);if(!disposed&&bytes){materialBytes=bytes;renderer?.useMaterialDetail(bytes);}}catch{}
-  if(disposed)return;
-  try{const meshes=await loadRigidMeshLibrary(authored,assetAbort.signal);if(!disposed&&meshes){authored=meshes;renderer?.useAuthoredMeshes(meshes);}}catch{}
-  if(disposed)return;
-  try{const meshes=await loadOrnamentMeshes(assetAbort.signal);if(!disposed&&meshes&&ornamentMeshesMatch(ornaments,meshes)){ornaments=meshes;renderer?.useOrnamentMeshes(meshes);}}catch{}
- })();
+// Validated launch assets are borrowed by each graphics generation.
+export function createScene(canvas,assets,onLost,onContext=()=>{}){
+ let renderer=createRenderer(canvas,assets),disposed=false,lost=false;
  const lose=e=>{e.preventDefault();if(disposed||lost)return;lost=true;renderer?.dispose({lost:true});renderer=null;onContext(true);};
- const restore=()=>{if(disposed||!lost)return;try{renderer=createRenderer(canvas,authored,ornaments,materialBytes);lost=false;onContext(false);}catch(e){onLost('Arena graphics could not recover. Reopen the encounter.');}};
+ const restore=()=>{if(disposed||!lost)return;try{renderer=createRenderer(canvas,assets);lost=false;onContext(false);}catch{onLost('Arena graphics could not recover. Reopen the encounter.');}};
  canvas.addEventListener('webglcontextlost',lose);canvas.addEventListener('webglcontextrestored',restore);
- return {performance:()=>renderer?.performance()??null,render(world,settings){if(!lost&&!disposed)renderer?.render(world,settings);},dispose(){if(disposed)return;disposed=true;assetAbort.abort();canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);renderer?.dispose({lost});renderer=null;authored=null;ornaments=null;materialBytes=null;}};
+ return {performance:()=>renderer?.performance()??null,render(world,settings){if(!lost&&!disposed)renderer?.render(world,settings);},dispose(){if(disposed)return;disposed=true;canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);renderer?.dispose({lost});renderer=null;}};
 }

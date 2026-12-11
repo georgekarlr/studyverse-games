@@ -22,22 +22,3 @@ export function viewProjection(eye,target,aspect){
   const projection=new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0]);
   return multiply(projection,view);
 }
-// Interleaved position and normal, indexed triangle strips converted to triangles.
-export function surface(rows,columns,sample){
-  const vertices=[],indices=[];
-  for(let y=0;y<=rows;y++)for(let x=0;x<=columns;x++)vertices.push(...sample(y/rows,x/columns));
-  for(let y=0;y<rows;y++)for(let x=0;x<columns;x++){const a=y*(columns+1)+x,b=a+columns+1;indices.push(a,b,a+1,a+1,b,b+1);}
-  return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices)};
-}
-export function sphere(rows=16,columns=24){
-  return surface(rows,columns,(v,u)=>{const a=v*Math.PI,b=u*Math.PI*2,x=Math.sin(a)*Math.cos(b),y=Math.cos(a),z=Math.sin(a)*Math.sin(b);return [x,y,z,x,y,z];});
-}
-export function pillar(top=.8,bottom=1,segments=24){
-  return surface(1,segments,(v,u)=>{const a=u*Math.PI*2,r=bottom+(top-bottom)*v,x=Math.cos(a),z=Math.sin(a),n=unit([x,(bottom-top)/2,z]);return [x*r,2*v-1,z*r,...n];});
-}
-export function ring(tube=.09,rows=12,columns=48){
-  return surface(rows,columns,(v,u)=>{const a=u*Math.PI*2,b=v*Math.PI*2,x=Math.cos(a),z=Math.sin(a),n=[x*Math.cos(b),Math.sin(b),z*Math.cos(b)];return [x*(1+tube*Math.cos(b)),tube*Math.sin(b),z*(1+tube*Math.cos(b)),...n];});
-}
-export function disc(){
-  return surface(1,64,(v,u)=>[v*Math.cos(u*Math.PI*2),0,v*Math.sin(u*Math.PI*2),0,1,0]);
-}

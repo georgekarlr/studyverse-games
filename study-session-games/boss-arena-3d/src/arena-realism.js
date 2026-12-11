@@ -1,12 +1,4 @@
-// Shared original hard-surface meshes; no extra downloads or gameplay collision changes.
-import {buildProfileMesh} from './arena-assets.js';
-const profiles={
- templeShaft:[[-1,.94,.94],[-.92,1,1],[-.82,.89,.89],[-.72,.76,.76],[.58,.71,.71],[.72,.79,.79],[.83,.94,.94],[.94,1,1],[1,.90,.90]],
- heroFauld:[[-1,.83,.77],[-.77,1,.92],[-.20,.91,1],[.45,.85,.87],[1,.72,.71]],
- guardianMask:[[-1,.58,.71],[-.77,.88,.89],[-.25,1,1],[.24,.92,.94],[.67,.77,.82],[1,.47,.57]],
- armorRib:[[-1,.48,.61],[-.76,.78,.84],[0,1,1],[.76,.83,.87],[1,.52,.57]]
-};
-export function createRealismMeshes(){return Object.fromEntries(Object.entries(profiles).map(([id,profile])=>[id,buildProfileMesh(profile)]));}
+// Placement only; geometry is packaged offline.
 export function renderHeroArmor(root,{part,detail,m}){
  if(!detail)return;
  part(root,'heroFauld',m.plate,0,.96,.015,.30,.15,.22,0,0,0,0,.55);

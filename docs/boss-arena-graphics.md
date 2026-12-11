@@ -1,20 +1,21 @@
-# Boss Arena 3D — Mobile-first native GPU renderer
+# Boss Arena 3D — Asset-first mobile GPU renderer
 
-The continuous-encounter contract, five-hit question charge, Aegis, abilities, difficulty, guardian phases and host-owned grading/finish flow are unchanged. Hero status and hints occupy the upper-left; guardian status, study progress, Camera, Menu and Information occupy the upper-right. Controller sides and settings remain available. Information (I) explains the rules.
+The continuous encounter, study grading, controls, five-hit charge, Aegis, guardian phases and abilities remain unchanged.
 
-## Rendering architecture
-Original articulated hard-surface character and temple meshes remain. All opaque geometry is submitted using shared per-mesh WebGL 2 instances, rather than combined actor layouts. Each instance is 80 bytes: affine transform, color/glow and material attributes. Static visible scenery is grouped by mesh and cached until its visibility/detail list changes. Pillar obstruction and frustum rules remain; gameplay indicators and actors are not culled. Translucent shields retain their sorted blending pass, with simpler geometry at Low/Medium and simpler shading below High.
+## Offline loading
+The game prepares four required resources before enabling gameplay: base and high-detail rigid GLB libraries, a four-layer material atlas and a static UI sprite atlas. A progress notice and Exit session remain available during loading. Re-import the complete game if resources are missing or invalid. No old asset format or runtime geometry generation is accepted. All geometry generation lives in the repository's offline authoring tool, outside the game package. The GLB reader checks names, interleaved buffer layout, bounds, finite unit normals and indices; arrays borrow validated source bytes without reconstructing equivalent meshes.
 
-Meshes and their instance buffers are allocated on demand and released after 180 unused rendered frames. High-detail meshes stream through a single cancellable read and at most two optional high variants are uploaded per frame. A quality downgrade releases high variants immediately. Geometry is not duplicated into combined actor layouts. The opaque shader uses mipmapped material grain on High/Ultra and inexpensive floor markings on all tiers instead of per-pixel procedural trigonometry. Existing contact shading, articulated armor, phase colors, cues and temple geometry remain. No new renderer or external assets.
+## Presentation and performance
+The same native WebGL 2 renderer uses shared 80-byte mesh instances, lazy GPU allocation, conservative scenery culling, 180-frame idle eviction, and an ordered transparent shield pass. The 23 base meshes include armor, temple, ornaments, effects and lower-detail shapes; seven separate higher-detail meshes share the same loader. Identical particle/facet geometry is shared. Each asset is read once per launch. High detail is kept in bounded CPU memory; at most two optional high meshes upload per frame and a downgrade releases their GPU buffers. Context restoration reuses the validated assets rather than rereading or regenerating them. High/Ultra enable layered materials; Low/Medium use the neutral sampler. Missing required packages stop startup; optional high-detail GPU allocation can use the existing packaged lower LOD.
+
+The shared SVG atlas provides eleven skill/menu icons and four control surfaces. HTML controls, dynamic cooldown rings, vitality, study progress and the matching-question connection lines remain interactive. No Canvas 2D rendering, alternate renderer, remote assets or legacy geometry fallback.
 
 ## Graphics presets
-| Preset | Maximum backing pixels | Resolution multiplier | Target render cadence |
+| Preset | Maximum backing pixels | Resolution scale | Render cadence |
 | --- | ---: | ---: | --- |
 | Low | 700,000 | 0.55 | Up to 60 FPS |
 | Medium | 1,200,000 | 0.75 | Up to 60 FPS |
 | High | 2,000,000 | 1 | Up to 60 FPS |
 | Ultra | 2,500,000 | 1 | Up to 60 FPS |
 
-DPR is capped at 1.6 and actual viewport/renderbuffer limits also apply. Auto starts at Medium with reduced resolution, reacts to sustained pressure in roughly 0.65-second observation windows, and restores detail more slowly using fresh CPU submission/GPU timing samples. Pauses and large frame gaps are excluded from quality measurements. Simulation uses 1/60-second steps, up to six per frame, discarding accumulated time on pause; study question transitions stop remaining steps immediately. HUD values refresh at up to 20 Hz with immediate state-edge updates. Reduced motion and manual quality controls remain.
-
-Menu → Display reports rendered dimensions, draw calls, submitted triangles, culled scenery, optional GPU timing, resident meshes and partial tracked GPU mesh/instance/material buffer bytes. These are not total VRAM or measured performance guarantees. Context restoration rebuilds the same renderer and keeps accepted study progress. Import the complete updated game. No automated tests, CI or benchmarks were added; actual mobile performance remains unverified.
+DPR capped at 1.6, actual device limits apply. Auto adjusts quality based on fresh timing and CPU submission cost. Fixed 60 Hz simulation, bounded catch-up, pauses during study and modal dialogs. Menu → Display reports partial tracked mesh, instance and material memory, not device VRAM. No automated tests, CI or benchmarks; actual startup time, browser appearance and FPS remain unverified.

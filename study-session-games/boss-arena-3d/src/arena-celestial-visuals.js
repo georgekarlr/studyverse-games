@@ -1,16 +1,6 @@
 // Original offline decoration and magical presentation. Never changes simulation state.
-import {surface,transform} from './math3d.js';
 import {childJoint} from './arena-rig.js';
 
-// A small curved aerial energy ribbon in the local XY plane.
-export function createCelestialVisualMeshes(){
- const arc=surface(4,24,(v,u)=>{
-  const a=(u-.5)*Math.PI*1.35,b=v*2*Math.PI,ca=Math.cos(a),sa=Math.sin(a);
-  const tube=.025+.035*Math.sin(Math.PI*u),r=1+tube*Math.cos(b);
-  return [ca*r,sa*r,tube*Math.sin(b),ca*Math.cos(b),sa*Math.cos(b),Math.sin(b)];
- });
- return {energyArc:arc};
-}
 const clamp=v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
 const styles=[
  {axis:[.18,.35,-.42],radius:.43,spin:1,accent:'ice'},
