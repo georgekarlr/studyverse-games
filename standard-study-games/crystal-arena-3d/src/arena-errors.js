@@ -11,6 +11,7 @@ const MESSAGES=Object.freeze({
  asset_missing:'Required offline graphics are missing. Re-import and save the complete game.',
  asset_read:'StudyVerse could not deliver the offline graphics. Re-import and save the complete game.',
  mesh:'The offline 3D models are incomplete or invalid. Re-import the complete game.',
+ ui:'The offline interface artwork is incomplete or invalid. Re-import the complete game.',
  material:'The offline material data is incomplete or invalid. Re-import the complete game.',
  shader_compile:'A native 3D shader could not compile on this device.',
  shader_link:'The native 3D shader program could not link on this device.',

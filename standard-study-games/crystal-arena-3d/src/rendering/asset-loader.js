@@ -15,13 +15,14 @@ export function decodeMeshLibrary(buffer,names){
  assertMeshFormat(doc.asset?.version==='2.0'&&doc.buffers?.length===1&&doc.buffers[0].uri===undefined&&Number.isSafeInteger(doc.buffers[0].byteLength)&&doc.buffers[0].byteLength>0&&doc.buffers[0].byteLength<=binSize&&binSize-doc.buffers[0].byteLength<=3);
  assertMeshFormat(doc.meshes?.length===names.length&&doc.accessors?.length===names.length*3&&doc.bufferViews?.length===names.length*2);
  assertMeshFormat(!doc.extensionsUsed&&!doc.extensionsRequired&&!doc.images&&!doc.textures&&!doc.skins&&!doc.animations);
+ const usedViews=new Set(),usedAccessors=new Set();
  function accessor(index,component,type){
-   assertMeshFormat(Number.isInteger(index)&&index>=0&&index<doc.accessors.length);
+   assertMeshFormat(Number.isInteger(index)&&index>=0&&index<doc.accessors.length&&!usedAccessors.has(index));usedAccessors.add(index);
    const a=doc.accessors[index],v=doc.bufferViews[a.bufferView],width=component===5126?4:2;
    assertMeshFormat(a.componentType===component&&a.type===type&&!a.sparse&&!a.normalized&&v&&v.buffer===0&&Number.isInteger(a.count)&&a.count>0&&a.count<=24576);
    const start=v.byteOffset??0,relative=a.byteOffset??0,bytes=width*(type==='VEC3'?3:1),stride=v.byteStride??bytes;
-   assertMeshFormat([start,relative,v.byteLength,stride].every(Number.isSafeInteger)&&start>=0&&relative>=0&&v.byteLength>0&&stride>=bytes&&start+v.byteLength<=doc.buffers[0].byteLength&&relative+(a.count-1)*stride+bytes<=v.byteLength);
-   return {count:a.count,start:binStart+start+relative,stride};
+   assertMeshFormat([start,relative,v.byteLength,stride].every(Number.isSafeInteger)&&start>=0&&start%4===0&&relative>=0&&v.byteLength>0&&stride>=bytes&&start+v.byteLength<=doc.buffers[0].byteLength&&relative+(a.count-1)*stride+bytes<=v.byteLength);
+   return {count:a.count,start:binStart+start+relative,stride,view:a.bufferView,relative,length:v.byteLength};
  }
  const out=Object.create(null);
  for(const m of doc.meshes){
@@ -29,18 +30,19 @@ export function decodeMeshLibrary(buffer,names){
    const p=m.primitives[0];assertMeshFormat(p.mode===4&&!p.targets&&!p.extensions&&Object.keys(p.attributes??{}).length===2);
    const pos=accessor(p.attributes.POSITION,5126,'VEC3'),norm=accessor(p.attributes.NORMAL,5126,'VEC3'),idx=accessor(p.indices,5123,'SCALAR');
    assertMeshFormat(pos.count===norm.count&&pos.count<=4096&&idx.count%3===0);
-   const vertices=new Float32Array(pos.count*6),indices=new Uint16Array(idx.count);
-   for(let i=0;i<pos.count;i++)for(let k=0;k<3;k++){vertices[i*6+k]=view.getFloat32(pos.start+i*pos.stride+k*4,true);vertices[i*6+3+k]=view.getFloat32(norm.start+i*norm.stride+k*4,true);}
-   for(let i=0;i<idx.count;i++)indices[i]=view.getUint16(idx.start+i*idx.stride,true);
+   assertMeshFormat(pos.view===norm.view&&pos.view!==idx.view&&!usedViews.has(pos.view)&&!usedViews.has(idx.view)&&pos.relative===0&&norm.relative===12&&pos.stride===24&&norm.stride===24&&pos.length===pos.count*24&&idx.relative===0&&idx.stride===2&&idx.length===idx.count*2);
+   usedViews.add(pos.view);usedViews.add(idx.view);
+   const vertices=new Float32Array(buffer,pos.start,pos.count*6),indices=new Uint16Array(buffer,idx.start,idx.count);
    const mesh={vertices,indices};
    assertMeshFormat(vertices.every(Number.isFinite)&&indices.every(i=>i<pos.count));
    for(let i=0;i<vertices.length;i+=6)assertMeshFormat(Math.max(Math.abs(vertices[i]),Math.abs(vertices[i+1]),Math.abs(vertices[i+2]))<=2&&Math.abs(Math.hypot(vertices[i+3],vertices[i+4],vertices[i+5])-1)<.002);
    out[m.name]=mesh;
  }
+ const ranges=doc.bufferViews.map(v=>[v.byteOffset??0,(v.byteOffset??0)+v.byteLength]).sort((a,b)=>a[0]-b[0]);for(let i=1;i<ranges.length;i++)assertMeshFormat(ranges[i][0]>=ranges[i-1][1]);
  return out;
 }
 
-const RIG=["helmet","shoulder","greave","guardianPlate","plinth","crystal"],TEMPLE=["disc","ring","facet"];
+const BASE=["helmet","shoulder","greave","guardianPlate","plinth","crystal","disc","ring","facet"];
 const DETAIL=["heroCuirass","heroCuirassLow","heroHelm","heroHelmLow","guardianCarapace","guardianCarapaceLow","templeColumn","templeColumnLow","altarCrown","altarCrownLow","reliefSeal","reliefSealLow","answerGem","answerGemLow"];
 async function read(path,limit,signal){
  if(signal.aborted)fail('cancelled');
@@ -60,10 +62,13 @@ async function readMesh(path,names,signal){
  const bytes=await read(path,MAX_BYTES,signal);
  try{return decodeMeshLibrary(bytes,names);}catch(error){if(error instanceof ArenaStartupError)throw error;fail('mesh');}
 }
-export async function loadArenaAssets(signal){
- const rig=await readMesh('assets/rig-mesh-library.glb',RIG,signal);
- const temple=await readMesh('assets/temple-mesh-library.glb',TEMPLE,signal);
- const detail=await readMesh('assets/crystal-detail.glb',DETAIL,signal);
- const material=await read('assets/celestial-material-array.bin',262144,signal);if(material.byteLength!==262144)fail('material');
- return {meshes:{...rig,...temple,...detail},material:new Uint8Array(material)};
+export async function loadArenaAssets(signal,onProgress=()=>{}){
+ const base=await readMesh('assets/crystal-base.glb',BASE,signal);onProgress(1,4);
+ const detail=await readMesh('assets/crystal-detail.glb',DETAIL,signal);onProgress(2,4);
+ const material=await read('assets/celestial-material-array.bin',262144,signal);if(material.byteLength!==262144)fail('material');onProgress(3,4);
+ const ui=await read('assets/crystal-ui.svg',64*1024,signal);
+ const svg=new TextDecoder('utf-8',{fatal:true}).decode(ui);
+ if(!svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')||!svg.endsWith('</svg>')||!svg.includes('viewBox="0 0 24 216"')||/<(?:script|foreignObject|image|use|style|a)\b|\son[a-z]+\s*=|\bhref\s*=|<!/i.test(svg))fail('ui');
+ const uiUrl=URL.createObjectURL(new Blob([ui],{type:'image/svg+xml'}));onProgress(4,4);
+ let closed=false;return {meshes:{...base,...detail},material:new Uint8Array(material),uiUrl,dispose(){if(closed)return;closed=true;URL.revokeObjectURL(uiUrl);}};
 }

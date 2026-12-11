@@ -30,3 +30,14 @@
 
 /* Action fingers are independent of the joystick's captured pointer. */
 .ca-game .ca-abilities button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+
+/* Nine shared static atlas cells. Text, control hit areas and cooldowns stay live. */
+.ca-art-ready .ca-art{display:block;width:22px;height:22px;margin-inline:auto;background:var(--ca-art) no-repeat 0 var(--ca-art-y)/100% 900%;pointer-events:none}
+.ca-art-info{--ca-art-y:0%}.ca-art-settings{--ca-art-y:12.5%}.ca-art-dash{--ca-art-y:25%}.ca-art-blink{--ca-art-y:37.5%}.ca-art-attack{--ca-art-y:50%}.ca-art-select{--ca-art-y:62.5%}
+.ca-art-ready .ca-joystick{background:transparent var(--ca-art) no-repeat 0 75%/100% 900%;border:0}
+.ca-art-ready .ca-stick{background:transparent var(--ca-art) no-repeat 0 87.5%/100% 900%;border:0}
+.ca-game.ca-art-ready .ca-skill,.ca-game.ca-art-ready .ca-attack[data-ready=true],.ca-game.ca-art-ready .ca-select[data-action=deposit]{background:transparent var(--ca-art) no-repeat 0 100%/100% 900%;box-shadow:none}
+.ca-game.ca-art-ready .ca-attack[data-ready=true],.ca-game.ca-art-ready .ca-select[data-action=deposit]{border-color:#a7e8f5}
+.ca-game.ca-art-ready .ca-skill::before{z-index:0;opacity:.6;pointer-events:none}
+.ca-game.ca-art-ready .ca-cooldown{z-index:1}
+.ca-game:not(.ca-art-ready) .ca-joystick,.ca-game:not(.ca-art-ready) .ca-actions,.ca-game:not(.ca-art-ready) .ca-study{visibility:hidden;pointer-events:none}
