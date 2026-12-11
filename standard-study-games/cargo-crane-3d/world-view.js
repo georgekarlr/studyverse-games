@@ -1,5 +1,6 @@
 // Native orthographic WebGL and pooled text labels; no Canvas 2D.
-import {createGpuView,orthographicMatrix} from './gpu-view.js';
+import * as operatorModule1 from './gpu-view.js';
+const {createGpuView, orthographicMatrix}=operatorModule1;
 export function projectPoint(x,y,z,cx,cy,w,h,scale){return [w/2+(x-cx)*scale,h/2+((y-cy)*.76-z*.65)*scale];}
 export function createWorldView(canvas,onAvailability){
  const gpu=createGpuView(canvas,onAvailability),layer=document.createElement('div');layer.className='cc-world-labels';layer.setAttribute('aria-hidden','true');canvas.parentNode.append(layer);const nodes=[];let used=0,width=0,height=0,scale=48,cx=0,cy=0;

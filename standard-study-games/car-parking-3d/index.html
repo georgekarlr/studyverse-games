@@ -14,6 +14,7 @@
   <main class="game-shell graphics-unavailable" aria-labelledby="game-title">
     <div class="lot-viewport" id="lot-viewport" tabindex="0" aria-label="Driving game. Arrow keys or WASD move and steer. Space or B brakes. Enter or P parks. I opens the question. R resets.">
       <canvas id="world" aria-hidden="true"></canvas>
+      <p class="graphics-notice" data-startup-notice role="status">Preparing driving game…</p>
       <div id="bays" class="bay-targets" role="group" aria-label="Numbered answer bays"></div>
     </div>
 
@@ -76,6 +77,6 @@
       </section>
     </div>
   </main>
-  <script type="module" src="./main.js"></script>
+  <script type="module" src="./startup.js"></script>
 </body>
 </html>

@@ -1,6 +1,9 @@
-import {createWorldView} from './world-view.js';
-import {blend,reducedMotion} from './visual-motion.js';
-import {drawYardSurface,drawYardEdges} from './yard-surface.js';
+import * as operatorModule1 from './world-view.js';
+const {createWorldView}=operatorModule1;
+import * as operatorModule2 from './visual-motion.js';
+const {blend, reducedMotion}=operatorModule2;
+import * as operatorModule3 from './yard-surface.js';
+const {drawYardSurface, drawYardEdges}=operatorModule3;
 
 export function createCargoScene(canvas,onAvailability){
   const view=createWorldView(canvas,onAvailability);
@@ -8,7 +11,7 @@ export function createCargoScene(canvas,onAvailability){
   let camera=null;const lifts=new Map();
   function draw({yard,run,target,pairs,cell,dt=0}){
     const reduced=reducedMotion(),a=1-Math.exp(-14*dt);camera=!camera||reduced?{...run.crane}:{x:blend(camera.x,run.crane.x,a),y:blend(camera.y,run.crane.y,a)};
-    if(!view.begin({x:camera.x,y:camera.y,cell,background:'#26383f'}))return;
+    if(!view.begin({x:camera.x,y:camera.y,cell,background:'#26383f'}))return false;
     let hookHeight=.54;
     drawYardSurface(view,yard,target,pairs);drawYardEdges(view,yard);
     for(const b of yard.blocks)if(view.visible(b.x,b.y))view.model(b.x,b.y,0,.93,.93,.64,['#9aaab0','#56696f','#798c96'],'barrier',3);
@@ -40,7 +43,7 @@ export function createCargoScene(canvas,onAvailability){
     view.model(x,y,1.22,.19,.94,.14,steel,'gantry-beam',0);
     const cableColors=['#a9b6b8','#52626a','#79868e'];const top=1.22,lower=Math.min(1.16,hookHeight);view.model(x,y,1.34,.36,.29,.13,steel,'trolley',0);for(const dx of [-.16,.16])view.model(x+dx,y,lower,.025,.025,top-lower,cableColors,'cable',2);
     view.model(x,y,lower,.48,.42,.07,steel,'spreader',0);
-    view.end();
+    return view.end();
   }
   draw.resetMotion=()=>{camera=null;lifts.clear();};draw.prepare=view.prepare;draw.ready=view.ready;draw.dispose=()=>{lifts.clear();view.dispose();};return draw;
 }

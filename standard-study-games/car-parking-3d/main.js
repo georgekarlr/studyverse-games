@@ -1,9 +1,16 @@
-import {createModuleSession,createSampleSession} from './studyverse-session.js';
-import {createParkingLot} from './parking-lot.js';
-import {createQuestionDialog} from './question-dialog.js';
-import {createDrivingControls} from './driving-controls.js';
-import {gameplayKey,nativeActivation} from './keyboard-controls.js';
-import {setText,setTone} from './hud-view.js';
+import * as startup from './startup-errors.js';
+import * as operatorModule1 from './studyverse-session.js';
+const {createModuleSession, createSampleSession}=operatorModule1;
+import * as operatorModule2 from './parking-lot.js';
+const {createParkingLot}=operatorModule2;
+import * as operatorModule3 from './question-dialog.js';
+const {createQuestionDialog}=operatorModule3;
+import * as operatorModule4 from './driving-controls.js';
+const {createDrivingControls}=operatorModule4;
+import * as operatorModule5 from './keyboard-controls.js';
+const {gameplayKey, nativeActivation}=operatorModule5;
+import * as operatorModule6 from './hud-view.js';
+const {setText, setTone}=operatorModule6;
 
 const byId=id=>document.getElementById(id);
 const ui={
@@ -91,6 +98,7 @@ dialog=createQuestionDialog({
 function lockGame(){releaseAll();lot.lock();refreshControls();}
 function showSampleFallback(message){
   item=null;finished=true;busy=false;lockGame();
+  const notice=document.querySelector('[data-startup-notice]');if(notice)notice.hidden=true;
   setDialogItem(null);
   ui.mode.textContent='SAMPLE AVAILABLE';ui.drivingState.textContent='Sample available';
   setVisible(ui.demo,true);setVisible(ui.again,false);setVisible(ui.exit,false);
@@ -108,19 +116,21 @@ async function start(nextSession){
   ui.guide.textContent='Starting the engine…';
   announce('Getting your Multiple Choice driving challenge…');
   refreshControls();
+  let stage='question';
   try{
     const loaded=await nextSession.load();
     if(session!==nextSession)return;
-    const ready=await lot.prepare();if(session!==nextSession)return;if(!ready){busy=false;announce('Required graphics could not be prepared. Re-import the complete game or exit.','error','Graphics unavailable');refreshControls();return;}
+    stage='init';const ready=await lot.prepare();if(session!==nextSession)return;if(!ready){busy=false;refreshControls();return;}
     item=loaded;finished=false;busy=false;
     setDialogItem(loaded);
-    lot.mount(loaded.options);
+    stage='render';lot.mount(loaded.options);
+    if(!lot.canDrive()){busy=false;refreshControls();return;}
     refreshControls();
     byId('lot-viewport').focus({preventScroll:true});
     announce('Ready! Drive using arrow keys, WASD or the circular joystick. Press I for the full question and choices.');
   }catch(error){
     if(session!==nextSession)return;
-    showSampleFallback('The Multiple Choice question could not be loaded. The sample drive uses no saved progress.');
+    busy=false;finished=true;lockGame();const message=startup.reportFailure(error,stage);startup.showStartupFailure(document.querySelector('main'),message);announce(message,'error','Unable to start');setVisible(ui.exit,nextSession.kind==='module');
   }
 }
 async function park(){

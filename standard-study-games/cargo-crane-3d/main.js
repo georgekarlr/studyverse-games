@@ -1,25 +1,33 @@
+import * as startup from './startup-errors.js';
 // Supported Study Item Type: matching
-import { createSession } from './studyverse-session.js';
-import {createCargoScene} from './cargo-scene.js';
-import {setText,setMeter,setTone} from './hud-view.js';
-import {gameplayKey,nativeActivation,restoreGameFocus} from './keyboard-controls.js';
-import { makeYard, newRun, sameCell, currentPairs, advanceCrane, brakeCrane, withinBay, tickTraffic, cargoAction, cargoAlignment, shipment } from './yard.js';
+import * as operatorModule1 from './studyverse-session.js';
+const {createSession}=operatorModule1;
+import * as operatorModule2 from './cargo-scene.js';
+const {createCargoScene}=operatorModule2;
+import * as operatorModule3 from './hud-view.js';
+const {setText, setMeter, setTone}=operatorModule3;
+import * as operatorModule4 from './keyboard-controls.js';
+const {gameplayKey, nativeActivation, restoreGameFocus}=operatorModule4;
+import * as operatorModule5 from './yard.js';
+const {makeYard, newRun, sameCell, currentPairs, advanceCrane, brakeCrane, withinBay, tickTraffic, cargoAction, cargoAlignment, shipment}=operatorModule5;
 
 async function start(){
   const root=document.querySelector('.cc-game'),session=createSession(window.GameSDK?.module);
   let item,yard;
-  try{item=await session.load();yard=makeYard(item.content);}catch(error){root.querySelector('.cc-status').textContent='Could not load the matching item. Return to Study Standard.';const notice=root.querySelector('.cc-notice');notice.textContent='Unable to load item';notice.hidden=false;root.querySelectorAll('button').forEach(n=>n.disabled=true);const exit=root.querySelector('[data-ui="exit"]');exit.disabled=false;exit.addEventListener('click',()=>session.exit());return;}
+  try{item=await session.load();yard=makeYard(item.content);}catch(error){startup.showStartupFailure(root,'Could not load the matching item. Return to Study Standard.');root.querySelector('.cc-status').textContent='Could not load the matching item. Return to Study Standard.';const notice=root.querySelector('.cc-notice');notice.textContent='Unable to load item';notice.hidden=false;root.querySelectorAll('button').forEach(n=>n.disabled=true);const exit=root.querySelector('[data-ui="exit"]');exit.disabled=false;exit.addEventListener('click',()=>session.exit());return;}
   let run=newRun(yard),target=null,tile=64,lastFocus=null,lastTime=null;
   const heldKeys=new Set(),pointers=new Map(),actionPointers=new Map(),brakePointers=new Set();
   if(!session.hosted)root.querySelector('[data-ui="exit"]').hidden=true;
   const $=selector=>root.querySelector(selector);
-  let graphicsReady=false;const field=$('.cc-field'),scene=createCargoScene($('.world-3d'),(ready,message)=>{graphicsReady=ready;stopHold();lastTime=null;if(!ready)announce(message,'Graphics paused');else announce('Graphics ready. Continue operating.');paint();}),dialog=$('.cc-dialog'),body=$('.cc-dialog-body');
+  let graphicsReady=false,started=false,failed=false;const field=$('.cc-field'),scene=createCargoScene($('.world-3d'),(ready,message)=>{graphicsReady=ready;stopHold();lastTime=null;if(!ready)announce(message,'Graphics paused');else announce('Graphics ready. Continue operating.');if(started&&ready)paint();}),dialog=$('.cc-dialog'),body=$('.cc-dialog-body');
   const progress=$('.cc-progress'),status=$('.cc-status'),grab=$('[data-ui="grab"]'),send=$('[data-ui="submit"]');
   const make=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   function announce(message,brief=''){if(!message)return;setText(status,message);const notice=$('.cc-notice');setText(notice,brief);notice.hidden=!brief;}
   function paint(dt=0){
+    if(failed)return false;
     const pairs=currentPairs(run);
-    scene({yard,run,target,pairs,cell:tile,dt});
+    let rendered=false;
+    try{if(graphicsReady)rendered=scene({yard,run,target,pairs,cell:tile,dt})===true;}catch(error){failed=true;graphicsReady=false;stopHold();scene.dispose();const message=startup.reportFailure(error,'render','supported');startup.showStartupFailure(root,message);announce(message,'Unable to render yard');return false;}
     setText(progress,'Delivered '+pairs.length+'/'+yard.cargo.length);setMeter($('#delivery-meter'),pairs.length,yard.cargo.length);
     setText(grab,run.holding===null?'Lift cargo':'Lower cargo');
     const alignment=cargoAlignment(run),aligned=alignment.ready;
@@ -28,6 +36,7 @@ async function start(){
     setText($('#cc-alignment-text'),run.submitted?'Submitted':aligned?(cargo?'Lower ready':'Lift ready'):(alignment.occupied?'Bay occupied':cargo?'Align with bay':'Align with cargo'));setTone($('#cc-alignment'),aligned?'ready':alignment.occupied?'attention':'neutral');
     grab.disabled=run.submitted||!graphicsReady;grab.classList.toggle('cc-ready',aligned);send.disabled=!graphicsReady||run.submitted||run.holding!==null||pairs.length!==yard.cargo.length;
     root.querySelectorAll('[data-move],[data-ui="reset"]').forEach(n=>n.disabled=run.submitted||!graphicsReady);
+    return rendered;
   }
   function fit(){
     const w=field.clientWidth||320,h=field.clientHeight||480;
@@ -126,11 +135,13 @@ async function start(){
       if(msg){stopHold();scene.resetMotion();announce(msg,'Back to START');}if(tickTraffic(run,dt)){stopHold();scene.resetMotion();announce('Forklift crossing! Cargo returned to its pickup point.','Back to START');}
       paint(dt);
     }
-    if(!run.submitted)requestAnimationFrame(animate);
+    if(!run.submitted&&!failed)requestAnimationFrame(animate);
   }
   paint();if(!await scene.prepare())return;
+  if(!root.isConnected){scene.dispose();return;}
+  started=true;fit();if(failed||!graphicsReady)return;
   requestAnimationFrame(animate);
-  announce('Use arrows or WASD to move. Press I for Manifest and keyboard controls.');fit();field.focus({preventScroll:true});
+  announce('Use arrows or WASD to move. Press I for Manifest and keyboard controls.');field.focus({preventScroll:true});
 }
 
-start().catch(error=>{const status=document.querySelector('.cc-status');if(status)status.textContent='The cargo yard could not initialize.';const notice=document.querySelector('.cc-notice');if(notice){notice.textContent='Unable to start yard';notice.hidden=false;}});
+start().catch(error=>{startup.showStartupFailure(document.querySelector('main'),startup.reportFailure(error,'startup'));});
