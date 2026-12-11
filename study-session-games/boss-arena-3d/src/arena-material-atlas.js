@@ -2,11 +2,12 @@ import {assertGpuUpload} from './arena-gpu-scope.js';
 const PATH='assets/celestial-material-array.bin',SIZE=256,LAYERS=4;
 export async function readMaterialDetail(signal){
  const api=window.StudyVerseAssets;if(!api?.has||typeof api.readArrayBuffer!=='function')return null;
- for(const [path,size,layers] of [[PATH,SIZE,LAYERS]]){
-  try{if(signal.aborted||!api.has(path))continue;const meta=api.getMetadata?.(path);if(meta&&meta.byteLength!==size*size*layers)continue;
-   const b=await api.readArrayBuffer(path,{signal});if(!signal.aborted&&b instanceof ArrayBuffer&&b.byteLength===size*size*layers)return {bytes:new Uint8Array(b),size,layers};
-  }catch{}
- }
+ try{
+  if(signal.aborted||!api.has(PATH))return null;
+  const meta=api.getMetadata?.(PATH);if(meta&&meta.byteLength!==SIZE*SIZE*LAYERS)return null;
+  const b=await api.readArrayBuffer(PATH,{signal});
+  if(!signal.aborted&&b instanceof ArrayBuffer&&b.byteLength===SIZE*SIZE*LAYERS)return {bytes:new Uint8Array(b),size:SIZE};
+ }catch{}
  return null;
 }
 // R8 has one byte per texel. A 1-wide array slice cannot use the default

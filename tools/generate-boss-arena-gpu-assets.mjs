@@ -2,10 +2,6 @@
 // Run using Node.js ES modules from the repository root.
 import {writeFile} from 'node:fs/promises';
 import {createDetailedProfiles} from '../study-session-games/boss-arena-3d/src/arena-mesh-lod.js';
-import {createAuthoredMeshes} from '../study-session-games/boss-arena-3d/src/arena-assets.js';
-import {buildOrnamentMeshes} from '../study-session-games/boss-arena-3d/src/arena-detail-assets.js';
-import {createArenaEnvironment} from '../study-session-games/boss-arena-3d/src/arena-environment.js';
-import {pillar,ring,sphere} from '../study-session-games/boss-arena-3d/src/math3d.js';
 
 const folder=new URL('../study-session-games/boss-arena-3d/assets/',import.meta.url);
 function encodeGlb(meshes){
@@ -34,17 +30,4 @@ function materialArray(){
   map[l*size*size+y*size+x]=Math.round(Math.max(0,Math.min(255,128+terms[l]+9*Math.cos(u*11+v*9))));
  }return map;
 }
-function templeLayouts(){
- const geometry={column:pillar(),ring:ring(),facet:sphere(5,8),...createAuthoredMeshes(),...buildOrnamentMeshes()};
- const groups=new Map();for(const prop of createArenaEnvironment())if(prop.obstruction){if(!groups.has(prop.obstruction))groups.set(prop.obstruction,[]);groups.get(prop.obstruction).push(prop);}
- const seen=new Set(),records=[];
- for(let detail=0;detail<3;detail++)for(const group of groups.values()){
-  const shapes=group.filter(x=>x.detail<=detail).map(x=>x.shape),key=shapes.join('|');if(seen.has(key))continue;seen.add(key);
-  const count=shapes.reduce((n,s)=>n+geometry[s].vertices.length/6,0),indices=shapes.reduce((n,s)=>n+geometry[s].indices.length,0),padded=(key.length+3)&~3,size=16+padded+count*28+((indices*2+3)&~3);
-  const raw=new Uint8Array(size),v=new DataView(raw.buffer);v.setUint32(0,key.length,true);v.setUint32(4,count,true);v.setUint32(8,indices,true);v.setUint32(12,size,true);raw.set(new TextEncoder().encode(key),16);
-  let vertex=0,index=0;const start=16+padded,idx=start+count*28;
-  shapes.forEach((s,part)=>{const m=geometry[s],base=vertex;for(let i=0;i<m.vertices.length;i+=6){const at=start+vertex++*28;for(let k=0;k<6;k++)v.setFloat32(at+k*4,m.vertices[i+k],true);v.setFloat32(at+24,part,true);}for(const n of m.indices)v.setUint16(idx+index++*2,base+n,true);});records.push(raw);
- }
- const total=16+records.reduce((s,x)=>s+x.length,0),out=new Uint8Array(total),v=new DataView(out.buffer);v.setUint32(0,0x31524142,true);v.setUint32(4,1,true);v.setUint32(8,records.length,true);v.setUint32(12,total,true);let at=16;for(const x of records){out.set(x,at);at+=x.length;}return out;
-}
-for(const [name,bytes] of Object.entries({'celestial-rigid-detail.glb':encodeGlb(createDetailedProfiles()),'celestial-material-array.bin':materialArray(),'celestial-temple-layouts.bin':templeLayouts()}))await writeFile(new URL(name,folder),bytes);
+for(const [name,bytes] of Object.entries({'celestial-rigid-detail.glb':encodeGlb(createDetailedProfiles()),'celestial-material-array.bin':materialArray()}))await writeFile(new URL(name,folder),bytes);

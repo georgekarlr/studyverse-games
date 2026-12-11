@@ -13,10 +13,4 @@ for(const m of records){
  for(const x of m.indices){v.setUint16(at,x,true);at+=2;}
  at=(at+3)&~3;
 }
-const map=new Uint8Array(128*128);
-for(let y=0;y<128;y++)for(let x=0;x<128;x++){
- const u=x/128*2*Math.PI,v=y/128*2*Math.PI;
- map[y*128+x]=Math.round(Math.max(0,Math.min(255,128+38*Math.sin(u*5+Math.sin(v*3))*Math.cos(v*7)+23*Math.cos(u*2-v*3)+14*Math.cos(u*11+v*9))));
-}
 await writeFile(new URL('celestial-ornaments.bin',folder),new Uint8Array(buffer));
-await writeFile(new URL('celestial-material-detail.bin',folder),map);

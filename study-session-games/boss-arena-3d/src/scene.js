@@ -63,7 +63,7 @@ void main(){
 }`;
 const palette={stone:[.28,.32,.36],slate:[.13,.18,.23],gold:[.72,.49,.22],silver:[.65,.71,.76],blue:[.085,.23,.43],cloth:[.07,.10,.24],cyan:[.15,.75,1],purple:[.60,.18,.92],dark:[.045,.065,.11],green:[.09,.28,.23],marble:[.35,.39,.48],ice:[.54,.86,1],violet:[.78,.48,.98],ivory:[1,.88,.58],deepGold:[.34,.23,.10],indigo:[.085,.15,.36]};
 function program(gl,vertex=VERTEX,fragment=FRAGMENT){
-  function compile(kind,code){const s=gl.createShader(kind);if(!s)throw Error('Arena shader allocation unavailable.');gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error('Arena shader could not compile.');}return s;}
+  function compile(kind,code){const s=gl.createShader(kind);if(!s)throw Error('Arena shader allocation unavailable.');gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){gl.deleteShader(s);throw Error('Arena shader could not compile.');}return s;}
   const a=compile(gl.VERTEX_SHADER,vertex);let b;try{b=compile(gl.FRAGMENT_SHADER,fragment);}catch(error){gl.deleteShader(a);throw error;}const p=gl.createProgram();if(!p){gl.deleteShader(a);gl.deleteShader(b);throw Error('Arena program allocation unavailable.');}gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);gl.deleteShader(a);gl.deleteShader(b);
   if(!gl.getProgramParameter(p,gl.LINK_STATUS)){gl.deleteProgram(p);throw Error('Arena renderer could not start.');}return p;
 }
@@ -144,11 +144,11 @@ function createRenderer(canvas,authored,ornaments,materialBytes){
   }
   for(const group of orderedSingles){group.bounds=sceneryBounds(group.props,geometry);group.commands=[0,1,2].map(detail=>group.props.filter(p=>p.detail<=detail).map(p=>({shape:p.shape,base:p.m,color:p.color,glow:p.glow,metal:p.metal,ground:p.ground,opacity:1})));}
   const {hero,guardian}=createCharacterRenderer({draw,part,getBudget:()=>actorBudget||budget});
-  function drawOrdered(commands,immutable=false,assetGroup=null){
+  function drawOrdered(commands,immutable=false){
     if(!commands.length)return;
     let drawn=false;
     if(rigBatch&&commands.length>1){
-      try{drawn=rigBatch.draw(commands,vp,eye,{immutable,assetGroup});}catch{rigBatch.dispose();rigBatch=null;rigProgram=null;}
+      try{drawn=rigBatch.draw(commands,vp,eye,{immutable});}catch{rigBatch.dispose();rigBatch=null;rigProgram=null;}
       // Rebind the original pipeline even after a failed batch allocation.
       gl.useProgram(p);gl.bindVertexArray(null);boundVao=null;materialKey='';gl.uniform1i(uniforms.instanced,0);
     }
@@ -157,12 +157,12 @@ function createRenderer(canvas,authored,ornaments,materialBytes){
   // One reusable capture buffer; bound opaque batches so variable visual counts
   // cannot grow GPU layouts without limit. No transparent passes enter this path.
   const actorCommands=[],commandPool=[];
-  function captureOpaque(renderGroup,assetGroup=null,level='base'){
+  function captureOpaque(renderGroup,level='base'){
     actorLod=level;actorBudget=level==='low'?{...budget,detail:0}:null;
     try{
     if(!rigBatch){renderGroup();return;}
     actorCommands.length=0;collected=actorCommands;try{renderGroup();}finally{collected=null;}
-    for(let i=0;i<actorCommands.length;i+=96)drawOrdered(i===0&&actorCommands.length<=96?actorCommands:actorCommands.slice(i,i+96),false,assetGroup);
+    for(let i=0;i<actorCommands.length;i+=96)drawOrdered(i===0&&actorCommands.length<=96?actorCommands:actorCommands.slice(i,i+96),false);
     actorCommands.length=0;
     }finally{actorLod='base';actorBudget=null;}
   }
@@ -207,7 +207,7 @@ function createRenderer(canvas,authored,ornaments,materialBytes){
     if(rigBatch&&rigProgram){rigBatch.setQuality(quality);gl.useProgram(rigProgram);detailMap.bind(rigProgram,budget.materialStrength);gl.uniform1f(rigLighting,budget.lighting);gl.uniform4f(rigContacts,player.x,player.z,boss.x,boss.z);gl.useProgram(p);}
     
     
-    // Clear color is the entire exterior backdrop: no sky mesh or outside scenery.
+    // Draw the interior scene; no additional exterior geometry or pass.
     for(const b of batches){if(b.s.detail>budget.detail)continue;if(!frustum.visible(b.bounds)){metrics.cull(b.count||b.fallback.length);continue;}
       if(b.fallback){gl.uniform1i(uniforms.instanced,0);for(const s of b.fallback)draw(s.shape,s.m,s.color,s.glow,s.metal,s.ground);continue;}
       gl.uniform1i(uniforms.instanced,1);material(b.s.color,b.s.glow,b.s.metal,b.s.ground,1);bind(b.vao);gl.drawElementsInstanced(gl.TRIANGLES,b.m.count,gl.UNSIGNED_SHORT,0,b.count);metrics.draw(b.m.count,b.count);
@@ -217,12 +217,12 @@ function createRenderer(canvas,authored,ornaments,materialBytes){
       if(!frustum.visible(group.bounds)){metrics.cull(group.props.length);continue;}
       const o=group.obstruction;
       if(o){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);if(hide)continue;}
-      drawOrdered(group.commands[budget.detail],true,'environment');
+      drawOrdered(group.commands[budget.detail],true);
     }
     const activeKeys=new Set(['hero','guardian']);for(const f of world.summons||[])activeKeys.add(f.id??f);lod.begin(activeKeys);
     const guardianLod=lod.choose('guardian',boss,eye,h,quality,4.2),heroLod=lod.choose('hero',player,eye,h,quality,2.2);
-    captureOpaque(()=>guardian(boss,t,!settings.eligible,world),null,guardianLod);
-    captureOpaque(()=>hero(player,t,world),null,heroLod);
+    captureOpaque(()=>guardian(boss,t,!settings.eligible,world),guardianLod);
+    captureOpaque(()=>hero(player,t,world),heroLod);
     const ga=world.guardianAction,magicColor=world.phase===3?'gold':world.phase===2?'violet':[1,.38,.08],magicAccent=world.phase===3?'ivory':world.phase===2?'ice':[1,.85,.30];
     const aegis=world.guardianAegis,showAegis=Boolean(aegis)&&settings.phase!=='victory';
     captureOpaque(()=>{
@@ -234,7 +234,7 @@ function createRenderer(canvas,authored,ornaments,materialBytes){
     // Charging crystals remain above the guardian, never on the floor.
     if(showAegis&&!aegis.active){const count=world.reducedMotion?2:3;for(let i=0;i<count;i++){const a=i*2*Math.PI/count+(world.reducedMotion?0:t*.65),r=1.05-.32*aegis.progress;draw('crystal',transform(boss.x+Math.cos(a)*r,4.25,boss.z+Math.sin(a)*r,.10,.17+.14*aegis.progress,.10,a),'ivory',.20+.45*aegis.progress);}}
     });
-    for(const f of world.summons||[]){const level=lod.choose(f.id??f,f,eye,h,quality,1.8);captureOpaque(()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:level==='low'?0:budget.detail}),null,level);}
+    for(const f of world.summons||[]){const level=lod.choose(f.id??f,f,eye,h,quality,1.8);captureOpaque(()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:level==='low'?0:budget.detail}),level);}
     captureOpaque(()=>{
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),w.id==='convergence'?'gold':'purple',1.2);}
     renderRadiance({world,draw,detail:budget.detail});
@@ -271,7 +271,7 @@ export function createScene(canvas,onLost,onContext=()=>{}){
   try{const meshes=await loadOrnamentMeshes(assetAbort.signal);if(!disposed&&meshes&&ornamentMeshesMatch(ornaments,meshes)){ornaments=meshes;renderer?.useOrnamentMeshes(meshes);}}catch{}
  })();
  const lose=e=>{e.preventDefault();if(disposed||lost)return;lost=true;renderer?.dispose({lost:true});renderer=null;onContext(true);};
- const restore=()=>{if(disposed||!lost)return;try{renderer=createRenderer(canvas,authored,ornaments,materialBytes);lost=false;onContext(false);}catch(e){onLost(e instanceof Error?e.message:'Arena graphics could not recover.');}};
+ const restore=()=>{if(disposed||!lost)return;try{renderer=createRenderer(canvas,authored,ornaments,materialBytes);lost=false;onContext(false);}catch(e){onLost('Arena graphics could not recover. Reopen the encounter.');}};
  canvas.addEventListener('webglcontextlost',lose);canvas.addEventListener('webglcontextrestored',restore);
  return {performance:()=>renderer?.performance()??null,render(world,settings){if(!lost&&!disposed)renderer?.render(world,settings);},dispose(){if(disposed)return;disposed=true;assetAbort.abort();canvas.removeEventListener('webglcontextlost',lose);canvas.removeEventListener('webglcontextrestored',restore);renderer?.dispose({lost});renderer=null;authored=null;ornaments=null;materialBytes=null;}};
 }
