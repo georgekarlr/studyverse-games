@@ -12,11 +12,11 @@ export function createArenaCamera(){
     return view();
   }
   function view(){return {...state,orbit:state.yaw*RAD,tilt:state.angle*RAD};}
-  return {view,set,reset:()=>set(defaults),rotate(degrees,elevation=0){const scale=state.sensitivity/100;return set({yaw:state.yaw+finite(degrees,0)*scale,angle:state.angle+finite(elevation,0)*scale});}};
+  return {view,orbit:()=>state.yaw*RAD,set,reset:()=>set(defaults),rotate(degrees,elevation=0){const scale=state.sensitivity/100;return set({yaw:state.yaw+finite(degrees,0)*scale,angle:state.angle+finite(elevation,0)*scale});}};
 }
-export function cameraRelativeMovement(x,z,orbit){
+export function cameraRelativeMovement(x,z,orbit,out={}){
   const n=Math.max(1,Math.hypot(x,z));x/=n;z/=n;
-  return {x:x*Math.cos(orbit)+z*Math.sin(orbit),z:-x*Math.sin(orbit)+z*Math.cos(orbit)};
+  const c=Math.cos(orbit),s=Math.sin(orbit);out.x=x*c+z*s;out.z=-x*s+z*c;return out;
 }
 export function cameraPlacement(settings,anchor,boss,portrait,framing=null){
   const separation=Math.hypot(boss.x-anchor.x,boss.z-anchor.z),auto=settings.mode==='auto';

@@ -1,23 +1,36 @@
 # Boss Arena 3D — Asset-first mobile GPU renderer
 
-The continuous encounter, study grading, controls, five-hit charge, Aegis, guardian phases and abilities remain unchanged.
+The continuous encounter, study grading, five-hit charge, Aegis, guardian phases, skills, and host authority remain unchanged. The existing interface layout and visual identity are retained; the movement response and graphics defaults have been updated.
 
 ## Offline loading
-The game prepares four required resources before enabling gameplay: base and high-detail rigid GLB libraries, a four-layer material atlas and a static UI sprite atlas. A progress notice and Exit session remain available during loading. Re-import the complete game if resources are missing or invalid. No old asset format or runtime geometry generation is accepted. All geometry generation lives in the repository's offline authoring tool, outside the game package. The GLB reader checks names, interleaved buffer layout, bounds, finite unit normals and indices; arrays borrow validated source bytes without reconstructing equivalent meshes.
 
-## Presentation and performance
-The same native WebGL 2 renderer uses shared 80-byte mesh instances, lazy GPU allocation, conservative scenery culling, 180-frame idle eviction, and an ordered transparent shield pass. The 23 base meshes include armor, temple, ornaments, effects and lower-detail shapes; seven separate higher-detail meshes share the same loader. Identical particle/facet geometry is shared. Each asset is read once per launch. High detail is kept in bounded CPU memory; at most two optional high meshes upload per frame and a downgrade releases their GPU buffers. Context restoration reuses the validated assets rather than rereading or regenerating them. High/Ultra enable layered materials; Low/Medium use the neutral sampler. Missing required packages stop startup; optional high-detail GPU allocation can use the existing packaged lower LOD.
+The game prepares five required resources before enabling gameplay: base and high-detail rigid GLB libraries, a four-layer material atlas, the control/icon sprite atlas, and the HUD art atlas. Generated scene instance data and packed animation tracks are shipped as modules. A progress notice and Exit session remain available during loading. Re-import the complete updated game if resources are missing or invalid; an older package does not contain the updated resources. No runtime geometry generation or legacy geometry fallback is accepted. All asset authoring is outside the game package. The GLB reader validates names, interleaved layout, finite positions, unit normals, and indices; arrays borrow validated source bytes.
 
-The shared SVG atlas provides eleven skill/menu icons and four control surfaces. HTML controls, dynamic cooldown rings, vitality, study progress and the matching-question connection lines remain interactive. No Canvas 2D rendering, alternate renderer, remote assets or legacy geometry fallback.
+## Controls and performance
+
+Auto is the default graphics mode. At default joystick sensitivity, full input is reached at 34% of the control width; the inner 9% of that active radius is a smoothly remapped dead zone. Controller layout and sensitivity settings remain available. Maximum ordinary walking speed and ability rules are unchanged. Touch and keyboard input still move relative to the camera.
+
+Presentation interpolates successive fixed 60 Hz simulation positions, while instantaneous blinks and large discontinuities snap. A refresh-aware scheduler does not run GPU catch-up draws: at a stable 60/90/120 Hz callback cadence it targets 60/45/60 displayed frames per second, respectively. The 90 Hz choice avoids alternating 11 and 22 ms display intervals. Actual cadence depends on device performance; a paused view renders at up to 8 Hz.
+
+The native WebGL 2 renderer loads 29 base meshes (including six consolidated rigid groups) and seven optional high-detail meshes. The 236 static environment instances and original walk/cast tracks are authored offline. Rigid joint placement and dynamic effect state are still evaluated at runtime using reusable matrix storage; no vertex geometry is generated in gameplay. Static group data is packed once per quality tier, and visible static lists are uploaded only when changed. Conservatively culled dynamic meshes, shared 80-byte instance records, triple-buffered dynamic/static/transparent streams, and bounded prewarmed allocations reduce transient CPU and GPU work. Mesh buffers are held until renderer disposal/context loss, instead of being repeatedly evicted and recreated. Optional high detail is not selected by Low/Medium but successfully prewarmed resources remain resident; this trades bounded memory for reduced stalls. If optional high buffers fail, the packaged base mesh remains available.
+
+The control atlas supplies eleven skill/menu icons and four control surfaces. The HUD atlas supplies meter tracks/fills and charge artwork. Interactive HTML controls, cooldowns, vitality, progress and matching-question lines remain dynamic and accessible. Meter fills use transform updates rather than width-driven layout. No Canvas 2D renderer, remote artwork or alternate renderer.
 
 ## Graphics presets
+
 | Preset | Maximum backing pixels | Resolution scale | Render cadence |
 | --- | ---: | ---: | --- |
-| Low | 700,000 | 0.55 | Up to 60 FPS |
-| Medium | 1,200,000 | 0.75 | Up to 60 FPS |
-| High | 2,000,000 | 1 | Up to 60 FPS |
-| Ultra | 2,500,000 | 1 | Up to 60 FPS |
+| Low | 700,000 | 0.55 | Display-aware, up to ~60 FPS |
+| Medium | 1,200,000 | 0.75 | Display-aware, up to ~60 FPS |
+| High | 2,000,000 | 1 | Display-aware, up to ~60 FPS |
+| Ultra | 2,500,000 | 1 | Display-aware, up to ~60 FPS |
 
-DPR capped at 1.6, actual device limits apply. Auto adjusts quality based on fresh timing and CPU submission cost. Fixed 60 Hz simulation, bounded catch-up, pauses during study and modal dialogs. Menu → Display reports partial tracked mesh, instance and material memory, not device VRAM. No automated tests, CI or benchmarks; actual startup time, browser appearance and FPS remain unverified.
+DPR is capped at 1.6 and actual device limits apply. Auto adjusts resolution and tier based on rendered frame timing, CPU submission and fresh GPU timing when available. Fixed simulation catch-up remains capped at six steps per callback; longer interruptions are measured rather than silently hidden. Simulation pauses during study and modal dialogs.
 
-Runtime integration: requires the updated StudyVerse Guest SDK. Shared lifecycle and context recovery replace the local lifecycle registry and context event handlers. Owned asset reads bypass the encoded guest cache. IDE diagnostics receives partial GPU allocation estimates and graphics error codes. Study flow and graphics presets are unchanged.
+Menu → Display reports recent active rendered FPS, p95/worst frame interval, worst CPU submission, discarded simulation milliseconds, optional GPU time, draws, triangles, culls, and partial tracked mesh/instance/material memory. These local rolling measurements are not device VRAM or a guarantee of FPS. Compare the same quality, device, camera and encounter phase when testing.
+
+Runtime integration requires the existing StudyVerse Guest SDK. The shared lifecycle and context recovery own each renderer generation; validated assets are reused on context restoration. Owned asset reads bypass the encoded guest cache. No change to host grading or progress persistence.
+
+## Developer verification
+
+Run `node --test tests/boss-arena-performance.test.mjs` with Node 22 or newer. Rebuild authored assets with `node tools/generate-boss-arena-assets.mjs` and check that generated resources are unchanged. Isolated Chromium WebGL2 smoke testing covers real resource loading, renderer startup, quality changes and session launch; physical mobile profiling is still required.

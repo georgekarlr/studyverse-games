@@ -78,7 +78,7 @@ function createRenderer(canvas,assets){
   const geometry={...assets.base,...Object.fromEntries(Object.entries(assets.high).map(([name,m])=>['high_'+name,m]))};
   const radii=new Map();for(const [name,m] of Object.entries(geometry)){let r=0;for(let i=0;i<m.vertices.length;i+=6)r=Math.max(r,Math.hypot(m.vertices[i],m.vertices[i+1],m.vertices[i+2]));radii.set(name,r);}
   instances=createInstanceBatches(gl,scope,geometry,palette,metrics);instances.warmBase();
-  const lod=createActorLod();let resident=false,actorLod='base',actorBudget=null;
+  const lod=createActorLod(),activeKeys=new Set();let resident=false,actorLod='base',actorBudget=null;
   function syncDetail(wanted){resident=wanted;}
   gl.enable(gl.DEPTH_TEST);
   let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(),framing=createCameraFraming();let budget=getVisualBudget(quality);
@@ -91,7 +91,7 @@ function createRenderer(canvas,assets){
    const c={...prop,index},x=c.m[12],z=c.m[14],sector=Math.hypot(x,z)<2?'center':Math.floor((Math.atan2(z,x)+Math.PI)*2/Math.PI);
    const key=c.obstruction||sector;let g=groups.get(key);if(!g){g={obstruction:c.obstruction,props:[]};groups.set(key,g);}g.props.push(c);
   });
-  for(const g of groups.values())g.bounds=sceneryBounds(g.props,geometry);instances.prepareStatic([...groups.values()]);
+  const boundsCache=new Map();for(const g of groups.values())g.bounds=sceneryBounds(g.props,geometry,boundsCache);instances.prepareStatic([...groups.values()]);
   const {hero,guardian}=createCharacterRenderer({draw,part,getBudget:()=>actorBudget||budget});
   function captureOpaque(renderGroup,level='base'){
    actorLod=level;actorBudget=level==='low'?{...budget,detail:0}:null;
@@ -121,7 +121,7 @@ function createRenderer(canvas,assets){
      if(o){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);if(hide){metrics.cull(group.props.length);continue;}}
      instances.includeStatic(group,budget.detail,quality==='Low');
     }
-    const activeKeys=new Set(['hero','guardian']);for(const f of world.summons||[])activeKeys.add(f.id??f);lod.begin(activeKeys);
+    activeKeys.clear();activeKeys.add('hero');activeKeys.add('guardian');for(const f of world.summons||[])activeKeys.add(f.id??f);lod.begin(activeKeys);
     const guardianLod=lod.choose('guardian',boss,eye,h,quality,4.2),heroLod=lod.choose('hero',player,eye,h,quality,2.2);
     captureOpaque(()=>guardian(boss,t,!settings.eligible,world),guardianLod);
     captureOpaque(()=>hero(player,t,world),heroLod);

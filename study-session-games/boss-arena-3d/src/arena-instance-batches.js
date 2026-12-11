@@ -50,6 +50,7 @@ export function createInstanceBatches(gl,scope,geometry,palette,metrics){
  function upload(batch,data,count){reserve(batch,count);if(count)gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,count*STRIDE);batch.count=count;}
  function warm(name){const m=acquire(name),count=['facet','ball','low_ball','greave','crystal','ring','low_ring'].includes(name)?128:32;
   for(let i=0;i<3;i++)reserve(bufferFor(m,'dynamic'+i),count);
+  dynamic.set(name,{data:new Float32Array(count*STRIDE),count:0});
   if(name==='ball'||name==='low_ball')for(let i=0;i<6;i++)reserve(bufferFor(m,'transparent'+i),1);
  }
  function warmBase(){for(const name of Object.keys(geometry))if(!name.startsWith('high_'))warm(name);
@@ -109,5 +110,5 @@ export function createInstanceBatches(gl,scope,geometry,palette,metrics){
  return {warmBase,prepareStatic,begin,resolve,add,includeStatic,renderOpaque,transparent,end,releaseDetail(){
   for(const [name,m] of meshes)if(name.startsWith('high_'))release(name,m);
   for(const name of dynamic.keys())if(name.startsWith('high_'))dynamic.delete(name);failedHigh.clear();
- },stats(){let meshBytes=0,instanceBytes=0;for(const m of meshes.values()){meshBytes+=m.bytes;for(const b of m.batches.values())instanceBytes+=b.capacity*STRIDE*4;}return {meshBytes,instanceBytes,residentMeshes:meshes.size,detailResident:[...meshes.keys()].some(n=>n.startsWith('high_'))};},dispose(){meshes.clear();dynamic.clear();staticVisible.clear();failedHigh.clear();}};
+ },stats(){let meshBytes=0,instanceBytes=0,detailResident=false;for(const [name,m] of meshes){if(name.startsWith('high_'))detailResident=true;meshBytes+=m.bytes;for(const b of m.batches.values())instanceBytes+=b.capacity*STRIDE*4;}return {meshBytes,instanceBytes,residentMeshes:meshes.size,detailResident};},dispose(){meshes.clear();dynamic.clear();staticVisible.clear();failedHigh.clear();}};
 }

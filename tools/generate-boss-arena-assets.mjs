@@ -1,4 +1,4 @@
-// Offline authoring only; never imported by the game. Rebuild the four canonical assets.
+// Offline authoring only; never imported by the game. Rebuild the five canonical assets and generated scene/animation data.
 import {writeFile} from 'node:fs/promises';
 import {consolidateMeshes,hudSvg,generatedScene,generatedAnimation} from './boss-arena-presentation-authoring.mjs';
 const profiles={

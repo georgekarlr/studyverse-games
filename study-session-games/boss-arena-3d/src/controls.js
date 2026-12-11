@@ -1,6 +1,7 @@
 import {createArenaCamera,cameraRelativeMovement} from './arena-camera.js';
+import {joystickResponse} from './arena-input-response.js';
 export function createControls(root,stick,thumb,canvas,actions,viewCamera=createArenaCamera()){
-  const keys=new Set(),listeners=[],actionPointers=new Map(),pointer={id:null,x:0,z:0},camera={id:null,x:0,y:0};
+  const keys=new Set(),listeners=[],actionPointers=new Map(),pointer={id:null,x:0,z:0,bounds:null},response={},movement={},camera={id:null,x:0,y:0};
   const physicalKeys={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright',KeyQ:'q',KeyE:'e',KeyF:'f',Space:' ',ShiftLeft:'shift',ShiftRight:'shift',Digit1:'1',Digit2:'2',Digit3:'3',KeyR:'r'};
   const movementKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e']);
   const keyFor=e=>physicalKeys[e.code]??String(e.key||'').toLowerCase();
@@ -10,16 +11,13 @@ export function createControls(root,stick,thumb,canvas,actions,viewCamera=create
   const on=(target,name,fn,opts)=>{target.addEventListener(name,fn,opts);listeners.push(()=>target.removeEventListener(name,fn,opts));};
   const capture=(el,id)=>{try{el.setPointerCapture(id);}catch{}};
   function move(e){
-    const b=stick.getBoundingClientRect(),radius=Math.max(1,Math.min(b.width,b.height)*.34);
-    const sensitivity=Math.max(.7,Math.min(1.4,(actions.getSensitivity?.()||100)/100));
-    let x=(e.clientX-b.left-b.width/2)/radius*sensitivity,z=(e.clientY-b.top-b.height/2)/radius*sensitivity;
-    const len=Math.hypot(x,z);if(len>1){x/=len;z/=len;}
-    const magnitude=Math.min(1,len),response=magnitude<=.09?0:(magnitude-.09)/.91;
-    pointer.x=magnitude?x/magnitude*response:0;pointer.z=magnitude?z/magnitude*response:0;
-    thumb.style.transform='translate('+x*radius+'px,'+z*radius+'px)';
+    const b=pointer.bounds??(pointer.bounds=stick.getBoundingClientRect());
+    joystickResponse(e.clientX-b.left-b.width/2,e.clientY-b.top-b.height/2,b.width,b.height,actions.getSensitivity?.()||100,response);
+    pointer.x=response.x;pointer.z=response.z;
+    const transform='translate('+response.thumbX+'px,'+response.thumbZ+'px)';if(thumb.style.transform!==transform)thumb.style.transform=transform;
   }
-  function resetStick(){const id=pointer.id;pointer.id=null;pointer.x=0;pointer.z=0;thumb.style.transform='';stick.classList.remove('engaged');if(id!==null){try{if(stick.hasPointerCapture(id))stick.releasePointerCapture(id);}catch{}}}
-  on(stick,'pointerdown',e=>{if(!canPlay()||pointer.id!==null||(e.pointerType==='mouse'&&e.button!==0))return;focusCanvas();pointer.id=e.pointerId;stick.classList.add('engaged');capture(stick,e.pointerId);move(e);e.preventDefault();});
+  function resetStick(){const id=pointer.id;pointer.id=null;pointer.x=0;pointer.z=0;pointer.bounds=null;thumb.style.transform='';stick.classList.remove('engaged');if(id!==null){try{if(stick.hasPointerCapture(id))stick.releasePointerCapture(id);}catch{}}}
+  on(stick,'pointerdown',e=>{if(!canPlay()||pointer.id!==null||(e.pointerType==='mouse'&&e.button!==0))return;focusCanvas();pointer.id=e.pointerId;pointer.bounds=stick.getBoundingClientRect();stick.classList.add('engaged');capture(stick,e.pointerId);move(e);e.preventDefault();});
   on(stick,'pointermove',e=>{if(pointer.id===e.pointerId)move(e);});
   for(const evt of ['pointerup','pointercancel','lostpointercapture'])on(stick,evt,e=>{if(pointer.id===e.pointerId)resetStick();});
   on(canvas,'pointerdown',e=>{if(!canPlay()||camera.id!==null||(e.pointerType==='mouse'&&e.button!==0))return;focusCanvas();camera.id=e.pointerId;camera.x=e.clientX;camera.y=e.clientY;capture(canvas,e.pointerId);});
@@ -36,7 +34,7 @@ export function createControls(root,stick,thumb,canvas,actions,viewCamera=create
   }
   for(const evt of ['pointerup','pointercancel'])on(window,evt,e=>{actionPointers.delete(e.pointerId);},true);
   function release(){keys.clear();actionPointers.clear();resetStick();const id=camera.id;camera.id=null;if(id!==null){try{if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}catch{}}}
-  on(window,'blur',release);on(window,'pagehide',release);on(document,'visibilitychange',release);
+  on(window,'resize',()=>{pointer.bounds=null;});on(window,'blur',release);on(window,'pagehide',release);on(document,'visibilitychange',release);
   on(root,'focusin',e=>{if(editable(e.target))release();});
   on(root,'focusout',e=>{
     if(e.relatedTarget&&root.contains(e.relatedTarget))return;
@@ -62,13 +60,13 @@ export function createControls(root,stick,thumb,canvas,actions,viewCamera=create
     }
   });
   on(window,'keyup',e=>keys.delete(keyFor(e)));
-  function read(dt){
-    if(!canPlay()){release();return {x:0,z:0,...viewCamera.view()};}
+  function readMovement(dt){
+    if(!canPlay()){release();movement.x=movement.z=0;return movement;}
     if(keys.has('q'))viewCamera.rotate(dt*92);if(keys.has('e'))viewCamera.rotate(-dt*92);
-    const settings=viewCamera.view();
-    let x=pointer.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
-    let z=pointer.z+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
-    return {...cameraRelativeMovement(x,z,settings.orbit),...settings};
+    const x=pointer.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
+    const z=pointer.z+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
+    return cameraRelativeMovement(x,z,viewCamera.orbit(),movement);
   }
-  return {read,release,dispose(){release();for(const off of listeners.splice(0))off();}};
+  function read(dt){return {...readMovement(dt),...viewCamera.view()};}
+  return {read,readMovement,release,dispose(){release();for(const off of listeners.splice(0))off();}};
 }
