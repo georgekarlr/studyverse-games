@@ -1,4 +1,4 @@
-import {attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
+import {acquireWebGl2Context,attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
 import {fail,checkGraphics,safeArenaMessage} from '../arena-errors.js';
 import {createArenaCamera,projectLabel} from './camera.js';
 import {createTemple,dynamicScene} from './temple-scene.js';
@@ -125,11 +125,12 @@ function backend(gl,assets,staticCommands,layout){
  }catch(e){dispose();throw e;}
 }
 export async function createGpuScene({canvas,labels,layout,assets,signal,onAvailability,camera=createArenaCamera(),quality=createGraphicsQuality()}){
- let gl;try{gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true,powerPreference:'high-performance'});}catch{}if(!gl){reportGraphicsDiagnostic({code:'capability_unsupported',stage:'init',severity:'error',rendererKind:'webgl2',rendererSupport:'unsupported'});fail('webgl');}
- if(gl.isContextLost())fail('context');if(signal.aborted)fail('cancelled');
+ let contextLease;
+ try{contextLease=await acquireWebGl2Context(canvas,{signal});}catch(e){if(e?.code==='capability_unsupported')fail('webgl');if(e?.code==='context_creation_failed')fail('context_creation_failed');throw e;}
+ const gl=contextLease.gl;
+ if(gl.isContextLost()||signal.aborted){contextLease.dispose();fail(signal.aborted?'cancelled':'context');}
  const staticCommands=createTemple(layout),nodes=new Map(),coreLabelKey=Symbol('core-label'),startLabelKey=Symbol('start-label'),towerLabelKey=Symbol('tower-label'),crystalPresentation=createCrystalPresentation(),playerPose=createPlayerPose();let engine=null,closed=false,reported=false,unavailable=false,lastReport=-Infinity;
- engine=backend(gl,assets,staticCommands,layout);
- reportGraphicsDiagnostic({code:'unknown_error',stage:'init',severity:'info',rendererKind:'webgl2',rendererSupport:'supported'});
+ try{engine=backend(gl,assets,staticCommands,layout);}catch(e){contextLease.dispose();throw e;}
  const recovery=attachContextLossHandler(canvas,{
   onLost(){if(closed)return;quality.resetClock();engine?.dispose(true);engine=null;unavailable=true;for(const n of nodes.values())n.hidden=true;onAvailability(false,'3D graphics interrupted. Waiting for WebGL 2 to recover.');},
   onRebuildResources(){if(!closed&&!signal.aborted)engine=backend(gl,assets,staticCommands,layout);},
@@ -166,5 +167,5 @@ export async function createGpuScene({canvas,labels,layout,assets,signal,onAvail
    updateLabels(view,visuals,cameraFrame,w,h);
   }catch(error){if(gl.isContextLost())return;unavailable=true;quality.resetClock();engine?.dispose();engine=null;for(const n of nodes.values())n.hidden=true;onAvailability(false,safeArenaMessage(error,'render')+' Return to Study Standard.');}
  }
- return {draw,dispose(){if(closed)return;closed=true;signal.removeEventListener('abort',cancelRecovery);recovery.dispose();engine?.dispose(gl.isContextLost());engine=null;labels.replaceChildren();nodes.clear();crystalPresentation.clear();}};
+ return {draw,dispose(){if(closed)return;closed=true;signal.removeEventListener('abort',cancelRecovery);recovery.dispose();try{engine?.dispose(gl.isContextLost());}finally{contextLease.dispose();}engine=null;labels.replaceChildren();nodes.clear();crystalPresentation.clear();}};
 }
