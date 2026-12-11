@@ -39,7 +39,7 @@ export function createMaterialDetail(gl,scope){
   }
  }
  ensure();
- return {upload(next){data=next;upload();},setEnabled(wanted){if(wanted===enabled)return;enabled=wanted;if(wanted)upload();else{release();ensure();}},
+ return {upload(next){data=next;upload();},setEnabled(wanted){if(wanted===enabled)return;enabled=wanted;if(wanted&&!ready)upload();},
  residentBytes:()=>ready&&data?Math.ceil(data.size*data.size*4*4/3):4,
- bind(program,strength){let u=uniforms.get(program);if(!u){u={map:gl.getUniformLocation(program,'detailMap'),strength:gl.getUniformLocation(program,'detailStrength')};uniforms.set(program,u);}gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.uniform1i(u.map,0);gl.uniform1f(u.strength,ready?strength:0);}};
+ bind(program,strength){let u=uniforms.get(program);if(!u){u={map:gl.getUniformLocation(program,'detailMap'),strength:gl.getUniformLocation(program,'detailStrength')};uniforms.set(program,u);}gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.uniform1i(u.map,0);gl.uniform1f(u.strength,ready&&enabled?strength:0);}};
 }

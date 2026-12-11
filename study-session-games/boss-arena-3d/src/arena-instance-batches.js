@@ -2,7 +2,7 @@
 // three affine columns with translation in w, RGB/glow and material parameters.
 // All authored joint hierarchies use rigid transforms and local nonuniform scale.
 import {assertGpuUpload} from './arena-gpu-scope.js';
-const STRIDE=20,MAX_INSTANCES=2048,IDLE_FRAMES=180;
+const STRIDE=20,MAX_INSTANCES=2048;
 function capacity(n){let c=8;while(c<n)c*=2;return Math.min(MAX_INSTANCES,c);}
 function pack(out,i,m,rgb,glow,metal,ground,opacity){
  const o=i*STRIDE;
@@ -11,7 +11,7 @@ function pack(out,i,m,rgb,glow,metal,ground,opacity){
  out[o+16]=metal;out[o+17]=ground;out[o+18]=opacity;out[o+19]=0;
 }
 export function createInstanceBatches(gl,scope,geometry,palette,metrics){
- const meshes=new Map(),dynamic=new Map(),staticVisible=new Map(),failedHigh=new Set();let frame=0,highUploads=0;
+ const meshes=new Map(),dynamic=new Map(),staticVisible=new Map(),staticPrepared=new WeakMap(),failedHigh=new Set();let frame=0,highUploads=0,transparentIndex=0;
  const color=c=>palette[c]||c;
  function allocate(name){
   const data=geometry[name];if(!data)throw Error('Arena model is unavailable.');
@@ -23,14 +23,14 @@ export function createInstanceBatches(gl,scope,geometry,palette,metrics){
    // Use the default VAO so a previously rendered batch is never modified.
    gl.bindVertexArray(null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,data.indices,gl.STATIC_DRAW);
    assertGpuUpload(gl,'Arena shared geometry');
-   const mesh={vbo,ibo,count:data.indices.length,bytes:data.vertices.byteLength+data.indices.byteLength,used:frame,static:null,dynamic:null};
+   const mesh={vbo,ibo,count:data.indices.length,bytes:data.vertices.byteLength+data.indices.byteLength,used:frame,batches:new Map()};
    meshes.set(name,mesh);return mesh;
   }catch(error){scope.release(vbo);scope.release(ibo);throw error;}
   finally{gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);gl.bindBuffer(gl.ARRAY_BUFFER,null);}
  }
  function acquire(name){const m=meshes.get(name)||allocate(name);m.used=frame;return m;}
  function bufferFor(m,kind){
-  if(m[kind])return m[kind];let vao,buffer;
+  const slot=kind==='dynamic'?'dynamic'+frame%3:kind;if(m.batches.has(slot))return m.batches.get(slot);let vao,buffer;
   try{
    vao=scope.vertexArray();buffer=scope.buffer();gl.bindVertexArray(vao);
    gl.bindBuffer(gl.ARRAY_BUFFER,m.vbo);
@@ -38,18 +38,26 @@ export function createInstanceBatches(gl,scope,geometry,palette,metrics){
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ibo);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
    for(let i=0;i<5;i++){gl.enableVertexAttribArray(2+i);gl.vertexAttribPointer(2+i,4,gl.FLOAT,false,STRIDE*4,i*16);gl.vertexAttribDivisor(2+i,1);}
    assertGpuUpload(gl,'Arena instance layout');
-   return m[kind]={vao,buffer,capacity:0,count:0,key:null};
+   const b={vao,buffer,capacity:0,count:0};m.batches.set(slot,b);return b;
   }catch(error){scope.release(vao);scope.release(buffer);throw error;}
   finally{gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);}
  }
- function upload(batch,data,count,immutable=false){
+ function reserve(batch,count){
   if(count>MAX_INSTANCES)throw Error('Arena instance budget exceeded.');
   gl.bindBuffer(gl.ARRAY_BUFFER,batch.buffer);
-  if(count>batch.capacity){const next=capacity(count);gl.bufferData(gl.ARRAY_BUFFER,next*STRIDE*4,immutable?gl.STATIC_DRAW:gl.DYNAMIC_DRAW);assertGpuUpload(gl,'Arena instance allocation');batch.capacity=next;}
-  if(count)gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,count*STRIDE);batch.count=count;
+  if(count>batch.capacity){const next=capacity(count);gl.bufferData(gl.ARRAY_BUFFER,next*STRIDE*4,gl.DYNAMIC_DRAW);assertGpuUpload(gl,'Arena instance allocation');batch.capacity=next;}
+ }
+ function upload(batch,data,count){reserve(batch,count);if(count)gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,count*STRIDE);batch.count=count;}
+ function warm(name){const m=acquire(name),count=['facet','ball','low_ball','greave','crystal','ring','low_ring'].includes(name)?128:32;
+  for(let i=0;i<3;i++)reserve(bufferFor(m,'dynamic'+i),count);
+  dynamic.set(name,{data:new Float32Array(count*STRIDE),count:0});
+  if(name==='ball'||name==='low_ball')for(let i=0;i<6;i++)reserve(bufferFor(m,'transparent'+i),1);
+ }
+ function warmBase(){for(const name of Object.keys(geometry))if(!name.startsWith('high_'))warm(name);
+  for(const name of Object.keys(geometry))if(name.startsWith('high_')){try{warm(name);}catch(error){if(gl.isContextLost())throw error;const m=meshes.get(name);if(m)release(name,m);failedHigh.add(name);}}
  }
  function issue(m,b){if(!b.count)return;gl.bindVertexArray(b.vao);gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,b.count);metrics.draw(m.count,b.count);}
- function release(name,m){for(const b of [m.static,m.dynamic])if(b){scope.release(b.vao);scope.release(b.buffer);}scope.release(m.vbo);scope.release(m.ibo);meshes.delete(name);}
+ function release(name,m){for(const b of m.batches.values()){scope.release(b.vao);scope.release(b.buffer);}scope.release(m.vbo);scope.release(m.ibo);meshes.delete(name);}
  function resolve(shape,level){
   const variant=level+'_'+shape;
   if(level==='base'||!geometry[variant])return shape;
@@ -60,41 +68,47 @@ export function createInstanceBatches(gl,scope,geometry,palette,metrics){
   highUploads++;
   try{acquire(variant);return variant;}catch(error){if(gl.isContextLost())throw error;failedHigh.add(variant);return shape;}
  }
- function begin(){frame++;highUploads=0;for(const d of dynamic.values())d.count=0;for(const s of staticVisible.values()){s.commands.length=0;s.ids.length=0;}}
+ function begin(){frame++;highUploads=0;transparentIndex=0;for(const d of dynamic.values())d.count=0;for(const s of staticVisible.values()){s.parts.length=0;s.count=0;}}
  function add(shape,base,c,glow=0,metal=.2,ground=0,opacity=1){
   let d=dynamic.get(shape);if(!d){d={data:new Float32Array(8*STRIDE),count:0};dynamic.set(shape,d);}
   if(d.count>=MAX_INSTANCES)throw Error('Arena presentation instance limit exceeded.');
   if((d.count+1)*STRIDE>d.data.length){const next=new Float32Array(capacity(d.count+1)*STRIDE);next.set(d.data);d.data=next;}
   pack(d.data,d.count++,base,color(c),glow,metal,ground,opacity);
  }
- function includeStatic(group,detail,low){
-  for(const c of group.props){
-   if(c.detail>detail)continue;const shape=low&&geometry['low_'+c.shape]?'low_'+c.shape:c.shape;
-   let s=staticVisible.get(shape);if(!s){s={commands:[],ids:[],data:new Float32Array(0)};staticVisible.set(shape,s);}
-   s.commands.push(c);s.ids.push(c.index);
-  }
+ // Pack immutable group data once for each actual scenery tier, not each frame.
+ function prepareGroup(group,detail,low){
+  let byTier=staticPrepared.get(group);if(!byTier){byTier=new Map();staticPrepared.set(group,byTier);}
+  const key=detail+':'+low;if(byTier.has(key))return byTier.get(key);
+  const byMesh=new Map();
+  for(const c of group.props){if(c.detail>detail)continue;const name=low&&geometry['low_'+c.shape]?'low_'+c.shape:c.shape;let list=byMesh.get(name);if(!list){list=[];byMesh.set(name,list);}list.push(c);}
+  const result=[];for(const [name,list] of byMesh){const data=new Float32Array(list.length*STRIDE);for(let i=0;i<list.length;i++){const c=list[i];pack(data,i,c.m,color(c.color),c.glow,c.metal,c.ground,1);}result.push({name,data,count:list.length});}
+  byTier.set(key,result);return result;
  }
+ function prepareStatic(groups){
+  const maxima=new Map();
+  for(const [detail,low] of [[0,true],[1,false],[2,false]]){const counts=new Map();for(const group of groups)for(const p of prepareGroup(group,detail,low))counts.set(p.name,(counts.get(p.name)||0)+p.count);for(const [name,n] of counts)maxima.set(name,Math.max(n,maxima.get(name)||0));}
+  for(const [name,n] of maxima){const m=acquire(name);for(let i=0;i<3;i++)reserve(bufferFor(m,'static'+i),n);staticVisible.set(name,{parts:[],previous:[],count:0,data:new Float32Array(n*STRIDE),slot:0});}
+ }
+ function includeStatic(group,detail,low){for(const p of prepareGroup(group,detail,low)){const s=staticVisible.get(p.name);s.parts.push(p);s.count+=p.count;}}
  function renderOpaque(){
   for(const [name,s] of staticVisible){
-   if(!s.commands.length)continue;
-   const count=s.commands.length,m=acquire(name),b=bufferFor(m,'static'),key=s.ids.join(',');
-   if(b.key!==key){
-    if(count>MAX_INSTANCES)throw Error('Arena scenery instance limit exceeded.');
-    if(s.data.length<count*STRIDE)s.data=new Float32Array(capacity(count)*STRIDE);
-    for(let i=0;i<count;i++){const c=s.commands[i];pack(s.data,i,c.m,color(c.color),c.glow,c.metal,c.ground,1);}
-    upload(b,s.data,count,true);b.key=key;
+   if(!s.count)continue;
+   const m=acquire(name),changed=s.parts.length!==s.previous.length||s.parts.some((p,i)=>p!==s.previous[i]);
+   if(changed){
+    s.slot=(s.slot+1)%3;let offset=0;for(const p of s.parts){s.data.set(p.data,offset);offset+=p.data.length;}
+    upload(bufferFor(m,'static'+s.slot),s.data,s.count);s.previous.length=s.parts.length;for(let i=0;i<s.parts.length;i++)s.previous[i]=s.parts[i];
    }
-   issue(m,b);
+   issue(m,bufferFor(m,'static'+s.slot));
   }
   for(const [name,d] of dynamic){if(!d.count)continue;const m=acquire(name),b=bufferFor(m,'dynamic');upload(b,d.data,d.count);issue(m,b);}
  }
  const single=new Float32Array(STRIDE);
  function transparent(shape,base,c,glow,metal,ground,opacity){
-  const m=acquire(shape),b=bufferFor(m,'dynamic');pack(single,0,base,color(c),glow,metal,ground,opacity);upload(b,single,1);issue(m,b);
+  const m=acquire(shape),b=bufferFor(m,'transparent'+(frame%3*2+transparentIndex++));pack(single,0,base,color(c),glow,metal,ground,opacity);upload(b,single,1);issue(m,b);
  }
- function end(){gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);for(const [name,m] of meshes)if(frame-m.used>IDLE_FRAMES)release(name,m);}
- return {begin,resolve,add,includeStatic,renderOpaque,transparent,end,releaseDetail(){
+ function end(){gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);}
+ return {warmBase,prepareStatic,begin,resolve,add,includeStatic,renderOpaque,transparent,end,releaseDetail(){
   for(const [name,m] of meshes)if(name.startsWith('high_'))release(name,m);
   for(const name of dynamic.keys())if(name.startsWith('high_'))dynamic.delete(name);failedHigh.clear();
- },stats(){let meshBytes=0,instanceBytes=0;for(const m of meshes.values()){meshBytes+=m.bytes;for(const b of [m.static,m.dynamic])if(b)instanceBytes+=b.capacity*STRIDE*4;}return {meshBytes,instanceBytes,residentMeshes:meshes.size};},dispose(){meshes.clear();dynamic.clear();staticVisible.clear();failedHigh.clear();}};
+ },stats(){let meshBytes=0,instanceBytes=0,detailResident=false;for(const [name,m] of meshes){if(name.startsWith('high_'))detailResident=true;meshBytes+=m.bytes;for(const b of m.batches.values())instanceBytes+=b.capacity*STRIDE*4;}return {meshBytes,instanceBytes,residentMeshes:meshes.size,detailResident};},dispose(){meshes.clear();dynamic.clear();staticVisible.clear();failedHigh.clear();}};
 }

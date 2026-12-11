@@ -7,12 +7,15 @@ async function read(path,limit,signal){
  if(signal.aborted||!(bytes instanceof ArrayBuffer)||!bytes.byteLength||bytes.byteLength>limit||(meta&&bytes.byteLength!==meta.byteLength))throw Error('Arena resource read failed.');return bytes;
 }
 export async function loadArenaAssets(signal,onProgress=()=>{}){
- const base=decodeMeshLibrary(await read('assets/celestial-base.glb',512*1024,signal),BASE_NAMES);onProgress(1,4);
- const high=decodeMeshLibrary(await read('assets/celestial-rigid-detail.glb',512*1024,signal),DETAIL_NAMES);onProgress(2,4);
- const material=await read('assets/celestial-material-array.bin',256*1024,signal);if(material.byteLength!==256*256*4)throw Error('Invalid arena material data.');onProgress(3,4);
+ const base=decodeMeshLibrary(await read('assets/celestial-base.glb',512*1024,signal),BASE_NAMES);onProgress(1,5);
+ const high=decodeMeshLibrary(await read('assets/celestial-rigid-detail.glb',512*1024,signal),DETAIL_NAMES);onProgress(2,5);
+ const material=await read('assets/celestial-material-array.bin',256*1024,signal);if(material.byteLength!==256*256*4)throw Error('Invalid arena material data.');onProgress(3,5);
  const art=await read('assets/celestial-ui.svg',64*1024,signal),svg=new TextDecoder('utf-8',{fatal:true}).decode(art);
  if(!svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')||!svg.endsWith('</svg>')||!svg.includes('viewBox="0 0 24 360"')||/<(?:script|foreignObject|image|use|style|a)\b|\son[a-z]+\s*=|\bhref\s*=|<!/i.test(svg))throw Error('Invalid arena interface artwork.');
+ onProgress(4,5);
+ const hud=await read('assets/celestial-hud.svg',64*1024,signal),hudSvg=new TextDecoder('utf-8',{fatal:true}).decode(hud);
+ if(!hudSvg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')||!hudSvg.endsWith('</svg>')||!hudSvg.includes('viewBox="0 0 24 264"')||/<(?:script|foreignObject|image|use|style|a)\b|\son[a-z]+\s*=|\bhref\s*=|<!/i.test(hudSvg))throw Error('Invalid arena HUD artwork.');
  if(signal.aborted)throw Error('Arena loading canceled.');
- const uiUrl=URL.createObjectURL(new Blob([art],{type:'image/svg+xml'}));onProgress(4,4);
- let disposed=false;return {base,high,material:{bytes:new Uint8Array(material),size:256},uiUrl,dispose(){if(disposed)return;disposed=true;URL.revokeObjectURL(uiUrl);}};
+ const uiUrl=URL.createObjectURL(new Blob([art],{type:'image/svg+xml'})),hudUrl=URL.createObjectURL(new Blob([hud],{type:'image/svg+xml'}));onProgress(5,5);
+ let disposed=false;return {base,high,material:{bytes:new Uint8Array(material),size:256},uiUrl,hudUrl,dispose(){if(disposed)return;disposed=true;URL.revokeObjectURL(uiUrl);URL.revokeObjectURL(hudUrl);}};
 }

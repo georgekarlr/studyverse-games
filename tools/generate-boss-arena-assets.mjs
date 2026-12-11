@@ -1,5 +1,6 @@
-// Offline authoring only; never imported by the game. Rebuild the four canonical assets.
+// Offline authoring only; never imported by the game. Rebuild the five canonical assets and generated scene/animation data.
 import {writeFile} from 'node:fs/promises';
+import {consolidateMeshes,hudSvg,generatedScene,generatedAnimation} from './boss-arena-presentation-authoring.mjs';
 const profiles={
   "helmet": [
     [
@@ -375,4 +376,8 @@ function materialArray(){
 }
 
 const folder=new URL('../study-session-games/boss-arena-3d/assets/',import.meta.url);
-for(const [name,bytes] of Object.entries({'celestial-base.glb':encodeGlb(baseMeshes()),'celestial-rigid-detail.glb':encodeGlb(highMeshes()),'celestial-material-array.bin':materialArray(),'celestial-ui.svg':buildAtlas()}))await writeFile(new URL(name,folder),bytes);
+const base=baseMeshes();
+for(const [name,bytes] of Object.entries({'celestial-base.glb':encodeGlb({...base,...consolidateMeshes(base)}),'celestial-rigid-detail.glb':encodeGlb(highMeshes()),'celestial-material-array.bin':materialArray(),'celestial-ui.svg':buildAtlas(),'celestial-hud.svg':hudSvg()}))await writeFile(new URL(name,folder),bytes);
+
+await writeFile(new URL('../src/arena-scene-data.js',folder),generatedScene());
+await writeFile(new URL('../src/arena-animation-data.js',folder),generatedAnimation());

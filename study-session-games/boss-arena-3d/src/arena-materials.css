@@ -90,3 +90,21 @@
 .ba-load-notice p{margin:0;font-size:14px}.ba-load-notice progress{width:100%;height:6px;accent-color:#d7bb84}
 .ba-root.ba-loading .ba-ux-hud,.ba-root.ba-loading .ba-controls{visibility:hidden;pointer-events:none}
 .ba-root.ba-loading:has(.ba-overlay:not([hidden])) .ba-load-notice{display:none}
+
+/* Pre-authored HUD surfaces. Keep live state, focus, labels and accessibility in DOM. */
+.ba-root.ba-celestial-materials .ba-ux-meter{filter:none}
+.ba-root.ba-celestial-materials .ba-ux-track{background:var(--ba-hud-art) no-repeat 0 0/100% 1100%;box-shadow:none}
+.ba-root.ba-celestial-materials .ba-ux-fill{width:100%;transform-origin:left center;transition:transform .14s linear;background:var(--ba-hud-art) no-repeat 0 10%/100% 1100%;box-shadow:none}
+.ba-root.ba-celestial-materials .ba-ux-meter.guardian .ba-ux-fill{background-position:0 20%}
+.ba-root.ba-celestial-materials .ba-ux-meter.hero.caution .ba-ux-fill{background-position:0 30%}
+.ba-root.ba-celestial-materials .ba-ux-meter.hero.low .ba-ux-fill{background-position:0 40%}
+.ba-root.ba-celestial-materials .ba-ux-meter.completion .ba-ux-fill{background-position:0 50%}
+.ba-root.ba-celestial-materials .ba-ux-meter.completion.complete .ba-ux-fill{background-position:0 60%}
+.ba-root.ba-celestial-materials .ba-ux-meter.completion.mastery:not(.complete) .ba-ux-fill{background:var(--ba-hud-art) no-repeat 0 100%/100% 1100%}
+.ba-root.ba-celestial-materials .ba-ux-charge .ba-ux-dot,.ba-root.ba-celestial-materials .ba-ux-charge .ba-ux-dot.filled,.ba-root.ba-celestial-materials .ba-ux-charge.shielded .ba-ux-dot.filled{background:var(--ba-hud-art) no-repeat 0 70%/100% 1100%;transform:none;clip-path:none;border:0;box-shadow:none;filter:none}
+.ba-root.ba-celestial-materials .ba-ux-charge .ba-ux-dot.filled{background-position:0 80%}
+.ba-root.ba-celestial-materials .ba-ux-charge.shielded .ba-ux-dot.filled{background-position:0 90%}
+@media(prefers-reduced-motion:reduce){.ba-root.ba-celestial-materials .ba-ux-fill{transition:none}}
+
+/* Explicit reduced-motion toggle retains precedence over animated meter presentation. */
+.ba-root.ba-reduced-motion .ba-ux-fill{transition:none!important}

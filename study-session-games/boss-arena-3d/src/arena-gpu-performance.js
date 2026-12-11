@@ -4,7 +4,7 @@ export function createGpuPerformance(gl){
  let active=null,pending=[],gpuMs=null,draws=0,triangles=0,skipped=0,frame=0,latest=null,lastSample=0;
  const remove=q=>{try{gl.deleteQuery(q);}catch{}};
  function poll(){
-  if(!ext)return;
+  if(!ext||!pending.length)return;
   try{
    if(gl.getParameter(ext.GPU_DISJOINT_EXT)){for(const q of pending)remove(q);pending=[];gpuMs=null;return;}
    while(pending.length&&gl.getQueryParameter(pending[0],gl.QUERY_RESULT_AVAILABLE)){
@@ -14,7 +14,7 @@ export function createGpuPerformance(gl){
   }catch{for(const q of pending)remove(q);pending=[];ext=null;gpuMs=null;}
  }
  return {
-  begin(){frame++;draws=triangles=skipped=0;poll();
+  begin(){frame++;draws=triangles=skipped=0;if(frame%3===0)poll();
    if(ext&&frame%6===0&&pending.length<3){
     try{const q=gl.createQuery();if(q){try{gl.beginQuery(ext.TIME_ELAPSED_EXT,q);active=q;}catch{remove(q);}}}catch{}
    }
