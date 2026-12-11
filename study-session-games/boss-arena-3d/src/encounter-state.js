@@ -36,7 +36,7 @@ export function createEncounter(){
     if(health===0)phase='defeat';
   }
   function finishPerfect(){if(phase==='arena'&&eligible&&perfect){guardian=0;phase='victory';return true;}return false;}
-  return {view,configure,hit,outcome,advance,drain,finishPerfect,heal(amount){if(phase==='arena')health=Math.min(100,health+Math.max(0,amount));},
+  return {view,phase:()=>phase,quality:()=>quality,configure,hit,outcome,advance,drain,finishPerfect,heal(amount){if(phase==='arena')health=Math.min(100,health+Math.max(0,amount));},
     setQuality(q){if(['Auto','Low','Medium','High','Ultra'].includes(q))quality=q;},
     setRelaxed(v){relaxed=Boolean(v);}};
 }

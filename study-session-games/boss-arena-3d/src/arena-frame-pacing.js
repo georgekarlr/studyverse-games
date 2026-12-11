@@ -2,7 +2,7 @@
 export function createFramePacing(){
  let last=null,lastIdle=-Infinity,short=0,mean=0,divisor=1,phase=0,wasLive=false;
  function reset(){last=null;lastIdle=-Infinity;short=mean=phase=0;divisor=1;wasLive=false;}
- return {reset,shouldRender(now,{active,cameraOpen,victory}){
+ return {reset,targetSeconds:()=>divisor>1&&mean?mean*divisor/1000:1/60,shouldRender(now,{active,cameraOpen,victory}){
   if(!Number.isFinite(now))return false;
   const live=Boolean(active||cameraOpen||victory);
   if(!live){if(wasLive)reset();if(now-lastIdle<125)return false;lastIdle=now;return true;}

@@ -91,7 +91,7 @@ function createRenderer(canvas,assets){
    const c={...prop,index},x=c.m[12],z=c.m[14],sector=Math.hypot(x,z)<2?'center':Math.floor((Math.atan2(z,x)+Math.PI)*2/Math.PI);
    const key=c.obstruction||sector;let g=groups.get(key);if(!g){g={obstruction:c.obstruction,props:[]};groups.set(key,g);}g.props.push(c);
   });
-  for(const g of groups.values())g.bounds=sceneryBounds(g.props,geometry);
+  for(const g of groups.values())g.bounds=sceneryBounds(g.props,geometry);instances.prepareStatic([...groups.values()]);
   const {hero,guardian}=createCharacterRenderer({draw,part,getBudget:()=>actorBudget||budget});
   function captureOpaque(renderGroup,level='base'){
    actorLod=level;actorBudget=level==='low'?{...budget,detail:0}:null;
@@ -154,7 +154,7 @@ function createRenderer(canvas,assets){
       finally{gl.depthMask(true);gl.disable(gl.BLEND);}
     }
 
-    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,...instances.stats(),materialBytes:detailMap.residentBytes(),detailResident:Boolean(resident)});}
+    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,...instances.stats(),materialBytes:detailMap.residentBytes(),detailEnabled:Boolean(resident)});}
   }
   let closed=false;
   return {render,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};

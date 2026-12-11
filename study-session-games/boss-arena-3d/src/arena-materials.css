@@ -105,3 +105,6 @@
 .ba-root.ba-celestial-materials .ba-ux-charge .ba-ux-dot.filled{background-position:0 80%}
 .ba-root.ba-celestial-materials .ba-ux-charge.shielded .ba-ux-dot.filled{background-position:0 90%}
 @media(prefers-reduced-motion:reduce){.ba-root.ba-celestial-materials .ba-ux-fill{transition:none}}
+
+/* Explicit reduced-motion toggle retains precedence over animated meter presentation. */
+.ba-root.ba-reduced-motion .ba-ux-fill{transition:none!important}

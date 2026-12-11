@@ -15,5 +15,5 @@ export function createGuardianAegis(){
  }
  function absorb(){if(!active)return false;flash=.24;return true;}
  function view(){const duration=active?GUARDIAN_AEGIS.active:GUARDIAN_AEGIS.recharge;return {active,remaining,duration,progress:active?remaining/duration:1-remaining/duration,flash,transition};}
- return {tick,absorb,view,clearFlash(){flash=0;}};
+ return {tick,absorb,view,active:()=>active,clearFlash(){flash=0;}};
 }

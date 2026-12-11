@@ -11,6 +11,7 @@ export function createArenaPresentationClock(player,boss){
   if(Math.hypot(afterP.x-beforeP.x,afterP.z-beforeP.z)>1)copy(beforeP,afterP);
   if(Math.hypot(afterB.x-beforeB.x,afterB.z-beforeB.z)>1)copy(beforeB,afterB);
  }
- function sample(alpha){const a=Math.max(0,Math.min(1,alpha));for(const [out,p,q] of [[drawP,beforeP,afterP],[drawB,beforeB,afterB]]){out.x=mix(p.x,q.x,a);out.z=mix(p.z,q.z,a);out.heading=angle(p.heading,q.heading,a);}view.t=mix(beforeT,afterT,a);return view;}
+ function interpolate(out,p,q,a){out.x=mix(p.x,q.x,a);out.z=mix(p.z,q.z,a);out.heading=angle(p.heading,q.heading,a);}
+ function sample(alpha){const a=Math.max(0,Math.min(1,alpha));interpolate(drawP,beforeP,afterP,a);interpolate(drawB,beforeB,afterB,a);view.t=mix(beforeT,afterT,a);return view;}
  snap(0);return {snap,begin,end,sample};
 }

@@ -47,7 +47,7 @@ export function renderSession(ctx){
   const unlockAudio=e=>{if(e.isTrusted&&!document.hidden)void audio.unlock();};const onAudioVisibility=()=>{prev=0;simulation.reset();framePacing.reset();lastHud=-Infinity;if(document.hidden){audio.setActive(false);audio.silence();input?.release();motion.stopMovement();}};lifetime.listen(root,'pointerdown',unlockAudio);lifetime.listen(root,'keydown',unlockAudio);lifetime.listen(document,'visibilitychange',onAudioVisibility);
   const encounter=createEncounter(),player={x:0,z:3.8,heading:Math.PI},boss={x:0,z:-1.8,heading:0};
   const presentation=createArenaPresentationClock(player,boss),telemetry=createFrameTelemetry();
-  let scene=null,input=null,frame=0,latest=null,t=0,prev=0,lastHud=-Infinity,lastHudState='',lastRenderCost=0,lastGpuSample=-1,lastRenderSample=-1;
+  let scene=null,input=null,frame=0,latest=null,t=0,prev=0,lastHud=-Infinity,lastHudState='',lastRenderCost=0,lastGpuSample=-1,lastRenderSample=-1,lastRenderedAt=null,pendingDiscard=0;
   let paused=false,failed=false,graphicsLost=false,victoryTime=0,lastAnnouncedPhase=0,lastAegisActive=true,lastActiveDifficulty=DEFAULT_ARENA_DIFFICULTY;
   const finishHandoff=createFinishHandoff({getState:()=>latest,send:revision=>ctx.requestFinish(revision)});
   const defeatHandoff=createFinishHandoff({getState:()=>latest,send:revision=>typeof ctx.requestDefeatReview==='function'&&ctx.requestDefeatReview(revision),requiresEligibility:false,allowPaused:true});
@@ -55,7 +55,7 @@ export function renderSession(ctx){
   const camera=createArenaCamera();let cameraOpen=false;
   const cameraPanel=createCameraPanel(camera,()=>closeCamera(true));root.append(cameraPanel.root);
   function closeCamera(focus=false){cameraOpen=false;cameraPanel.close();cameraButton.setAttribute('aria-expanded','false');if(focus){cameraButton.focus({preventScroll:true});drawHud();}}
-  function blocking(){return loading||cameraOpen||paused||failed||graphicsLost||document.hidden||Boolean(latest?.encounter?.paused)||!overlay.hidden||encounter.view().phase!=='arena';}
+  function blocking(){return loading||cameraOpen||paused||failed||graphicsLost||document.hidden||Boolean(latest?.encounter?.paused)||!overlay.hidden||encounter.phase()!=='arena';}
   function open(){if(cameraOpen)closeCamera();if(overlay.hidden){priorFocus=document.activeElement;panel.scrollTop=0;audio.cue('open');}audio.setActive(false);overlay.hidden=false;controlsBar.inert=true;settings.inert=true;canvas.inert=true;input?.release();panel.focus({preventScroll:true});}
   function close(){menuOpen=false;infoOpen=false;panel.classList.remove('ba-world-panel');panel.setAttribute('aria-label','Study or game controls');overlay.hidden=true;controlsBar.inert=false;settings.inert=false;canvas.inert=false;clearStudyPresentation(panel);panel.replaceChildren();if(priorFocus instanceof HTMLElement&&priorFocus.isConnected&&root.contains(priorFocus)&&!priorFocus.disabled&&!priorFocus.closest('[hidden]'))priorFocus.focus({preventScroll:true});else canvas.focus({preventScroll:true});drawHud();}
   function notice(title,text,actionsList){
@@ -152,11 +152,11 @@ export function renderSession(ctx){
     else if((key==='p'||key==='i')&&!blocking()&&canUse()){e.preventDefault();key==='p'?showMenu():showInfo();}
   }
   root.classList.toggle('ba-reduced-motion',reducedMotion);lifetime.listen(root,'keydown',menuKey);
-  function drawHud(){
+  function drawHud(snapshot=null){
     lastHud=performance.now();
-    const v=encounter.view();
-    const sk=skills.view(),blocked=blocking()||!canUse();hud.update(v,latest,sk);skillBar.update(sk,blocked);pause.disabled=blocked;info.disabled=blocked;cameraButton.disabled=blocked&&!cameraOpen;
-    encounterStatus.update(sk,motion.view().guardianAction);
+    const v=snapshot?.encounter??encounter.view(),mv=snapshot?.motion??motion.view();
+    const sk=snapshot?.skills??skills.view(),blocked=blocking()||!canUse();hud.update(v,latest,sk);skillBar.update(sk,blocked);pause.disabled=blocked;info.disabled=blocked;cameraButton.disabled=blocked&&!cameraOpen;
+    encounterStatus.update(sk,mv.guardianAction);
     const victory=v.phase==='victory',defeat=v.phase==='defeat',terminal=victory||defeat,handoff=finishHandoff.view(t),defeatState=defeatHandoff.view(t);
     const cue=defeat?'Vitality depleted · '+(defeatState.pending||!defeatState.attempted?'Opening review confirmation…':typeof ctx.requestDefeatReview==='function'?'Finish & Review to continue':'Use StudyVerse menu: Finish & Review'):victory&&!failed&&!graphicsLost&&!latest?.encounter?.paused&&overlay.hidden?(handoff.pending||!handoff.attempted?'Opening StudyVerse results…':''):!blocking()&&contextHints?arenaCue.view(t):'';eventCue.hidden=!cue;if(eventCue.textContent!==cue)eventCue.textContent=cue;leftDock.hidden=terminal;skillBar.root.hidden=terminal;settings.hidden=terminal;
     perfectButton.hidden=terminal||!v.perfect;studyButton.hidden=terminal||!v.relaxed;
@@ -165,18 +165,19 @@ export function renderSession(ctx){
     defeatReviewButton.hidden=!defeat||Boolean(latest?.encounter?.defeatPending)||!defeatState.attempted||defeatState.pending||typeof ctx.requestDefeatReview!=='function';defeatReviewButton.disabled=Boolean(latest?.encounter?.paused);
     actions.hidden=perfectButton.hidden&&studyButton.hidden&&reviewButton.hidden&&defeatReviewButton.hidden;attackButton.disabled=blocked;
     const finishText=defeat?'Vitality depleted. '+(defeatState.pending?'Waiting for StudyVerse review confirmation.':typeof ctx.requestDefeatReview==='function'?'Use Finish & Review if the confirmation did not open.':'Use Finish & Review in the StudyVerse menu.'):victory&&handoff.attempted?(handoff.pending?'Waiting for StudyVerse confirmation.':'Continue to the official StudyVerse results.'):'';if(finishNotice.textContent!==finishText)finishNotice.textContent=finishText;
-    const playerAction=motion.view(),combo=playerAction.combo;pips.forEach((pip,i)=>pip.classList.toggle('filled',i<combo));attackButton.classList.toggle('queued',playerAction.comboQueued);attackButton.classList.toggle('casting',combo>0);const label=combo?'Attack combo: '+playerAction.swing.name+' '+combo+' of '+playerAction.comboTotal:'Attack combo';if(attackButton.getAttribute('aria-label')!==label)attackButton.setAttribute('aria-label',label);
+    const playerAction=mv,combo=playerAction.combo;pips.forEach((pip,i)=>pip.classList.toggle('filled',i<combo));attackButton.classList.toggle('queued',playerAction.comboQueued);attackButton.classList.toggle('casting',combo>0);const label=combo?'Attack combo: '+playerAction.swing.name+' '+combo+' of '+playerAction.comboTotal:'Attack combo';if(attackButton.getAttribute('aria-label')!==label)attackButton.setAttribute('aria-label',label);
   }
   function loop(now){
     if(disposed)return;
     const frameSeconds=prev?Math.max(0,(now-prev)/1000):0,dt=Math.min(.05,frameSeconds);prev=now;
-    const active=!blocking()&&canUse();audio.setActive(active);const quality=encounter.view().quality;const sample=scene?.performance(),fresh=sample&&sample.sampleId!==lastGpuSample&&sample.gpuMs!==null;if(sample)lastGpuSample=sample.sampleId;const freshRender=sample&&sample.frame!==lastRenderSample;if(sample)lastRenderSample=sample.frame;const auto=adaptiveQuality.observe(frameSeconds,active&&quality==='Auto',freshRender?lastRenderCost:null,fresh?sample.gpuMs:null);if(!active){simulation.reset();announcement.hidden=true;motion.stopMovement();presentation.snap(t);}
+    const active=!blocking()&&canUse();audio.setActive(active);const quality=encounter.quality();const sample=scene?.performance(),fresh=sample&&sample.sampleId!==lastGpuSample&&sample.gpuMs!==null;if(sample)lastGpuSample=sample.sampleId;
+    if(!active){simulation.reset();announcement.hidden=true;motion.stopMovement();presentation.snap(t);lastRenderedAt=null;pendingDiscard=0;adaptiveQuality.observe(0,false);}
     if(active){simulation.advance(frameSeconds,true,dt=>{
       if(blocking()||!canUse())return false;
       presentation.begin();t+=dt;if(!started){started=true;arenaCue.show('Five unshielded hits unlock a study question',t,2.8,2);}const d=input.read(dt);
       motion.step(dt,d);
       if(!blocking()){const v=encounter.view();skills.tick(dt,v.guardian/v.maximum,motion.actionKind());const phase=skills.phase(),shieldActive=skills.aegisActive();audio.tick(t,phase);if(shieldActive!==lastAegisActive){audio.cue(shieldActive?'shieldReady':'shieldRecharge');lastAegisActive=shieldActive;}if(phase!==lastAnnouncedPhase){if(lastAnnouncedPhase>0){audio.cue('phase');arenaCue.show(phase===2?'Awakened Guardian':'Celestial Ascension',t,2.0,2);}lastAnnouncedPhase=phase;}const a=announcements.update(phase,dt);announcement.hidden=!a.visible; if(announcement.textContent!==a.text)announcement.textContent=a.text;}
-      if(encounter.view().phase==='defeat'){motion.resetActions();skills.resetTransient();input?.release();audio.setActive(false);requestDefeatReview();}
+      if(encounter.phase()==='defeat'){motion.resetActions();skills.resetTransient();input?.release();audio.setActive(false);requestDefeatReview();}
       presentation.end(t);return !blocking()&&canUse();
     });}else if(encounter.view().phase==='defeat'&&!document.hidden&&!latest?.encounter?.paused){
       t+=dt;if(!defeatHandoff.view(t).attempted)requestDefeatReview();
@@ -184,16 +185,22 @@ export function renderSession(ctx){
       t+=dt;
       if((reducedMotion||t-victoryTime>.9)&&overlay.hidden&&!finishHandoff.view(t).attempted){audio.cue('complete');requestVictory();}
     }
-    const v=encounter.view(),victory=v.phase==='victory',renderQuality=quality==='Auto'?auto:quality;
-    if(scene&&!failed&&!graphicsLost&&!document.hidden&&framePacing.shouldRender(now,{active:!blocking()&&canUse(),cameraOpen,victory,quality:renderQuality})){
-      try{const start=performance.now(),visual=active?presentation.sample(simulation.alpha()):{player,boss,t};scene.render({...visual,camera:camera.view(),reducedMotion,...motion.view(),...skills.view(),victory:victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},{...v,quality:renderQuality,resolutionScale:quality==='Auto'?adaptiveQuality.resolutionScale():1});lastRenderCost=Math.max(0,(performance.now()-start)/1000);}
+    const v=encounter.view(),victory=v.phase==='victory',live=!blocking()&&canUse();
+    const renderNeeded=scene&&!failed&&!graphicsLost&&!document.hidden&&framePacing.shouldRender(now,{active:live,cameraOpen,victory});
+    const hudState=[v.phase,blocking(),canUse(),cameraOpen,failed,graphicsLost,Boolean(latest?.encounter?.paused)].join('|'),hudNeeded=!document.hidden&&(hudState!==lastHudState||now-lastHud>=1000/20-1);
+    const snapshot=renderNeeded||hudNeeded?{encounter:v,motion:motion.view(),skills:skills.view()}:null;
+    if(active)pendingDiscard+=simulation.discarded()*1000;
+    if(renderNeeded){
+      try{const interval=lastRenderedAt===null?0:(now-lastRenderedAt)/1000,renderQuality=quality==='Auto'?adaptiveQuality.view():quality,start=performance.now();
+        if(!live)presentation.snap(t);
+        const visual=live?presentation.sample(simulation.alpha()):{player,boss,t};
+        scene.render({...visual,camera:camera.view(),reducedMotion,...snapshot.motion,...snapshot.skills,victory:victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},{...v,quality:renderQuality,resolutionScale:quality==='Auto'?adaptiveQuality.resolutionScale():1});
+        lastRenderCost=Math.max(0,(performance.now()-start)/1000);
+        if(live){if(interval>0){telemetry.record(interval*1000,lastRenderCost*1000,pendingDiscard);if(quality==='Auto')adaptiveQuality.observe(interval,true,lastRenderCost,fresh?sample.gpuMs:null,framePacing.targetSeconds());}pendingDiscard=0;lastRenderedAt=now;}
+      }
       catch(e){reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'error',rendererKind:'webgl2'});error('Unable to render arena. Return to StudyVerse and reopen the encounter.');}
     }
-    // Immediate updates on state edges; continuous HUD values at most 20 Hz.
-    // All explicit event/subscription drawHud calls remain synchronous.
-    const hudState=[v.phase,blocking(),canUse(),cameraOpen,failed,graphicsLost,Boolean(latest?.encounter?.paused)].join('|');
-    if(!document.hidden&&(hudState!==lastHudState||now-lastHud>=1000/20-1)){lastHudState=hudState;drawHud();}
-    if(active)telemetry.record(frameSeconds*1000,(freshRender?lastRenderCost:0)*1000,simulation.discarded()*1000);
+    if(hudNeeded){lastHudState=hudState;drawHud(snapshot);}
     if(!disposed)frame=requestAnimationFrame(loop);
   }
   function keytrap(e){if(e.key!=='Tab')return;const scope=!overlay.hidden?panel:cameraOpen?cameraPanel.root:null;if(!scope)return;const nodes=Array.from(scope.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,a[href],[tabindex="0"]')).filter(n=>!n.closest('[hidden]')&&n.getClientRects().length);if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes[nodes.length-1],focused=document.activeElement;if(e.shiftKey&&(focused===first||focused===scope||!scope.contains(focused))){e.preventDefault();last.focus();}else if(!e.shiftKey&&(focused===last||!scope.contains(focused))){e.preventDefault();first.focus();}}
