@@ -8,9 +8,9 @@ export function renderHeroDetails(root,{part,detail,ascended,t,reducedMotion,cas
  const head=childJoint(root,{y:1.83,rx:nod-cast.lean*.25});
  part(head,'helmet',m.helm,0,0,0,.238,.27,.225,0,0,0,.02,.8);
  part(head,'facet','dark',0,-.012,.19,.194,.085,.075,0,0,0,0,.4);
+ part(head,'heroEyes',m.core,0,0,0,1,1,1,0,0,0,.75,.3);
+ part(head,'heroHeadTrim',m.trim,0,0,0,1,1,1,0,0,0,.03,.75);
  for(const side of [-1,1]){
-  part(head,'facet',m.core,side*.083,.017,.257,.058,.022,.021,0,0,-side*.06,.75,.3);
-  part(head,'facet',m.trim,side*.176,.083,-.01,.052,.13,.14,0,0,-side*.25,.03,.75);
   if(detail>0){part(head,'greave',m.plate,side*.148,-.095,.13,.060,.115,.085,0,0,side*.13,.02,.72);part(head,'facet',m.core,side*.176,.09,.101,.025,.06,.025,0,0,0,.35,.5);}
  }
  part(head,'facet',m.trim,0,.205,0,.075,.165,.18,0,0,0,.08,.8);

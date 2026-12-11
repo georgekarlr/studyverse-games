@@ -43,7 +43,7 @@ export function renderSession(ctx){
   const announcement=element('div','ba-ux-sr');announcement.hidden=true;announcement.setAttribute('role','status');root.append(announcement);
   const eventCue=element('div','ba-event-cue');eventCue.hidden=true;eventCue.setAttribute('role','status');hud.cueSlot.append(eventCue);
   const graphicsNotice=element('div','ba-graphics-notice'),graphicsText=element('p','');graphicsNotice.setAttribute('role','status');graphicsNotice.hidden=true;graphicsNotice.append(graphicsText,button('Exit session',()=>exit()));root.append(graphicsNotice);
-  const loadingNotice=element('div','ba-load-notice'),loadingText=element('p','','Preparing offline arena…'),loadingMeter=element('progress','');loadingMeter.max=4;loadingMeter.value=0;loadingMeter.setAttribute('aria-label','Arena resources loaded');loadingNotice.setAttribute('role','status');loadingNotice.append(loadingText,loadingMeter,button('Exit session',()=>exit()));root.append(loadingNotice);
+  const loadingNotice=element('div','ba-load-notice'),loadingText=element('p','','Preparing offline arena…'),loadingMeter=element('progress','');loadingMeter.max=5;loadingMeter.value=0;loadingMeter.setAttribute('aria-label','Arena resources loaded');loadingNotice.setAttribute('role','status');loadingNotice.append(loadingText,loadingMeter,button('Exit session',()=>exit()));root.append(loadingNotice);
   const unlockAudio=e=>{if(e.isTrusted&&!document.hidden)void audio.unlock();};const onAudioVisibility=()=>{prev=0;simulation.reset();framePacing.reset();lastHud=-Infinity;if(document.hidden){audio.setActive(false);audio.silence();input?.release();motion.stopMovement();}};lifetime.listen(root,'pointerdown',unlockAudio);lifetime.listen(root,'keydown',unlockAudio);lifetime.listen(document,'visibilitychange',onAudioVisibility);
   const encounter=createEncounter(),player={x:0,z:3.8,heading:Math.PI},boss={x:0,z:-1.8,heading:0};
   const presentation=createArenaPresentationClock(player,boss),telemetry=createFrameTelemetry();
@@ -206,7 +206,7 @@ export function renderSession(ctx){
    try{
     const assets=await loadArenaAssets(assetAbort.signal,(done,total)=>{if(!disposed){loadingMeter.max=total;loadingMeter.value=done;loadingText.textContent=done===total?'Preparing graphics…':'Preparing offline arena · '+done+'/'+total;}});
     if(disposed){assets.dispose();return;}lifetime.own(()=>assets.dispose());
-    root.style.setProperty('--ba-art','url("'+assets.uiUrl+'")');
+    root.style.setProperty('--ba-art','url("'+assets.uiUrl+'")');root.style.setProperty('--ba-hud-art','url("'+assets.hudUrl+'")');
     const art=new Image();art.src=assets.uiUrl;await art.decode();if(disposed)return;
     scene=createScene(canvas,assets,graphicsFailure,graphicsContext);lifetime.own(()=>scene?.dispose());
     loading=false;loadingNotice.remove();root.classList.remove('ba-loading');simulation.reset();prev=0;drawHud();

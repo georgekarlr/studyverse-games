@@ -16,8 +16,9 @@ export function renderFamiliar(f,t,{part,reducedMotion=false,cameraYaw=0,detail=
    part(wing,'crystal',solar?'gold':'purple',side*.25,.11,0,.17,.32,.08,0,0,side*.65,.75);
    part(wing,'facet','cyan',side*.43,-.04,0,.10,.15,.08,0,0,0,glow);
    if(detail>0)part(wing,'crystal','ice',side*.29,-.14,-.03,.12,.23,.06,0,0,side*.68,.42,.35);
-   part(root,'facet','cyan',side*.10,.73,.27,.055,.04,.045,0,0,0,1.1);
+
   }
+  part(root,'wispEyes','cyan',0,.73,0,1,1,1,0,0,0,1.1);
   part(root,'crystal','purple',0,-.11,0,.13,.28,.13,0,0,0,.65);
  }else{
   const body=childJoint(root,{y:.06,rx:warn?-.15:0});
@@ -25,9 +26,10 @@ export function renderFamiliar(f,t,{part,reducedMotion=false,cameraYaw=0,detail=
   if(detail>0)part(body,'facet',stone?'gold':'silver',0,.80,.23,stone?.28:.21,.22,.10,0,0,0,.05,.65);
   part(body,'crystal',stone?'gold':'cyan',0,.78,.30,.14,.19,.10,0,0,0,glow);
   part(body,'helmet',stone?'slate':'silver',0,1.18,0,.25,.23,.23);part(body,'ball','dark',0,1.16,.20,.21,.065,.05);
+  part(body,'familiarEyes',stone?'gold':'cyan',0,1.17,0,1,1,1,0,0,0,1.1);
   for(const side of [-1,1]){
    const walk=locomotionPose(t,f.state==='roam'?1:0,side,{gaitPhase:f.gait,reducedMotion});
-   part(body,'facet',stone?'gold':'cyan',side*.09,1.17,.25,.045,.043,.035,0,0,0,1.1);
+
    const arm=childJoint(body,{x:side*(stone?.45:.36),y:.91,rx:warn?-.8:walk.arm,rz:side*.2});
    part(arm,'shoulder',stone?'stone':'purple',0,0,0,stone?.24:.18,.20,.20);
    if(detail>0)part(arm,'facet',stone?'marble':'ice',side*.11,.13,0,.11,.12,.14,0,0,0,.14,.4);

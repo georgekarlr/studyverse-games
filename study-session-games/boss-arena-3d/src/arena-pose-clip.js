@@ -20,3 +20,9 @@ export function createPoseClip(keys,frames,{loop=false}={}){
  }
  return Object.freeze({channels,times,values,loop,sample});
 }
+
+// Packed authored tracks; exact original smoothstep interpolation, no per-frame track allocation.
+export function createPackedPoseClip(keys,times,values,{loop=false}={}){
+ const channels=keys.length;if(channels<1||times.length<2||values.length!==times.length*channels||times[0]!==0||times.at(-1)!==1||!times.every((v,i)=>Number.isFinite(v)&&(!i||v>times[i-1]))||!values.every(Number.isFinite))throw Error('Invalid packed pose clip.');
+ return {sample(progress,out={}){const n=Number.isFinite(progress)?progress:0,p=loop?((n%1)+1)%1:clamp(n);let i=0;while(i<times.length-2&&p>times[i+1])i++;const q=clamp((p-times[i])/(times[i+1]-times[i])),u=q*q*(3-2*q);for(let k=0;k<channels;k++){const a=values[i*channels+k],b=values[(i+1)*channels+k];out[keys[k]]=a+(b-a)*u;}return out;}};
+}

@@ -71,9 +71,9 @@ export function createCharacterRenderer({draw,part,getBudget}){
     renderGuardianArmor(root,{part,detail:budget.detail,m});
     part(root,'ball','dark',0,3.55,.50,.38,.14,.10);
     if(budget.detail){part(root,'ring','gold',0,2.12,0,.69,.22,.69,0,0,0,.08,.7);part(root,'facet','silver',0,3.82,.37,.18,.14,.09,0,0,0,.02,.55);}
+    part(root,'guardianEyes',m.core,0,3.57,0,1,1,1,0,0,0,1.0);
+    part(root,'guardianHorns','gold',0,3.98,0,1,1,1,0,0,0,0,.65);
     for(const side of [-1,1]){
-      part(root,'facet',m.core,side*.17,3.57,.59,.09,.065,.06,0,0,0,1.0);
-      part(root,'spike','gold',side*.35,3.98,0,.16,.39,.15,0,0,-side*.35,0,.65);
       const gait=side===-1?pose:locomotionPose(t,gaitAmount,side,gaitOptions);
       const arm=childJoint(root,{x:side*1.08,y:2.82,rx:action.arm+gait.arm,rz:side*.20});
       const elbow=childJoint(arm,{y:-.64,rx:gait.elbow*action.elbow});

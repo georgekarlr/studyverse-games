@@ -11,7 +11,7 @@ function meter(name,cls){
  return {root,set(n,max,caption='',visibleLabel=name,visibleValue=null){
   max=Math.max(1,Number.isFinite(max)?max:1);const value=Math.max(0,Math.min(max,Number.isFinite(n)?n:0));
   const signature=[Math.round(value*10),max,caption,visibleLabel,visibleValue].join('|');if(signature===last)return;last=signature;
-  updateText(captionName,visibleLabel);updateText(captionValue,visibleValue??Math.ceil(value)+'/'+max);fill.style.width=value/max*100+'%';track.setAttribute('aria-valuemax',String(max));track.setAttribute('aria-valuenow',String(Math.round(value*10)/10));track.setAttribute('aria-valuetext',Math.ceil(value)+' of '+max+(caption?'. '+caption:''));root.title=name+': '+Math.ceil(value)+' / '+max+(caption?' · '+caption:'');
+  updateText(captionName,visibleLabel);updateText(captionValue,visibleValue??Math.ceil(value)+'/'+max);const scale='scaleX('+Math.round(value/max*1000)/1000+')';if(fill.style.transform!==scale)fill.style.transform=scale;track.setAttribute('aria-valuemax',String(max));track.setAttribute('aria-valuenow',String(Math.round(value*10)/10));track.setAttribute('aria-valuetext',Math.ceil(value)+' of '+max+(caption?'. '+caption:''));root.title=name+': '+Math.ceil(value)+' / '+max+(caption?' · '+caption:'');
  }};
 }
 export function createArenaHud(){
