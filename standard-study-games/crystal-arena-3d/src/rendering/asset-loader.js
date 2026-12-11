@@ -68,7 +68,7 @@ export async function loadArenaAssets(signal,onProgress=()=>{}){
  const material=await read('assets/celestial-material-array.bin',262144,signal);if(material.byteLength!==262144)fail('material');onProgress(3,4);
  const ui=await read('assets/crystal-ui.svg',64*1024,signal);
  const svg=new TextDecoder('utf-8',{fatal:true}).decode(ui);
- if(!svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')||!svg.endsWith('</svg>')||!svg.includes('viewBox="0 0 24 216"')||/<(?:script|foreignObject|image|use|style|a)\b|\son[a-z]+\s*=|\bhref\s*=|<!/i.test(svg))fail('ui');
+ if(!svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')||!svg.endsWith('</svg>')||!svg.includes('viewBox="0 0 24 192"')||/<(?:script|foreignObject|image|use|style|a)\b|\son[a-z]+\s*=|\bhref\s*=|<!/i.test(svg))fail('ui');
  const uiUrl=URL.createObjectURL(new Blob([ui],{type:'image/svg+xml'}));onProgress(4,4);
  let closed=false;return {meshes:{...base,...detail},material:new Uint8Array(material),uiUrl,dispose(){if(closed)return;closed=true;URL.revokeObjectURL(uiUrl);}};
 }
