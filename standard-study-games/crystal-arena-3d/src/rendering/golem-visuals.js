@@ -1,3 +1,4 @@
+import {CAST_COMBO} from '../gameplay/attack-combo.js';
 // Stone constructs built from the existing rigid mesh library, no extra assets.
 export function renderGolem(view,c,reduced,add){
  const a=c.heading||0,t=reduced?0:c.gait,bob=reduced?0:Math.abs(Math.sin(t))*.035,flash=c.flash?.8:0;
@@ -15,10 +16,10 @@ export function renderGolem(view,c,reduced,add){
   part('plinth','slate',side*.23,.10,swing*.38+.06,.22,.09,.26);
  }
  if(view.attackTarget?.id===c.id)add('ring','ice',c.x,.045,c.z,.68,.3,.68,0,.9,.2,3);
- else if(!c.pickupReady)add('ring','gold',c.x,.045,c.z,.64,.3,.64,0,.5,.3,1);
+ else if(c.hitsLeft===0||!c.pickupReady)add('ring','gold',c.x,.045,c.z,.64,.3,.64,0,.5,.3,1);
 }
 export function renderPlayerPulse(view,reduced,add){
  const p=view.pulse;if(!p)return;const t=reduced?1:p.progress,x=p.from.x+(p.to.x-p.from.x)*t,z=p.from.z+(p.to.z-p.from.z)*t;
- add('answerGem','ice',x,.94,z,.14,.15,.14,0,1.1,.1,3);
- add('ring','ice',p.to.x,.06,p.to.z,.44+t*.4,.34,.44+t*.4,0,.7*(1-t),.1,3);
+ const color=CAST_COMBO[p.combo]?.color||'ice';add('answerGem',color,x,.94,z,.14,.15,.14,0,1.1,.1,3);
+ add('ring',color,p.to.x,.06,p.to.z,.44+t*.4,.34,.44+t*.4,0,.7*(1-t),.1,3);
 }

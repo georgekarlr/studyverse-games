@@ -6,7 +6,7 @@ export function createRecovery({player,crystals,mobility}){
  function contact(kind){
   if((kind!=='wave'&&kind!=='orb')||left>0||player.protected)return false;
   // Reform the answer as a passive carrier before relocating the avatar.
-  const carried=crystals.carried(),letter=crystals.reform(player);left=RECOVERY.protection;
+  crystals.cancelAttack();const carried=crystals.carried(),letter=crystals.reform(player);left=RECOVERY.protection;
   const returned=true;mobility.returnToStart(RECOVERY.stagger);
   const event={kind,letter,id:carried?.id??null,returned};events.push(event);if(events.length>8)events.shift();return event;
  }

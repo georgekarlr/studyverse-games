@@ -1,5 +1,4 @@
 import {MOBILITY} from '../gameplay/player-mobility.js';
-import {GOLEM_RULES} from '../gameplay/golem-movement.js';
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 export function createHud(root){
  const strip=root.querySelector('[data-selected-strip]'),select=root.querySelector('[data-ui="select"]'),review=root.querySelector('[data-ui="review"]'),status=root.querySelector('.ca-status');
@@ -22,9 +21,9 @@ export function createHud(root){
   select.disabled=!active||!['deposit','manage'].includes(kind);review.disabled=!active||!state.crystals.snapshot().length;
   const timers=state.cooldowns();for(const k of Object.keys(skills)){const b=skills[k],left=timers[k],label=left>0?String(Math.ceil(left)):'',ratio=Math.round(100*left/MOBILITY[k].cooldown);b.disabled=!state.skillReady(k);if(cooldownCache[k]!==label+'|'+ratio){cooldownCache[k]=label+'|'+ratio;b.style.setProperty('--ca-cooldown',ratio+'%');b.querySelector('[data-cooldown]').textContent=label;b.setAttribute('aria-label',k==='dash'?'Dash'+(label?', '+label+' seconds remaining':' ready'):'Blink'+(label?', '+label+' seconds remaining':' ready'));}}
   select.dataset.action=kind||'none';
-  const aimed=state.crystals.attackTarget(state.player),left=state.crystals.attackRemaining(),carry=state.crystals.carried();
-  attack.disabled=!active||!!carry||left>0;attack.dataset.ready=String(active&&!!aimed&&left<=0);attack.style.setProperty('--ca-cooldown',Math.round(100*left/GOLEM_RULES.cooldown)+'%');attackMeter.textContent=left>0?'…':'';attack.setAttribute('aria-label',aimed?'Attack golem '+aimed.letter+', '+aimed.hitsLeft+' hits remaining':'Attack nearby golem');
-  const message=kind==='deposit'?'Deposit '+target.letter:kind==='carry'?'Carry '+target.letter+' to CORE':aimed?'Attack '+aimed.letter+' · '+aimed.hitsLeft+'/5 remaining':kind==='manage'?'Manage crystals':'Move closer to a golem';
+  const aimed=state.crystals.attackTarget(state.player),left=state.crystals.attackRemaining();
+  attack.disabled=!active;attack.dataset.ready=String(active&&!!aimed&&left<=0);const queued=state.crystals.queued(),attackKey=[aimed?.id,aimed?.hitsLeft,Math.round(100*left/state.crystals.attackDuration()),queued].join('|');if(cooldownCache.attack!==attackKey){cooldownCache.attack=attackKey;attack.style.setProperty('--ca-cooldown',Math.min(100,Math.round(100*left/state.crystals.attackDuration()))+'%');attackMeter.textContent=queued?'✓':left>0?'…':'';attack.setAttribute('aria-label',aimed?aimed.hitsLeft===0?'Collect ready crystal '+aimed.letter:'Attack golem '+aimed.letter+', '+aimed.hitsLeft+' hits remaining':'Attack nearby golem');}
+  const message=kind==='deposit'?'Deposit '+target.letter:kind==='carry'?'Carrying '+target.letter+(aimed?' · Attack '+aimed.letter:' · CORE'):aimed?aimed.hitsLeft===0?'Collect '+aimed.letter:'Attack '+aimed.letter+' · '+aimed.hitsLeft+'/5 remaining':kind==='manage'?'Manage crystals':'Move closer to a golem';
   if(priorPrompt!==message){priorPrompt=message;prompt.textContent=message;select.setAttribute('aria-label',kind==='deposit'?message:'Select deposited crystals');}prompt.hidden=!active;
  }
  return {render,announce(message){if(status.textContent!==message)status.textContent=message;}};

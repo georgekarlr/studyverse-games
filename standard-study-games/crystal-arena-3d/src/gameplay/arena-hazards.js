@@ -1,5 +1,5 @@
 // Fictional arena effects, updated exclusively by the fixed game clock.
-export const HAZARD_RULES=Object.freeze({waveEvery:6,waveWarning:.85,waveTravel:2.2,orbEvery:3,orbWarning:.65,orbSpeed:5.8,orbLife:5,maxOrbs:8});
+export const HAZARD_RULES=Object.freeze({waveEvery:8,waveWarning:.85,waveTravel:2.2,orbEvery:3,orbWarning:.65,orbSpeed:5.8,orbLife:5,maxOrbs:8});
 const R=HAZARD_RULES,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export function towerPosition(layout){return {x:0,z:-layout.waveRadius*.76};}
 export function createHazards(layout,onContact){

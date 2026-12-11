@@ -1,6 +1,6 @@
 import {CORE_RADIUS,distance} from './arena-layout.js';
 // Passive, non-attacking magical constructs. All timers are simulation time.
-export const GOLEM_RULES=Object.freeze({hits:5,range:3.4,cooldown:.45,patrolSpeed:1.15,fleeSpeed:2.1,fleeRange:4.1,retreat:2.2,grace:.65,inner:CORE_RADIUS+.85,margin:.62});
+export const GOLEM_RULES=Object.freeze({hits:5,range:3.4,cooldown:.26,patrolSpeed:1.15,fleeSpeed:2.1,fleeRange:4.1,retreat:2.2,grace:.65,inner:CORE_RADIUS+.85,margin:.62});
 const R=GOLEM_RULES;
 export function boundGolem(p,layout,slot=0){
  const d=Math.hypot(p.x,p.z),a=d>.00001?Math.atan2(p.z,p.x):slot*2.399963,r=Math.max(R.inner,Math.min(layout.waveRadius-R.margin,d));

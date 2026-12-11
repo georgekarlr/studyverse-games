@@ -20,14 +20,14 @@ function updatePause(){if(state)state.pause(hidden||dialogs.isOpen()||exitPendin
 const dialogs=createDialogs(root,{onOpen:updatePause,onClose:updatePause,onExit:exit,signal});
 function openQuestion(){if(item&&state)dialogs.question(item,state);}
 function useSkill(kind){if(!state?.active()||!state.useSkill(kind))return;audio.play(kind);controller?.invalidate();hud.render(state);}
-function attack(id=null){
- if(!state?.active())return;const result=state.attack(id);
+function reportAttack(result){
  if(result.kind==='hit'){audio.play('impact');hud.announce('Golem '+result.letter+' · '+result.hitsLeft+' hits remaining.');}
  else if(result.kind==='pickup'){audio.play('pickup');hud.announce('Crystal '+result.letter+' collected automatically. Carry it to CORE.');}
  else if(result.kind==='no_target')hud.announce('Move closer to a highlighted golem.');
- else if(result.kind==='carrying')hud.announce('Deposit or return your carried crystal first.');
+ else if(result.kind==='ready'){audio.play('impact');hud.announce('Crystal '+result.letter+' ready · Deposit your carried crystal, then collect it.');}
  controller?.invalidate();hud.render(state);
 }
+function attack(id=null){if(!state?.active())return;const result=state.attack(id??state.crystals.attackTarget(state.player)?.id??null);if(result.kind!=='cooldown'&&result.kind!=='queued')reportAttack(result);else hud.render(state);}
 function openInfo(){if(!dialogs.isOpen())dialogs.info();}
 function select(pressed=null){
  if(!state?.active())return;const result=state.crystals.interact(state.player,pressed);if(result.kind==='deposit'){audio.play('deposit');hud.announce('Crystal '+result.letter+' selected.');}
@@ -47,20 +47,9 @@ listen(window,'pageshow',()=>{hidden=document.hidden;updatePause();});
 listen(document,'visibilitychange',()=>{hidden=document.hidden;updatePause();});
 listen(root,'pointerdown',()=>audio.unlock());listen(root,'keydown',()=>audio.unlock());
 listen(ui('settings'),'click',()=>dialogs.settings(session.hosted,camera,patch=>{camera.set(patch);controller?.invalidate();},audio,preferences,quality,()=>controller?.invalidate()));
-for(const k of ['dash','blink'])listen(ui(k),'click',()=>useSkill(k));
 listen(ui('question'),'click',openQuestion);
 listen(ui('info'),'click',openInfo);
-let attackPress=null;listen(ui('attack'),'pointerdown',e=>{attackPress=e.button===0&&state?.active()?{id:state.crystals.attackTarget(state.player)?.id??null,at:performance.now()}:null;});listen(ui('attack'),'pointercancel',()=>{attackPress=null;});listen(ui('attack'),'click',e=>{const id=e.detail!==0&&attackPress&&performance.now()-attackPress.at<=750?attackPress.id:null;attackPress=null;attack(id);});listen(window,'blur',()=>{attackPress=null;});
 listen(ui('collection'),'click',()=>{if(state)dialogs.collection(state);});
-// Keep the initial highlighted target for a touch/mouse press. Keyboard F and
-// keyboard-activated buttons use the current target, not an old pointer target.
-let pressedTarget=null,pressedPointer=null,pressedAt=0;
-function clearSelectPress(){pressedTarget=null;pressedPointer=null;pressedAt=0;}
-listen(ui('select'),'pointerdown',e=>{clearSelectPress();if(e.button!==0||!state?.active())return;pressedPointer=e.pointerId;pressedAt=performance.now();pressedTarget=state.crystals.target(state.player);});
-listen(ui('select'),'pointercancel',clearSelectPress);
-listen(window,'pointerup',e=>{if(pressedPointer!==null&&e.pointerId===pressedPointer&&!ui('select').contains(e.target))clearSelectPress();});
-listen(ui('select'),'click',e=>{const pressed=e.detail!==0&&performance.now()-pressedAt<=750?pressedTarget:null;clearSelectPress();select(pressed);});
-listen(window,'blur',clearSelectPress);
 listen(ui('review'),'click',()=>{if(state?.active()&&state.crystals.snapshot().length)dialogs.review(state,item,confirm);});
 ui('question').disabled=ui('collection').disabled=true;
 async function start(){
@@ -68,8 +57,8 @@ async function start(){
  try{
   item=await session.load();if(disposed)return;if(!root.isConnected){dispose();return;}
   stage='arena_state';state=createArenaState(item);updatePause();stage='render';renderer=await createGpuScene({canvas:root.querySelector('canvas'),labels:root.querySelector('[data-world-labels]'),layout:state.layout,signal,camera,quality,onAvailability(ok,message){graphicsBlocked=!ok;updatePause();controller?.invalidate();hud.announce(message);if(!ok&&!message.includes('Waiting for WebGL 2'))dialogs.result(message,session.hosted?exit:null);}});if(disposed||!root.isConnected){renderer.dispose();dispose();return;}graphicsBlocked=false;
-  stage='controls';controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onSelect:select,onQuestion:openQuestion,onSkill:useSkill,onAttack:attack,onInfo:openInfo,enabled:()=>state.active()&&!hidden,signal});
-  controller=createArenaController({state,draw:renderer.draw,onFrame:view=>{hud.render(state);sceneCues.frame(view);for(const e of state.drainEvents()){sceneCues.event(e);controls?.release();clearSelectPress();attackPress=null;const source=e.kind==='wave'?'Crystal wave':'Tower fireball';hud.announce(source+(e.letter?' · Crystal '+e.letter+' reformed as a golem.':'')+' Returned to START.');}},onDisconnect:dispose,root});
+  stage='controls';controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onSelect:select,onQuestion:openQuestion,onSkill:useSkill,onAttack:attack,onInfo:openInfo,actions:[{button:ui('attack'),activate:()=>attack()},{button:ui('dash'),activate:()=>useSkill('dash')},{button:ui('blink'),activate:()=>useSkill('blink')},{button:ui('select'),activate:()=>select(state.crystals.target(state.player))}],enabled:()=>state.active()&&!hidden,signal});
+  controller=createArenaController({state,draw:renderer.draw,onFrame:view=>{for(const result of state.crystals.drainAttacks())reportAttack(result);hud.render(state);sceneCues.frame(view);for(const e of state.drainEvents()){sceneCues.event(e);controls?.release();const source=e.kind==='wave'?'Crystal wave':'Tower fireball';hud.announce(source+(e.letter?' · Crystal '+e.letter+' reformed as a golem.':'')+' Returned to START.');}},onDisconnect:dispose,root});
   ui('question').disabled=ui('collection').disabled=false;dialogs.question(item,state,true);updatePause();controller.start();hud.announce(session.hosted?'Attack a highlighted golem five times, then deposit its crystal at CORE.':'Sample round · No grade. Attack golems five times and deposit crystals at CORE.');
  }catch(e){if(!disposed){graphicsBlocked=true;updatePause();const message=safeArenaMessage(e,stage)+(session.hosted?' Return to Study Standard or restart Preview.':' Restart the local game.');hud.announce(message);dialogs.result(message,session.hosted?exit:null);}}
 }

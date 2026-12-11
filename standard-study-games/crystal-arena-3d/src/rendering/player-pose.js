@@ -1,3 +1,4 @@
+import {castPose} from '../gameplay/attack-combo.js';
 // Authored rigid-joint curves, blended on simulation time. No gameplay writes.
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>x*x*(3-2*x);
@@ -12,15 +13,15 @@ export function createPlayerPose(){
   hit=blend(hit,view.recovery>.82?1:0,20);
   const gait=p.gait,breath=reduced?0:Math.sin(t*2.3)*.012;
   const stride=reduced?0:wave(gait)*run,body=reduced?0:Math.abs(wave(gait+Math.PI/2))*run*.045+breath;
-  const arms=[],legs=[];
+  const arms=[],legs=[],cast=castPose(view.pulse,reduced);
   for(const side of [-1,1]){
    const phase=gait+(side===1?Math.PI:0),s=wave(phase)*run,step=smooth(clamp(Math.cos(phase)));
    const shoulder=mix(-s*.52,-.48,hold),elbow=mix(.24+Math.max(0,-s)*.36,1.04,hold);
    const thigh=s*.56,knee=Math.max(0,-s)*.75;
-   arms.push({side,shoulder:reduced?-.18*hold:mix(shoulder,-.72,dash),elbow:reduced?.4*hold:elbow});
+   const useCast=cast&&side===(hold>.5?1:cast.side);arms.push({side,shoulder:useCast?cast.pitch:reduced?-.18*hold:mix(shoulder,-.72,dash),elbow:useCast?cast.elbow:reduced?.4*hold:elbow});
    legs.push({side,thigh:reduced?0:mix(thigh,side*.25,dash),knee:reduced?0:knee,lift:reduced?0:step*run*.11});
   }
-  return {stride,body,lean:reduced?0:.09*run+.26*dash-.13*hit,arms,legs,blink:reduced?0:blink,hold,hit,dash};
+  return {stride,body,lean:reduced?0: .09*run+.26*dash-.13*hit+(cast?.lean||0),arms,legs,blink:reduced?0:blink,hold,hit,dash};
  }
  return {frame};
 }

@@ -143,7 +143,7 @@ export async function createGpuScene({canvas,labels,layout,signal,onAvailability
   for(const c of visuals){
    if(c.owner==='core')continue;
    const aimed=view.attackTarget?.id===c.id,world=c.owner==='world',ground=view.crystals[c.slot];
-   label(c.id,world?c.letter+' · '+c.hitsLeft+'/5':c.letter,world?{x:ground.x,y:1.96,z:ground.z}:{x:c.x,y:c.y+c.sy+.17,z:c.z},c.owner==='player'?'carried':aimed?'target':!c.pickupReady?'protected':'neutral');
+   label(c.id,world?c.letter+' · '+(ground.hitsLeft===0?'Ready':ground.hitsLeft+'/5'):c.letter,world?{x:ground.x,y:1.96,z:ground.z}:{x:c.x,y:c.y+c.sy+.17,z:c.z},c.owner==='player'?'carried':aimed?'target':!c.pickupReady?'protected':'neutral');
   }
   // A dedicated key cannot collide with arbitrary host choice IDs.
   label(coreLabelKey,'CORE',{x:0,y:2.0,z:0},view.interaction?.kind==='deposit'?'target':'core');

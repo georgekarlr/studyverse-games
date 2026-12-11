@@ -27,3 +27,6 @@
 
 /* Keep the two-by-two action layout and existing top-right visual language. */
 .ca-game .ca-blink{grid-column:2;grid-row:1}.ca-game .ca-dash{grid-column:1;grid-row:1}.ca-game .ca-attack{grid-column:1;grid-row:2;border-color:#9de4f4;color:#d5f6ff}.ca-game .ca-select{grid-column:2;grid-row:2}.ca-game .ca-attack[data-ready=true]{background:#244759;box-shadow:0 0 0 2px #8bcfe633}.ca-study [data-ui=info]{display:grid;place-items:center;padding:5px}.ca-world-label{white-space:nowrap}.ca-study{flex-wrap:wrap;justify-content:flex-end}.ca-study .ca-selected{min-width:44px}.ca-interaction{max-width:175px}
+
+/* Action fingers are independent of the joystick's captured pointer. */
+.ca-game .ca-abilities button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
