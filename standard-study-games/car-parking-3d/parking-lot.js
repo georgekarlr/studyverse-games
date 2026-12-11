@@ -4,8 +4,9 @@ import {buildTrack,startingCar,stepDriving,parkingStatus,assistedRoute,driveAssi
 import {createTraffic,stepTraffic,hitTraffic} from './traffic-obstacles.js';
 import {createScene3D} from './scene-3d.js';
 
-export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onCollision}){
-  const scene=createScene3D(canvas);
+export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onCollision,onGraphics}){
+  let graphicsReady=false;
+  const scene=createScene3D(canvas,(ready,message)=>{graphicsReady=ready;clearInput();if(!ready)stopFrame();else if(!paused&&!locked){render();startFrame();}onGraphics?.(ready,message);});
   let track=null,vehicle=null,options=[],buttons=[],movingCars=[],locked=true,paused=false,cameraMode='chase',visualDt=0,resetView=true,wheelPhase=0;
   let waypoints=[],assistedIndex=-1,raf=0,previousFrame=0,previousReport=0,lastGuide='',lastReady=false;
   const input=new Map(['forward','reverse','left','right','brake'].map(command=>[command,false]));
@@ -36,7 +37,7 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
   }
   function frame(now){
     raf=0;
-    if(locked||paused||!track||!vehicle)return;
+    if(locked||paused||!graphicsReady||!track||!vehicle)return;
     const dt=Math.min((now-(previousFrame||now))/1000,.05);
     previousFrame=now;visualDt=Math.max(0,dt);
     movingCars=stepTraffic(movingCars,dt,track);
@@ -51,7 +52,7 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
     render(now);startFrame();
   }
   function stopFrame(){if(raf)cancelAnimationFrame(raf);raf=0;previousFrame=0;}
-  function startFrame(){if(!raf&&!locked&&!paused)raf=requestAnimationFrame(frame);}
+  function startFrame(){if(!raf&&!locked&&!paused&&graphicsReady)raf=requestAnimationFrame(frame);}
   function mount(offeredOptions){
     lock();options=[...offeredOptions];track=buildTrack(options.length);vehicle=startingCar(track);resetView=true;wheelPhase=0;
     movingCars=createTraffic(track);
@@ -66,13 +67,13 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
     scene.resize();render();startFrame();
   }
   function assistTo(index){
-    if(locked||paused||!track||!vehicle||!Number.isInteger(index)||index<0||!options[index])return false;
+    if(locked||paused||!graphicsReady||!track||!vehicle||!Number.isInteger(index)||index<0||!options[index])return false;
     clearInput();waypoints=assistedRoute(vehicle,track,index);assistedIndex=index;
     onAssist(index+1);render();startFrame();return true;
   }
   function setDrive(key,held){
     if(!input.has(key))return;
-    if(locked||paused){input.set(key,false);return;}
+    if(locked||paused||!graphicsReady){input.set(key,false);return;}
     input.set(key,Boolean(held));
     if(held&&waypoints.length){waypoints=[];assistedIndex=-1;}
     // The single animation loop renders the complete merged input state.
@@ -87,7 +88,7 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
     vehicle=startingCar(track);resetView=true;wheelPhase=0;waypoints=[];assistedIndex=-1;clearInput();render();startFrame();
   }
   function parkingChoice(){
-    if(locked||paused||!track||!vehicle)return null;
+    if(locked||paused||!graphicsReady||!track||!vehicle)return null;
     const status=parkingStatus(vehicle,track);return status.ready?options[status.index].id:null;
   }
   function lock(){
@@ -98,6 +99,6 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
   const onResize=()=>{scene.resize();render();};
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(onResize):null;
   if(observer)observer.observe(scroller);else window.addEventListener('resize',onResize);
-  return {mount,dispose(){lock();observer?.disconnect();window.removeEventListener('resize',onResize);scene.dispose();},setCamera(mode){cameraMode=mode==='overhead'?'overhead':'chase';resetView=true;render();},setDrive,releaseControls:clearInput,setPaused,reset,parkingChoice,park,lock,assistTo,
-    canPark:()=>parkingChoice()!==null,canDrive:()=>!locked&&!paused&&Boolean(track&&vehicle),state:snapshot};
+  return {prepare:scene.prepare,mount,dispose(){lock();observer?.disconnect();window.removeEventListener('resize',onResize);scene.dispose();},setCamera(mode){cameraMode=mode==='overhead'?'overhead':'chase';resetView=true;render();},setDrive,releaseControls:clearInput,setPaused,reset,parkingChoice,park,lock,assistTo,
+    canPark:()=>parkingChoice()!==null,canDrive:()=>graphicsReady&&!locked&&!paused&&Boolean(track&&vehicle),state:snapshot};
 }

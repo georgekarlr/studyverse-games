@@ -1,65 +1,37 @@
-// Restricted local rigid GLB + versioned detail/curve pack. No network or executable content.
-const MODEL='assets/study-model.glb',DETAIL='assets/study-surface.bin';
-const MAX_MODEL=2*1024*1024,MAX_VERTICES=8192,MAX_INDICES=49152;
-function require(ok){if(!ok)throw Error('Invalid offline graphics asset.');}
-export function decodeStudyModel(buffer){
- require(buffer instanceof ArrayBuffer&&buffer.byteLength>=28&&buffer.byteLength<=MAX_MODEL);
- const d=new DataView(buffer),total=buffer.byteLength;
- require(d.getUint32(0,true)===0x46546c67&&d.getUint32(4,true)===2&&d.getUint32(8,true)===total);
- const js=d.getUint32(12,true),bh=20+js;
- require(js>0&&js<=65536&&js%4===0&&bh+8<=total&&d.getUint32(16,true)===0x4e4f534a);
- const len=d.getUint32(bh,true),start=bh+8;
- require(d.getUint32(bh+4,true)===0x004e4942&&len%4===0&&start+len===total);
- const doc=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(buffer,20,js)));
- require(doc.asset?.version==='2.0'&&doc.buffers?.length===1&&doc.buffers[0].uri===undefined&&Number.isSafeInteger(doc.buffers[0].byteLength)&&doc.buffers[0].byteLength<=len&&len-doc.buffers[0].byteLength<=3);
- require(Array.isArray(doc.meshes)&&doc.meshes.length>=1&&doc.meshes.length<=16&&doc.accessors?.length===doc.meshes.length*3&&doc.bufferViews?.length===doc.meshes.length*3&&!doc.extensionsUsed&&!doc.extensionsRequired&&!doc.extensions&&!doc.images&&!doc.textures&&!doc.skins&&!doc.animations&&!doc.materials);
- function accessor(index,component,type,max){
-  require(Number.isInteger(index)&&index>=0&&index<doc.accessors.length);
-  const a=doc.accessors[index],v=doc.bufferViews[a?.bufferView],width=component===5126?4:2,components=type==='VEC3'?3:1,bytes=width*components;
-  require(a&&v&&a.componentType===component&&a.type===type&&!a.sparse&&!a.normalized&&v.buffer===0&&v.byteStride===undefined&&Number.isInteger(a.count)&&a.count>0&&a.count<=max);
-  const off=v.byteOffset??0,rel=a.byteOffset??0;
-  require([off,rel,v.byteLength].every(Number.isSafeInteger)&&off>=0&&rel>=0&&(off+rel)%width===0&&v.byteLength>=rel+a.count*bytes&&off+v.byteLength<=doc.buffers[0].byteLength);
-  return {count:a.count,offset:start+off+rel};
+// Current GLB format only. Arrays are direct views of owned, validated source bytes.
+const BASE=Object.freeze(["study-detail","container-roof","lock-bar","barrier","fork-chassis","fork-body","fork-cab","crane-leg","wheel-base","gantry-beam","spreader","bay-marker","slab","block","trolley","cable","door"]),HIGH=Object.freeze(["study-detail","container-roof","gantry-beam","crane-leg"]);
+function check(ok){if(!ok)throw Error('Invalid offline graphics resources.');}
+function decode(buffer,names){
+ check(buffer instanceof ArrayBuffer&&buffer.byteLength>=28&&buffer.byteLength<=2*1024*1024);
+ const d=new DataView(buffer),n=d.getUint32(12,true),bh=20+n,start=bh+8;
+ check(d.getUint32(0,true)===0x46546c67&&d.getUint32(4,true)===2&&d.getUint32(8,true)===buffer.byteLength&&n>0&&n<=65536&&n%4===0&&start<=buffer.byteLength&&d.getUint32(16,true)===0x4e4f534a);
+ const len=d.getUint32(bh,true);check(d.getUint32(bh+4,true)===0x004e4942&&start+len===buffer.byteLength&&len%4===0);
+ const j=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(buffer,20,n)));
+ check(j.asset?.version==='2.0'&&j.buffers?.length===1&&j.buffers[0].uri===undefined&&j.buffers[0].byteLength===len&&j.meshes?.length===names.length&&j.accessors?.length===names.length*3&&j.bufferViews?.length===names.length*2&&!j.extensionsUsed&&!j.extensionsRequired&&!j.images&&!j.textures&&!j.skins&&!j.animations);
+ const result=Object.create(null),used=new Set(),access=new Set();
+ for(const m of j.meshes){
+  check(names.includes(m.name)&&!Object.hasOwn(result,m.name)&&m.primitives?.length===1);const p=m.primitives[0],ids=[p.attributes?.POSITION,p.attributes?.NORMAL,p.indices];
+  check(p.mode===4&&!p.targets&&!p.extensions&&Object.keys(p.attributes??{}).length===2&&new Set(ids).size===3&&ids.every(i=>Number.isInteger(i)&&i>=0&&i<j.accessors.length&&!access.has(i)));ids.forEach(i=>access.add(i));
+  const [a,b,c]=ids.map(i=>j.accessors[i]),v=j.bufferViews[a.bufferView],ix=j.bufferViews[c.bufferView];
+  check(v&&ix&&a.bufferView===b.bufferView&&a.bufferView!==c.bufferView&&!used.has(a.bufferView)&&!used.has(c.bufferView));used.add(a.bufferView);used.add(c.bufferView);
+  check(a.componentType===5126&&b.componentType===5126&&c.componentType===5123&&a.type==='VEC3'&&b.type==='VEC3'&&c.type==='SCALAR'&&[a,b,c].every(x=>!x.sparse&&!x.normalized)&&a.byteOffset===0&&b.byteOffset===12&&(c.byteOffset??0)===0);
+  check(Number.isSafeInteger(a.count)&&a.count>=3&&a.count<=8192&&a.count===b.count&&Number.isSafeInteger(c.count)&&c.count>=3&&c.count<=49152&&c.count%3===0&&v.byteStride===24&&ix.byteStride===undefined&&v.byteLength===a.count*24&&ix.byteLength===c.count*2);
+  for(const x of [v,ix])check(x.buffer===0&&Number.isSafeInteger(x.byteOffset)&&x.byteOffset>=0&&x.byteOffset%4===0&&x.byteOffset+x.byteLength<=len);
+  const vertices=new Float32Array(buffer,start+v.byteOffset,a.count*6),indices=new Uint16Array(buffer,start+ix.byteOffset,c.count);
+  for(let k=0;k<vertices.length;k+=6){check(Number.isFinite(vertices[k])&&Number.isFinite(vertices[k+1])&&Number.isFinite(vertices[k+2])&&Math.abs(vertices[k])<=.501&&Math.abs(vertices[k+1])<=.501&&vertices[k+2]>=-.001&&vertices[k+2]<=1.001&&Math.abs(Math.hypot(vertices[k+3],vertices[k+4],vertices[k+5])-1)<.002);}
+  for(const index of indices)check(index<a.count);result[m.name]={vertices,indices};
  }
- const models=Object.create(null);let totalVertices=0,totalIndices=0;
- for(const mesh of doc.meshes){require(typeof mesh.name==='string'&&/^[a-z][a-z0-9-]{0,31}$/.test(mesh.name)&&!Object.hasOwn(models,mesh.name)&&mesh.primitives?.length===1);const primitive=mesh.primitives[0];require((primitive.mode??4)===4&&!primitive.targets&&!primitive.extensions&&Object.keys(primitive.attributes??{}).length===2);
- const p=accessor(primitive.attributes.POSITION,5126,'VEC3',MAX_VERTICES),n=accessor(primitive.attributes.NORMAL,5126,'VEC3',MAX_VERTICES),i=accessor(primitive.indices,5123,'SCALAR',MAX_INDICES);
- totalVertices+=p.count;totalIndices+=i.count;require(p.count===n.count&&i.count%3===0&&totalVertices<=32768&&totalIndices<=196608);
- const vertices=new Float32Array(p.count*7),indices=new Uint16Array(i.count);
- for(let k=0;k<p.count;k++){
-  const x=d.getFloat32(p.offset+k*12,true),y=d.getFloat32(p.offset+k*12+4,true),z=d.getFloat32(p.offset+k*12+8,true),nx=d.getFloat32(n.offset+k*12,true),ny=d.getFloat32(n.offset+k*12+4,true),nz=d.getFloat32(n.offset+k*12+8,true);
-  require([x,y,z,nx,ny,nz].every(Number.isFinite)&&Math.abs(x)<=.501&&Math.abs(y)<=.501&&z>=-.001&&z<=1.001&&Math.abs(Math.hypot(nx,ny,nz)-1)<.002);
-  const face=Math.abs(nz)>=Math.max(Math.abs(nx),Math.abs(ny))?0:Math.abs(nx)>Math.abs(ny)?(nx>0?2:4):(ny>0?3:1);
-  vertices.set([x,y,z,nx,ny,nz,face],k*7);
- }
- for(let k=0;k<i.count;k++){const value=d.getUint16(i.offset+k*2,true);require(value<p.count);indices[k]=value;}
- models[mesh.name]={vertices,indices};
- }
- return models;
+ const ranges=j.bufferViews.map(v=>[v.byteOffset,v.byteOffset+v.byteLength]).sort((a,b)=>a[0]-b[0]);for(let i=1;i<ranges.length;i++)check(ranges[i][0]>=ranges[i-1][1]);return result;
 }
-// SVP1 legacy or SVP2: four square R8 material layers, then 65 normalized motion samples.
-export function decodeSurfacePack(buffer){
- require(buffer instanceof ArrayBuffer&&buffer.byteLength>=16&&buffer.byteLength<=512*1024);
- const d=new DataView(buffer),size=d.getUint32(4,true),count=d.getUint32(8,true),magic=d.getUint32(0,true),layers=magic===0x32505653?4:1,offset=16+size*size*layers;
- require([0x31505653,0x32505653].includes(magic)&&[64,128,256].includes(size)&&count===65&&d.getUint32(12,true)===buffer.byteLength&&buffer.byteLength===offset+count*4);
- const pixels=new Uint8Array(size*size*4),raw=new Uint8Array(buffer,16,size*size*layers),curve=new Float32Array(count);if(layers===4)pixels.set(raw);else for(let i=0;i<4;i++)pixels.set(raw,i*size*size);
- for(let i=0;i<count;i++){const v=d.getFloat32(offset+i*4,true);require(Number.isFinite(v)&&v>=0&&v<=1&&(!i||v>=curve[i-1]));curve[i]=v;}
- require(curve[0]===0&&curve[count-1]===1);return {size,pixels,curve};
-}
+async function read(path,limit,signal){const api=window.StudyVerseAssets;check(!signal.aborted&&api?.has?.(path)&&typeof api.readArrayBuffer==='function');const meta=api.getMetadata?.(path);if(meta)check(Number.isSafeInteger(meta.byteLength)&&meta.byteLength>0&&meta.byteLength<=limit);const b=await api.readArrayBuffer(path,{signal,cache:false});check(!signal.aborted&&b instanceof ArrayBuffer&&b.byteLength>0&&b.byteLength<=limit&&(!meta||b.byteLength===meta.byteLength));return b;}
 export function sampleMotion(curve,t){const x=Math.max(0,Math.min(1,Number.isFinite(t)?t:0));if(!curve)return x*x*(3-2*x);const at=x*(curve.length-1),i=Math.floor(at),j=Math.min(curve.length-1,i+1);return curve[i]+(curve[j]-curve[i])*(at-i);}
-async function read(path,limit,signal){
- const api=window.StudyVerseAssets;if(!api||typeof api.readArrayBuffer!=='function'||signal.aborted)return null;
- if(typeof api.has==='function'&&!api.has(path))return null;
- const meta=api.getMetadata?.(path);if(meta&&(!Number.isSafeInteger(meta.byteLength)||meta.byteLength<1||meta.byteLength>limit))return null;
- const value=await api.readArrayBuffer(path,{signal});if(signal.aborted||!(value instanceof ArrayBuffer)||value.byteLength>limit||value.byteLength===0)return null;if(meta&&value.byteLength!==meta.byteLength)return null;return value;
-}
-export function createStudyAssetSource(){
- let closed=false,controller=null,state=null,attempted=false;
- return {request(){if(closed||attempted)return;attempted=true;try{controller=new AbortController();}catch{return;}const signal=controller.signal;
-  void (async()=>{let model=null,surface=null;
-   try{const b=await read(MODEL,MAX_MODEL,signal);if(b)model=decodeStudyModel(b);}catch{}
-   if(closed||signal.aborted)return;if(model)state={model,surface:null};
-   try{const b=await read(DETAIL,512*1024,signal);if(b)surface=decodeSurfacePack(b);}catch{}
-   if(!closed&&!signal.aborted&&surface)state={model,surface};
-  })();},view:()=>state,motion:t=>sampleMotion(state?.surface?.curve,t),dispose(){closed=true;controller?.abort();controller=null;state=null;}};
+export async function loadStudyAssets(signal,progress){
+ const base=decode(await read('assets/study-base.glb',2*1024*1024,signal),BASE);progress(1);
+ const high=decode(await read('assets/study-high.glb',2*1024*1024,signal),HIGH);progress(2);
+ const b=await read('assets/study-surface.bin',512*1024,signal),d=new DataView(b),size=256,offset=16+size*size*4;
+ check(b.byteLength===offset+65*4&&d.getUint32(0,true)===0x32505653&&d.getUint32(4,true)===size&&d.getUint32(8,true)===65&&d.getUint32(12,true)===b.byteLength);
+ const pixels=new Uint8Array(b,16,size*size*4),curve=new Float32Array(b,offset,65);for(let i=0;i<65;i++)check(Number.isFinite(curve[i])&&curve[i]>=0&&curve[i]<=1&&(!i||curve[i]>=curve[i-1]));check(curve[0]===0&&curve[64]===1);progress(3);
+ const art=await read('assets/operator-ui.svg',65536,signal),svg=new TextDecoder('utf-8',{fatal:true}).decode(art);
+ check(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')&&svg.endsWith('</svg>')&&svg.includes('viewBox="0 0 24 240"')&&!/<(?:script|foreignObject|image|use|style|a)\b|\son[a-z]+\s*=|\bhref\s*=|<!/i.test(svg));
+ const url=URL.createObjectURL(new Blob([art],{type:'image/svg+xml'}));try{const image=new Image();image.src=url;await image.decode();check(!signal.aborted);progress(4);return {base,high,size,pixels,curve,url,dispose(){URL.revokeObjectURL(url)}};}catch(e){URL.revokeObjectURL(url);throw e;}
 }

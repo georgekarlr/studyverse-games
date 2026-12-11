@@ -14,7 +14,7 @@ function makeGeometry(){
  return {profile,block,finish:()=>({positions,normals,indices})};
 }
 
-function buildLibraries(){
+export function buildLibraries(){
  const libs={};function add(game,name,fn){const g=makeGeometry();fn(g);(libs[game]??={})[name]=g.finish();}
  const car='car-parking-3d',cargo='cargo-crane-3d',maze='maze-3d';
  add(car,'study-detail',g=>g.profile([[0,.84,.90,.14],[.08,.94,.96,.14],[.25,1,1,.14],[.52,1,1,.13],[.78,.96,.98,.15],[.92,.88,.94,.17],[1,.80,.88,.18]]));
@@ -60,9 +60,9 @@ function encodeGlb(lib){
  const doc={asset:{version:'2.0',generator:'StudyVerse original rigid component library'},buffers:[{byteLength:offset}],bufferViews:views,accessors,meshes,nodes,scenes:[{nodes:nodes.map((_,i)=>i)}],scene:0};const json=JSON.stringify(doc),len=(json.length+3)&~3,total=28+len+offset,out=new Uint8Array(total),dv=new DataView(out.buffer);dv.setUint32(0,0x46546c67,true);dv.setUint32(4,2,true);dv.setUint32(8,total,true);dv.setUint32(12,len,true);dv.setUint32(16,0x4e4f534a,true);out.fill(32,20,20+len);for(let i=0;i<json.length;i++)out[20+i]=json.charCodeAt(i);dv.setUint32(20+len,offset,true);dv.setUint32(24+len,0x004e4942,true);let at=28+len;for(const chunk of chunks){out.set(chunk,at);at+=chunk.length;}return out;
 }
 
-function encodeSurface(kind){
+export function encodeSurface(kind){
  const size=256,count=65,offset=16+4*size*size,out=new Uint8Array(offset+count*4),d=new DataView(out.buffer);d.setUint32(0,0x32505653,true);d.setUint32(4,size,true);d.setUint32(8,count,true);d.setUint32(12,out.length,true);
  for(let layer=0;layer<4;layer++)for(let y=0;y<size;y++)for(let x=0;x<size;x++){const u=x/size*Math.PI*2,v=y/size*Math.PI*2,seed=(Math.imul(x+1,73856093)^Math.imul(y+1,19349663)^Math.imul(layer+1+kind*4,83492791))>>>0,noise=((seed^(seed>>>13))&255)/255-.5;let grain=0;if(layer===0)grain=kind===2?25*Math.sin(u*24)*Math.sin(v*24)+12*noise:12*Math.sin(u*17+v*9)+20*noise;else if(layer===1)grain=kind===1?42*Math.cos(u*14)+8*Math.sin(v*30):12*Math.sin(u*3+v*2)+8*noise;else if(layer===2)grain=24*Math.sin(u*21)*Math.cos(v*12)+26*noise;else grain=31*Math.sin(u*5+Math.sin(v*3))*Math.cos(v*7)+18*Math.cos(u*13-v*11)+35*noise;out[16+layer*size*size+y*size+x]=Math.round(Math.max(0,Math.min(255,128+grain)));}
  for(let i=0;i<count;i++){const t=i/(count-1);d.setFloat32(offset+i*4,t*t*(3-2*t),true);}return out;
 }
-let i=0;for(const [name,lib] of Object.entries(buildLibraries())){const dir=new URL('../standard-study-games/'+name+'/assets/',import.meta.url);await mkdir(dir,{recursive:true});await writeFile(new URL('study-model.glb',dir),encodeGlb(lib));await writeFile(new URL('study-surface.bin',dir),encodeSurface(i++));}
+if(process.argv[1]&&new URL('file://'+process.argv[1]).href===import.meta.url)for(const [name,lib] of Object.entries(buildLibraries()).filter(([name])=>name==='maze-3d')){const dir=new URL('../standard-study-games/'+name+'/assets/',import.meta.url);await mkdir(dir,{recursive:true});await writeFile(new URL('study-model.glb',dir),encodeGlb(lib));await writeFile(new URL('study-surface.bin',dir),encodeSurface(2));}

@@ -26,6 +26,7 @@ function announce(message,kind='normal',brief=''){
 let dialog,exitPending=false;
 const lot=createParkingLot({
   bays:byId('bays'),canvas:byId('world'),scroller:byId('lot-viewport'),
+  onGraphics(ready,message){releaseAll();if(!ready)announce(message,'error','Graphics paused');else if(item&&!finished)announce('Graphics ready. Continue driving.');refreshControls();},
   onAssist(index){releaseAll();announce('Assisted driving toward Bay '+index+'. Park still requires your confirmation.');},
   onCollision(){
     releaseAll();
@@ -110,6 +111,7 @@ async function start(nextSession){
   try{
     const loaded=await nextSession.load();
     if(session!==nextSession)return;
+    const ready=await lot.prepare();if(session!==nextSession)return;if(!ready){busy=false;announce('Required graphics could not be prepared. Re-import the complete game or exit.','error','Graphics unavailable');refreshControls();return;}
     item=loaded;finished=false;busy=false;
     setDialogItem(loaded);
     lot.mount(loaded.options);
@@ -193,4 +195,4 @@ window.addEventListener('pageshow',event=>{if(event.persisted&&!document.hidden&
 
 const sdk=window.GameSDK?.module;
 if(sdk)void start(createModuleSession(sdk));
-else showSampleFallback('StudyVerse Module SDK is not available here. Start a sample drive or open private Module Preview.');
+else showSampleFallback('Use StudyVerse IDE Live Test for sample driving without grades.');

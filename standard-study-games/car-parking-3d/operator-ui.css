@@ -34,3 +34,19 @@
 @media(prefers-reduced-motion:reduce){.game-shell *{transition:none!important;animation:none!important}}
 
 .game-shell .joystick-wrap .input-mode{min-height:44px;padding:4px 7px;font-size:11px}.game-shell .hud-actions .camera-mode{padding:5px 7px;font-size:11px}.game-shell .joystick-wrap .steering-wheel{width:var(--joy-size)}
+
+/* Asset-first automotive controls; values and button states stay live. */
+.game-shell.graphics-ready .joystick{background:transparent var(--operator-art) no-repeat 0 0/100% 1000%;border:0;box-shadow:none}
+.game-shell.graphics-ready .joystick-thumb{background:transparent var(--operator-art) no-repeat 0 11.111111%/100% 1000%;border:0;box-shadow:none}
+.game-shell.graphics-ready .steering-wheel{background:transparent;border:0}
+.game-shell.graphics-ready #wheel-rim{width:100%;height:100%;border:0;background:transparent var(--operator-art) no-repeat 0 22.222222%/100% 1000%;box-shadow:none;color:transparent}
+.game-shell.graphics-ready #wheel-rim span{visibility:hidden}
+.game-shell.graphics-ready .pedals button{background:#263740;padding:4px 5px;min-width:49px;min-height:59px;color:#edf4f5}
+.game-shell.graphics-ready .pedals button::before{content:"";display:block;width:24px;height:24px;margin:0 auto 3px;background:var(--operator-art) no-repeat 0 33.333333%/100% 1000%;pointer-events:none}
+.game-shell.graphics-ready .pedals button.is-held{background:#395d6b;border-color:#c0dee3}
+.game-shell .drive-status{background:#101c23;border-color:#778c99}.game-shell .instrument strong{font-size:19px}.game-shell .speed-readout strong{font-size:23px}.game-shell .drive-state{font-size:11px}.game-shell .park-button:not(:disabled){background:#286c50;border-color:#b8e4ca}
+.game-shell .bay-target{border-radius:6px;background:#192932e8;box-shadow:none;color:#f2ead9}.game-shell .bay-target.is-ready{background:#275d49}.game-shell .bay-target.is-near:not(.is-ready){background:#68562f}
+.game-shell .graphics-notice{position:absolute;z-index:6;left:50%;top:42%;transform:translate(-50%,-50%);width:min(84%,310px);padding:14px;border:1px solid #849aa6;border-radius:10px;background:#14242e;color:#e5eef3;text-align:center;font:650 13px/1.5 system-ui;pointer-events:none}
+.game-shell.graphics-unavailable .game-controls,.game-shell.graphics-unavailable .bay-targets{visibility:hidden;pointer-events:none}
+.game-shell.graphics-ready #camera-mode::before{content:"";display:inline-block;width:15px;height:15px;vertical-align:middle;margin-right:3px;background:var(--operator-art) no-repeat 0 77.777778%/100% 1000%}
+@media(max-width:360px){.game-shell .instrument strong{font-size:15px}.game-shell .speed-readout strong{font-size:19px}.game-shell.graphics-ready #camera-mode::before{display:none}}

@@ -2,8 +2,8 @@ import {createWorldView} from './world-view.js';
 import {blend,reducedMotion} from './visual-motion.js';
 import {drawYardSurface,drawYardEdges} from './yard-surface.js';
 
-export function createCargoScene(canvas){
-  const view=createWorldView(canvas);
+export function createCargoScene(canvas,onAvailability){
+  const view=createWorldView(canvas,onAvailability);
   const containerColors=[['#e3a35e','#9b603b','#c88349'],['#83b8e5','#3e6f9b','#649bc6'],['#a4cdb0','#497862','#76aa86']];
   let camera=null;const lifts=new Map();
   function draw({yard,run,target,pairs,cell,dt=0}){
@@ -19,6 +19,7 @@ export function createCargoScene(canvas){
       view.shadow(p.x,p.y,.74,.74);
       const colors=containerColors[i%containerColors.length];view.model(p.x,p.y,z,.69,.69,.43,colors,'study-detail',1);
       view.model(p.x,p.y,z+.43,.63,.63,.025,colors,'container-roof',1);
+      for(const side of [-1,1])view.model(p.x+side*.16,p.y+.345,z+.025,.29,.018,.35,colors,'door',1);
       for(const side of [-1,1])view.model(p.x+side*.22,p.y+.35,z+.04,.045,.026,.35,['#b7c0bd','#52626a','#819095'],'lock-bar',2);
       view.label(p.x,p.y,z+.47,'C'+c.number);
     }
@@ -37,9 +38,9 @@ export function createCargoScene(canvas){
     view.model(x,y-.43,1.22,1.1,.15,.15,steel,'gantry-beam',0);
     view.model(x,y+.43,1.22,1.1,.15,.15,steel,'gantry-beam',0);
     view.model(x,y,1.22,.19,.94,.14,steel,'gantry-beam',0);
-    const cableColors=['#a9b6b8','#52626a','#79868e'];const top=1.22,lower=Math.min(1.16,hookHeight);for(const dx of [-.16,.16])view.box(x+dx,y,lower,.025,.025,top-lower,cableColors);
+    const cableColors=['#a9b6b8','#52626a','#79868e'];const top=1.22,lower=Math.min(1.16,hookHeight);view.model(x,y,1.34,.36,.29,.13,steel,'trolley',0);for(const dx of [-.16,.16])view.model(x+dx,y,lower,.025,.025,top-lower,cableColors,'cable',2);
     view.model(x,y,lower,.48,.42,.07,steel,'spreader',0);
     view.end();
   }
-  draw.resetMotion=()=>{camera=null;lifts.clear();};draw.dispose=()=>{lifts.clear();view.dispose();};return draw;
+  draw.resetMotion=()=>{camera=null;lifts.clear();};draw.prepare=view.prepare;draw.ready=view.ready;draw.dispose=()=>{lifts.clear();view.dispose();};return draw;
 }

@@ -1,186 +1,90 @@
-// Standalone WebGL2 renderer. The original Canvas2D canvas is retained as an overlay/fallback.
-// World axes: x east, y south, z up. No SDK or gameplay state enters this module.
-import {createStudyAssetSource} from './study-assets.js';
+// Asset-only WebGL 2; one geometry allocation per resident model and one reusable instance buffer.
+import {createLifecycle,attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
+import {loadStudyAssets,sampleMotion} from './study-assets.js';
 import {createGraphicsControl,createGpuTimer,frustum,PRESETS} from './graphics-quality.js';
-const VERTEX_BOX=`#version 300 es
+const VS=`#version 300 es
 precision highp float;
-layout(location=0) in vec3 position;
-layout(location=1) in vec3 normal;
-layout(location=2) in float face;
-layout(location=3) in vec3 origin;
-layout(location=4) in vec3 size;
-layout(location=5) in vec2 rotation;
-layout(location=6) in vec3 topColor;
-layout(location=7) in vec3 northColor;
-layout(location=8) in vec3 eastColor;
-layout(location=9) in vec3 southColor;
-layout(location=10) in vec3 westColor;
+layout(location=0) in vec3 pos;layout(location=1) in vec3 normal;
+layout(location=2) in vec3 origin;layout(location=3) in vec3 size;
+layout(location=4) in vec2 turn;layout(location=5) in vec3 topColor;
+layout(location=6) in vec3 northColor;layout(location=7) in vec3 eastColor;
+layout(location=8) in vec3 southColor;layout(location=9) in vec3 westColor;
+layout(location=10) in vec4 params;
 uniform mat4 vp;
-out vec3 color;
-out vec3 n;
-out vec3 local;
+out vec3 n,local,world;out vec2 uv;flat out vec4 surface;flat out vec3 paint;
 void main(){
- vec3 q=position*size;
- mat2 turn=mat2(rotation.x,rotation.y,-rotation.y,rotation.x);
- q.xy=turn*q.xy; vec3 nn=normalize(normal/max(size,vec3(.0001)));n=vec3(turn*nn.xy,nn.z);local=position;
- color=face<.5?topColor:face<1.5?northColor:face<2.5?eastColor:face<3.5?southColor:westColor;
- gl_Position=vp*vec4(origin+q,1.);
+ vec3 q=pos*size;vec3 nn=normal/max(size,vec3(.0001));
+ float s=sin(params.z),c=cos(params.z);mat2 spin=mat2(c,s,-s,c);
+ q.yz=spin*(q.yz-vec2(0.,size.z*.5))+vec2(0.,size.z*.5);nn.yz=spin*nn.yz;
+ mat2 rot=mat2(turn.x,turn.y,-turn.y,turn.x);q.xy=rot*q.xy;nn.xy=rot*nn.xy;
+ n=nn;local=pos;world=origin+q;
+ vec3 a=abs(normal);paint=a.z>=max(a.x,a.y)?topColor:a.x>a.y?(normal.x>0.?eastColor:westColor):(normal.y>0.?southColor:northColor);
+ uv=(a.z>max(a.x,a.y)?pos.xy:a.x>a.y?pos.yz:pos.xz)*clamp(max(size.x,size.y)*.06,1.,64.);
+ surface=params;gl_Position=vp*vec4(world,1.);
 }`;
-const VERTEX_POLY=`#version 300 es
+const FS=`#version 300 es
 precision highp float;
-layout(location=0) in vec3 position;
-layout(location=1) in vec4 rgba;
-uniform mat4 vp;
-out vec4 color;
-void main(){color=rgba;gl_Position=vp*vec4(position,1.);}`;
-const FRAGMENT_BOX=`#version 300 es
-precision highp float;
-in vec3 color;
-in vec3 n;
-in vec3 local;
-uniform highp sampler2DArray surfaceMap;
-uniform float materialLayer;
-uniform float surfaceStrength;
+in vec3 n,local,world;in vec2 uv;flat in vec4 surface;flat in vec3 paint;
+uniform highp sampler2DArray detailMap;uniform float strength;uniform vec3 eye;
 out vec4 frag;
 void main(){
- float light=.84+.16*max(0.,dot(normalize(n),normalize(vec3(-.4,-.6,1.))));
- vec3 a=abs(normalize(n));vec2 uv=(a.z>max(a.x,a.y)?local.xy:a.x>a.y?local.yz:local.xz)*2.;float detail=surfaceStrength>0.? (texture(surfaceMap,vec3(uv,materialLayer)).r-.5)*surfaceStrength:0.;
- frag=vec4(color*light*(1.+detail),1.);
+ if(surface.y<1.){float d=length(local.xy*2.);float a=1.-smoothstep(.22,1.,d);frag=vec4(paint,surface.y*a);return;}
+ if(surface.w>.5){frag=vec4(paint,1.);return;}
+ vec3 N=normalize(n),L=normalize(vec3(-.38,-.54,.78)),V=normalize(eye-world);
+ float diffuse=max(dot(N,L),0.),spec=pow(max(dot(N,normalize(L+V)),0.),surface.x==0.?42.:15.);
+ float grain=strength>0.?(texture(detailMap,vec3(uv,surface.x)).r-.5)*strength:0.;
+ vec3 lit=paint*(.57+.43*diffuse)*(1.+grain)+vec3(.92,.91,.85)*spec*(surface.x==0.?.19:surface.x==2.?.10:.025);
+ frag=vec4(lit,1.);
 }`;
-const FRAGMENT_POLY=`#version 300 es
-precision highp float;
-in vec4 color;
-out vec4 frag;
-void main(){frag=color;}`;
-const FACES=[
- {n:[0,0,1],points:[[-.5,-.5,1],[.5,-.5,1],[.5,.5,1],[-.5,.5,1]]},
- {n:[0,-1,0],points:[[-.5,-.5,0],[.5,-.5,0],[.5,-.5,1],[-.5,-.5,1]]},
- {n:[1,0,0],points:[[.5,-.5,0],[.5,.5,0],[.5,.5,1],[.5,-.5,1]]},
- {n:[0,1,0],points:[[.5,.5,0],[-.5,.5,0],[-.5,.5,1],[.5,.5,1]]},
- {n:[-1,0,0],points:[[-.5,.5,0],[-.5,-.5,0],[-.5,-.5,1],[-.5,.5,1]]},
- {n:[0,0,-1],points:[[-.5,-.5,0],[-.5,.5,0],[.5,.5,0],[.5,-.5,0]]}
-];
-const cube=new Float32Array(FACES.flatMap(({n,points},i)=>[0,1,2,0,2,3].flatMap(k=>[...points[k],...n,i===5?0:i])));
-const colors=new Map();
-function rgba(value){
- if(colors.has(value))return colors.get(value);
- let r=1,g=1,b=1,a=1;
- if(typeof value==='string'&&/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value)){r=parseInt(value.slice(1,3),16)/255;g=parseInt(value.slice(3,5),16)/255;b=parseInt(value.slice(5,7),16)/255;if(value.length===9)a=parseInt(value.slice(7,9),16)/255;}
- else if(typeof value==='string'&&value.startsWith('rgba(')){const v=value.slice(5,-1).split(',').map(Number);if(v.length===4&&v.every(Number.isFinite)){r=v[0]/255;g=v[1]/255;b=v[2]/255;a=v[3];}}
- const c=[r,g,b,a];if(colors.size<256)colors.set(value,c);return c;
-}
-function shader(gl,kind,source){const s=gl.createShader(kind);if(!s)throw Error('Graphics shader unavailable.');gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){gl.deleteShader(s);throw Error('Graphics shader unavailable.');}return s;}
-function program(gl,vertex,fragment){
- let a,b,p;try{a=shader(gl,gl.VERTEX_SHADER,vertex);b=shader(gl,gl.FRAGMENT_SHADER,fragment);p=gl.createProgram();if(!p)throw Error('Graphics program unavailable.');gl.attachShader(p,a);gl.attachShader(p,b);gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('Graphics program unavailable.');return p;}
- catch(e){if(p)gl.deleteProgram(p);throw e;}finally{if(a)gl.deleteShader(a);if(b)gl.deleteShader(b);}
-}
-function makeBackend(gl){
- const handles=[];let closed=false;const timer=createGpuTimer(gl);
- function release(h){const i=handles.findIndex(e=>e[0]===h);if(i<0)return;const [,del]=handles.splice(i,1)[0];try{del(h);}catch{}}
- function own(h,del){if(!h)throw Error('Graphics allocation unavailable.');handles.push([h,del]);return h;}
- function dispose(lost=false){if(closed)return;closed=true;timer.dispose(lost);if(!lost)for(const [h,del] of handles.reverse())try{del(h);}catch{}handles.length=0;}
+const STRIDE=27,MAX=16384,colors=new Map();
+function rgb(v){let c=colors.get(v);if(c)return c;c=typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v)?[parseInt(v.slice(1,3),16)/255,parseInt(v.slice(3,5),16)/255,parseInt(v.slice(5,7),16)/255]:[1,1,1];if(colors.size<256)colors.set(v,c);return c;}
+function diagnostic(code,stage,severity='error',metrics){reportGraphicsDiagnostic({code,stage,severity,rendererKind:'webgl2',...(metrics?{metrics}:{})});}
+function check(gl,stage){const e=gl.getError();if(e===gl.NO_ERROR)return;diagnostic([1280,1281,1282,1285,1286,37442].includes(e)?e:'unknown_error',stage);throw Error('Graphics operation unavailable.');}
+function program(gl){let v,f,p;function compile(type,s){const x=gl.createShader(type);if(!x)throw Error('Graphics shader unavailable.');gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS)){gl.deleteShader(x);diagnostic('shader_compile_failed','compile');throw Error('Graphics shader unavailable.');}return x}try{v=compile(gl.VERTEX_SHADER,VS);f=compile(gl.FRAGMENT_SHADER,FS);p=gl.createProgram();if(!p)throw Error('Graphics program unavailable.');gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('Graphics program unavailable.');return p;}catch(e){if(p)gl.deleteProgram(p);throw e;}finally{if(v)gl.deleteShader(v);if(f)gl.deleteShader(f);}}
+function backend(gl,assets){
+ const owned=new Map(),groups=new Map(),blocked=new Set(),timer=createGpuTimer(gl);let closed=false,frame=0,highUploads=0,quality=PRESETS.Auto,clip,stats,meshBytes=0,instanceBytes=0,textureBytes=4,p,neutral,texture,textureOn=false;
+ function own(h,fn){if(!h)throw Error('Graphics resource unavailable.');owned.set(h,fn);return h}
+ function release(h){const fn=owned.get(h);if(fn){owned.delete(h);try{fn(h)}catch{}}}
+ function dispose(lost=false){if(closed)return;closed=true;timer.dispose(lost);if(!lost)for(const h of [...owned.keys()].reverse())release(h);owned.clear();groups.clear();}
  const buffer=()=>own(gl.createBuffer(),h=>gl.deleteBuffer(h)),vao=()=>own(gl.createVertexArray(),h=>gl.deleteVertexArray(h));
- const attrib=(location,size,stride,offset,divisor=0)=>{gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,stride,offset);if(divisor)gl.vertexAttribDivisor(location,divisor);};
+ function attrib(loc,size,stride,offset,divisor=0){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,stride,offset);if(divisor)gl.vertexAttribDivisor(loc,divisor)}
+ function makeTexture(size,pixels){const t=own(gl.createTexture(),h=>gl.deleteTexture(h));const alignment=gl.getParameter(gl.UNPACK_ALIGNMENT);try{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.R8,size,size,4,0,gl.RED,gl.UNSIGNED_BYTE,pixels);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,size>1?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);if(size>1)gl.generateMipmap(gl.TEXTURE_2D_ARRAY);check(gl,'upload');return t;}catch(e){release(t);throw e;}finally{gl.pixelStorei(gl.UNPACK_ALIGNMENT,alignment);}}
+ // Separate opaque/transparent instance groups borrow the same resident geometry.
+ const geometry=new Map();
+ function mesh(name,model){let g=geometry.get(name);if(g)return g;let v,i;try{v=buffer();i=buffer();gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,model.vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.indices,gl.STATIC_DRAW);check(gl,'upload');g={v,i,count:model.indices.length,bytes:model.vertices.byteLength+model.indices.byteLength,refs:0};geometry.set(name,g);meshBytes+=g.bytes;return g;}catch(e){release(v);release(i);throw e;}finally{gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null)}}
+ function allocate(name,modelKey,model){let a,b,g;try{g=mesh(modelKey,model);a=vao();b=buffer();gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,g.v);attrib(0,3,24,0);attrib(1,3,24,12);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.i);gl.bindBuffer(gl.ARRAY_BUFFER,b);attrib(2,3,STRIDE*4,0,1);attrib(3,3,STRIDE*4,12,1);attrib(4,2,STRIDE*4,24,1);for(let k=0;k<5;k++)attrib(5+k,3,STRIDE*4,32+k*12,1);attrib(10,4,STRIDE*4,92,1);check(gl,'upload');const batch={name,modelKey,a,b,count:g.count,capacity:0,data:new Float32Array(STRIDE*16),used:0,last:frame,alpha:name.startsWith('alpha:')};g.refs++;groups.set(name,batch);return batch;}catch(e){release(a);release(b);if(g&&!g.refs){geometry.delete(modelKey);meshBytes-=g.bytes;release(g.i);release(g.v)}throw e;}finally{gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null)}}
+ function evict(name,g){release(g.a);release(g.b);groups.delete(name);instanceBytes-=g.capacity;const m=geometry.get(g.modelKey);if(m&&!--m.refs){geometry.delete(g.modelKey);meshBytes-=m.bytes;release(m.i);release(m.v)}}
+ function acquire(name,projected,alpha){const key=(alpha?'alpha:':'')+name,detailed=!alpha&&quality.mode!=='Low'&&projected>=quality.lod&&assets.high[name]&&!blocked.has(name);let g;if(detailed){const hi='high:'+name;g=groups.get(hi);if(!g&&highUploads<2){highUploads++;try{g=allocate(hi,hi,assets.high[name]);}catch(e){if(gl.isContextLost())throw e;blocked.add(name);}}if(g)return g;}if(assets.high[name])stats.lod++;g=groups.get(key);if(!g){if(!assets.base[name])throw Error('Required model unavailable.');g=allocate(key,name,assets.base[name]);}return g;}
  try{
-  const boxProgram=own(program(gl,VERTEX_BOX,FRAGMENT_BOX),h=>gl.deleteProgram(h)),polyProgram=own(program(gl,VERTEX_POLY,FRAGMENT_POLY),h=>gl.deleteProgram(h));
-  const boxVp=gl.getUniformLocation(boxProgram,'vp'),polyVp=gl.getUniformLocation(polyProgram,'vp'),mapLoc=gl.getUniformLocation(boxProgram,'surfaceMap'),strengthLoc=gl.getUniformLocation(boxProgram,'surfaceStrength'),layerLoc=gl.getUniformLocation(boxProgram,'materialLayer');
-  const boxVao=vao(),base=buffer(),instances=buffer(),polyVao=vao(),polys=buffer();
-  function configureTexture(handle){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,handle);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);}
-  const neutralTexture=own(gl.createTexture(),h=>gl.deleteTexture(h));let texture=neutralTexture;configureTexture(neutralTexture);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.R8,1,1,4,0,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,128]));
-  gl.bindVertexArray(boxVao);gl.bindBuffer(gl.ARRAY_BUFFER,base);gl.bufferData(gl.ARRAY_BUFFER,cube,gl.STATIC_DRAW);
-  attrib(0,3,28,0);attrib(1,3,28,12);attrib(2,1,28,24);
-  gl.bindBuffer(gl.ARRAY_BUFFER,instances);attrib(3,3,92,0,1);attrib(4,3,92,12,1);attrib(5,2,92,24,1);
-  for(let i=0;i<5;i++)attrib(6+i,3,92,32+i*12,1);
-  gl.bindVertexArray(polyVao);gl.bindBuffer(gl.ARRAY_BUFFER,polys);attrib(0,3,28,0);attrib(1,4,28,12);
-  gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
-  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);
-  if(gl.getError()!==gl.NO_ERROR)throw Error('Graphics initialization unavailable.');
-  let matrix=null,boxData=new Float32Array(23*256),meshGroups=new Map(),blocked=new Set(),assetState=null,detailReady=false,textureWanted=false,textureBytes=4,meshBytes=0,frameNo=0,uploads=0,quality=PRESETS.Auto,clip=null,stats=null,opaque=new Float32Array(7*2048),alpha=new Float32Array(7*512),bi=0,oi=0,ai=0,boxCapacity=0,polyCapacity=0;
-  function grow(array,needed){if(needed<=array.length)return array;let size=array.length;while(size<needed)size*=2;const next=new Float32Array(size);next.set(array);return next;}
-  function upload(data,used,isBox){
-   if(!used)return;const needed=used*4,capacity=isBox?boxCapacity:polyCapacity;
-   if(needed>capacity){let size=Math.max(4096,capacity);while(size<needed)size*=2;gl.bufferData(gl.ARRAY_BUFFER,size,gl.DYNAMIC_DRAW);if(isBox)boxCapacity=size;else polyCapacity=size;}
-   gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,used);
-  }
-  function evict(name,group){meshGroups.delete(name);meshBytes-=group.bytes;release(group.vao);release(group.vertex);release(group.index);}
-  function syncAssets(next){if(next===assetState)return;if(next?.model!==assetState?.model)blocked.clear();if(next?.surface!==assetState?.surface)textureWanted=false;assetState=next;}
-  function updateTexture(){
-   const surface=assetState?.surface,wanted=Boolean(quality.texture&&surface);if(wanted===textureWanted)return;textureWanted=wanted;detailReady=false;
-   // Release the complete detailed allocation, including all mip levels.
-   if(texture!==neutralTexture)release(texture);texture=neutralTexture;textureBytes=4;
-   if(!wanted)return;
-   let handle;
-   try{handle=own(gl.createTexture(),h=>gl.deleteTexture(h));configureTexture(handle);const {size,pixels}=surface;gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.R8,size,size,4,0,gl.RED,gl.UNSIGNED_BYTE,pixels);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);if(gl.getError()!==gl.NO_ERROR)throw Error('Optional texture unavailable.');texture=handle;detailReady=true;textureBytes=4+Math.ceil(pixels.byteLength*4/3);}
-   catch{release(handle);texture=neutralTexture;detailReady=false;}
-  }
-  function acquire(name){
-   let group=meshGroups.get(name);if(group)return group;
-   const model=assetState?.model?.[name];if(!model||blocked.has(name)||uploads>=2)return null;
-   const bytes=model.vertices.byteLength+model.indices.byteLength;if(meshBytes+bytes>2*1024*1024)return null;
-   uploads++;let v,b,i;
-   try{v=vao();b=buffer();i=buffer();gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,model.vertices,gl.STATIC_DRAW);attrib(0,3,28,0);attrib(1,3,28,12);attrib(2,1,28,24);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.indices,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,instances);attrib(3,3,92,0,1);attrib(4,3,92,12,1);attrib(5,2,92,24,1);for(let j=0;j<5;j++)attrib(6+j,3,92,32+j*12,1);if(gl.getError()!==gl.NO_ERROR)throw Error('Optional model allocation unavailable.');group={vao:v,vertex:b,index:i,bytes,count:model.indices.length,data:new Float32Array(23*32),used:0,layer:0,last:frameNo};meshGroups.set(name,group);meshBytes+=bytes;return group;}
-   catch{release(v);release(b);release(i);blocked.add(name);return null;}finally{gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);}
-  }
-  function box(x,y,z,w,d,h,palette,angle=0,asset=false,material=0){
-   if(![x,y,z,w,d,h,angle].every(Number.isFinite)||w<=0||d<=0||h<=0)return;
-   const radius=Math.hypot(w,d,h)*.5,cz=z+h*.5;if(!clip.sphere(x,y,cz,radius)){stats.culled++;return;}
-   const projected=clip.pixels(x,y,cz,radius,gl.drawingBufferHeight),name=asset===true?'study-detail':asset;
-   // Approximate screen-size LOD: distant detail falls back to the original unit mesh.
-   const detailed=asset&&projected>=quality.lod;const group=detailed?acquire(name):null;if(asset&&!group)stats.lod++;if(group)group.last=frameNo;
-   let at=group?group.used:bi,data=group?group.data:boxData;data=grow(data,at+23);data.set([x,y,z,w,d,h,Math.cos(angle),Math.sin(angle)],at);
-   const top=palette[0],side=palette[1]||top,other=palette[2]||side;
-   const face=palette.length>=5?palette:[top,side,other,side,other];
-   for(let i=0;i<5;i++){const c=rgba(face[i]);data.set(c.slice(0,3),at+8+i*3);}if(group){group.data=data;group.used+=23;group.layer=Math.max(0,Math.min(3,material|0));}else{boxData=data;bi+=23;}
-  }
-  function polygon(points,color){
-   if(points.length<3)return;if(!clip.polygon(points)){stats.culled++;return;}const c=rgba(color),transparent=c[3]<1,needed=(points.length-2)*21;
-   let dst=transparent?alpha:opaque,at=transparent?ai:oi;dst=grow(dst,at+needed);
-   for(let j=1;j<points.length-1;j++)for(const p of [points[0],points[j],points[j+1]]){dst.set(p,at);dst.set(c,at+3);at+=7;}
-   if(transparent){alpha=dst;ai=at;}else{opaque=dst;oi=at;}
-  }
-  function drawPoly(data,used,transparent=false){
-   if(!used)return;gl.useProgram(polyProgram);gl.uniformMatrix4fv(polyVp,false,matrix);gl.bindVertexArray(polyVao);gl.bindBuffer(gl.ARRAY_BUFFER,polys);upload(data,used,false);
-   if(transparent){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);}
-   gl.drawArrays(gl.TRIANGLES,0,used/7);stats.draws++;stats.triangles+=used/21;
-   if(transparent){gl.depthMask(true);gl.disable(gl.BLEND);}
-  }
-  return {syncAssets,begin(vp,background,settings){matrix=vp;quality=settings;clip=frustum(vp);frameNo++;uploads=0;const newGpuMs=timer.poll();stats={draws:0,triangles:0,culled:0,lod:0,newGpuMs};bi=oi=ai=0;for(const [name,group] of meshGroups){if(frameNo-group.last>180)evict(name,group);else group.used=0;}updateTexture();timer.start();const c=rgba(background);gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clearColor(c[0],c[1],c[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);},box,polygon,
-   end(){
-    drawPoly(opaque,oi);
-    // Ground shadows blend before solid models; depth testing still clips overlaps.
-    drawPoly(alpha,ai,true);
-    if(bi||meshGroups.size){gl.useProgram(boxProgram);gl.uniformMatrix4fv(boxVp,false,matrix);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.uniform1i(mapLoc,0);gl.uniform1f(strengthLoc,detailReady?.24:0);gl.uniform1f(layerLoc,0);
-     if(bi){gl.bindVertexArray(boxVao);gl.bindBuffer(gl.ARRAY_BUFFER,instances);upload(boxData,bi,true);gl.drawArraysInstanced(gl.TRIANGLES,0,36,bi/23);stats.draws++;stats.triangles+=12*bi/23;}
-     for(const group of meshGroups.values())if(group.used){gl.uniform1f(layerLoc,group.layer);gl.bindVertexArray(group.vao);gl.bindBuffer(gl.ARRAY_BUFFER,instances);upload(group.data,group.used,true);gl.drawElementsInstanced(gl.TRIANGLES,group.count,gl.UNSIGNED_SHORT,0,group.used/23);stats.draws++;stats.triangles+=group.count/3*group.used/23;}
-    }
-    gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);timer.end();return {...stats,gpuMs:timer.value(),resident:meshGroups.size,assetBytes:meshBytes+textureBytes};
-   },dispose};
- }catch(e){dispose();throw e;}
-}
-export function createGpuView(overlay){
- const assets=createStudyAssetSource(),graphics=createGraphicsControl();let settings=PRESETS.Auto,canvas=null,gl=null,backend=null,closed=false,failed=false,reported=false;
- function remove(){if(canvas){canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',restored);canvas.remove();canvas=null;}}
- function hide(){if(canvas)canvas.style.display='none';}
- function lost(e){e.preventDefault();backend?.dispose(true);backend=null;hide();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
- function restored(){if(closed||failed||!gl)return;try{backend=makeBackend(gl);reported=false;}catch{fail();}}
- function fail(){if(failed)return;failed=true;assets.dispose();backend?.dispose(Boolean(gl?.isContextLost?.()));backend=null;hide();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
- try{
-  if(!overlay.parentNode)throw Error('Missing graphics surface.');
-  canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');
-  Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',display:'none',pointerEvents:'none'});
-  // Insert below the original canvas; it remains the label layer and software fallback.
-  overlay.parentNode.insertBefore(canvas,overlay);
-  gl=canvas.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'});
-  if(!gl||typeof gl.drawArraysInstanced!=='function')throw Error('WebGL2 unavailable.');
-  backend=makeBackend(gl);canvas.addEventListener('webglcontextlost',lost);canvas.addEventListener('webglcontextrestored',restored);
- }catch{failed=true;backend?.dispose();backend=null;remove();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
- function begin(matrix,background){
-  if(closed)return false;settings=graphics.frame();if(failed||!backend||gl.isContextLost()){hide();graphics.publish({renderer:'Canvas2D'});return false;}
-  try{const w=Math.max(1,Math.round(overlay.width*settings.scale)),h=Math.max(1,Math.round(overlay.height*settings.scale));if(!overlay.width||!overlay.height)return false;if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;assets.request();backend.syncAssets(assets.view());backend.begin(matrix,background,settings);canvas.style.display='block';return true;}catch{fail();return false;}
+ p=own(program(gl),h=>gl.deleteProgram(h));neutral=makeTexture(1,new Uint8Array([128,128,128,128]));texture=neutral;const u=Object.fromEntries(['vp','eye','detailMap','strength'].map(n=>[n,gl.getUniformLocation(p,n)]));gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);check(gl,'init');
+ function begin(vp,background,settings,eye){
+  frame++;highUploads=0;quality=settings;clip=frustum(vp);stats={draws:0,triangles:0,culled:0,lod:0,newGpuMs:timer.poll()};
+  for(const [n,g] of groups){if(frame-g.last>180||quality.mode==='Low'&&n.startsWith('high:'))evict(n,g);else g.used=0;}
+  if(Boolean(settings.texture)!==textureOn){textureOn=Boolean(settings.texture);if(texture!==neutral)release(texture);texture=neutral;textureBytes=4;if(textureOn)try{texture=makeTexture(assets.size,assets.pixels);textureBytes+=Math.ceil(assets.pixels.byteLength*4/3)}catch(e){if(gl.isContextLost())throw e;}}
+  timer.start();const c=rgb(background);gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clearColor(...c,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);gl.uniformMatrix4fv(u.vp,false,vp);gl.uniform3fv(u.eye,eye);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.uniform1i(u.detailMap,0);gl.uniform1f(u.strength,texture===neutral?0:.36);
  }
- return {begin,quality:()=>settings,motion:t=>assets.motion(t),box(...a){backend?.box(...a);},polygon(...a){backend?.polygon(...a);},end(){if(!backend||gl.isContextLost()){hide();return false;}try{const stats=backend.end();if(gl.isContextLost()){hide();return false;}if(!reported){reported=true;if(gl.getError()!==gl.NO_ERROR){fail();return false;}}graphics.publish({...stats,renderer:'WebGL 2',scale:settings.scale});return true;}catch{fail();return false;}},dispose(){if(closed)return;closed=true;graphics.dispose();assets.dispose();backend?.dispose(Boolean(gl?.isContextLost?.()));backend=null;remove();}};
+ function model(x,y,z,w,d,h,palette,angle=0,name='block',material=0,options={}){
+  if(![x,y,z,w,d,h,angle].every(Number.isFinite)||w<=0||d<=0||h<=0)return;
+  const radius=Math.hypot(w,d,h)*.5;if(!clip.sphere(x,y,z+h*.5,radius)){stats.culled++;return}
+  const opacity=options.opacity??1,g=acquire(name,clip.pixels(x,y,z+h*.5,radius,gl.drawingBufferHeight),opacity<1);g.last=frame;
+  if(g.used>=STRIDE*MAX)throw Error('Scene instance budget exceeded.');
+  if(g.used+STRIDE>g.data.length){const data=new Float32Array(Math.min(STRIDE*MAX,g.data.length*2));data.set(g.data);g.data=data;}
+  const at=g.used,top=palette[0],side=palette[1]||top,other=palette[2]||side,faces=palette.length>=5?palette:[top,side,other,side,other];g.data.set([x,y,z,w,d,h,Math.cos(angle),Math.sin(angle)],at);for(let j=0;j<5;j++)g.data.set(rgb(faces[j]),at+8+j*3);g.data.set([Math.max(0,Math.min(3,material)),opacity,options.spin||0,options.unlit?1:0],at+23);g.used+=STRIDE;
+ }
+ function draw(g){if(!g.used)return;gl.bindVertexArray(g.a);gl.bindBuffer(gl.ARRAY_BUFFER,g.b);const bytes=g.used*4;if(bytes>g.capacity){let size=Math.max(4096,g.capacity);while(size<bytes)size*=2;gl.bufferData(gl.ARRAY_BUFFER,size,gl.DYNAMIC_DRAW);check(gl,'upload');instanceBytes+=size-g.capacity;g.capacity=size;}gl.bufferSubData(gl.ARRAY_BUFFER,0,g.data,0,g.used);gl.drawElementsInstanced(gl.TRIANGLES,g.count,gl.UNSIGNED_SHORT,0,g.used/STRIDE);stats.draws++;stats.triangles+=g.count/3*g.used/STRIDE;}
+ return {begin,model,end(){for(const g of groups.values())if(!g.alpha)draw(g);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);try{for(const g of groups.values())if(g.alpha)draw(g)}finally{gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);timer.end();}return {...stats,gpuMs:timer.value(),resident:geometry.size,assetBytes:meshBytes+textureBytes+instanceBytes}},dispose};
+ }catch(e){dispose(gl.isContextLost());throw e;}
 }
-// Preserve the exact Canvas2D projection for world labels and directional inputs.
+export function createGpuView(canvas,onAvailability=()=>{}){
+ const life=createLifecycle(),abort=new AbortController(),graphics=createGraphicsControl(),root=canvas.closest('main'),notice=document.createElement('div');notice.className='graphics-notice';notice.setAttribute('role','status');notice.textContent='Preparing offline graphics…';canvas.parentNode.append(notice);let settings=PRESETS.Auto,assets=null,gl=null,engine=null,closed=false,ready=false,failed=false,recovery=null,task=null,lastReport=-Infinity,limits=null;
+ function notify(state,message){ready=state;notice.hidden=state;notice.textContent=message||'';root.classList.toggle('graphics-ready',state);root.classList.toggle('graphics-unavailable',!state);onAvailability(state,message);}
+ function fail(){if(closed||failed)return;failed=true;engine?.dispose(Boolean(gl?.isContextLost()));engine=null;diagnostic('unknown_error','render');notify(false,'Graphics unavailable. Reopen the complete game or return to Study Standard.');}
+ life.add(()=>{closed=true;ready=false;abort.abort();recovery?.dispose();engine?.dispose(Boolean(gl?.isContextLost()));assets?.dispose();graphics.dispose();notice.remove();});
+ function build(){const dims=gl.getParameter(gl.MAX_VIEWPORT_DIMS),max=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);limits=[Math.min(max,dims[0]),Math.min(max,dims[1])];return backend(gl,assets);}
+ function prepare(){if(task)return task;task=(async()=>{try{assets=await loadStudyAssets(abort.signal,n=>{notice.textContent='Preparing offline graphics · '+n+'/4'});if(closed){assets.dispose();return false;}root.style.setProperty('--operator-art','url("'+assets.url+'")');gl=canvas.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'});if(!gl){diagnostic('capability_unsupported','init');throw Error('WebGL 2 unavailable.');}engine=build();recovery=attachContextLossHandler(canvas,{onLost(){if(closed)return;engine?.dispose(true);engine=null;notify(false,'Graphics paused · restoring…');},onRebuildResources(){if(!closed&&!failed)engine=build();},onRestored(){if(!closed&&!failed){lastReport=-Infinity;notify(true,'');}},onRestoreFailed(){fail();}});notify(true,'');return true;}catch(e){if(!closed)fail();return false;}})();return task}
+ function begin(vp,background,eye){if(!ready||closed||!engine||gl.isContextLost())return false;settings=graphics.frame();const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return false;try{const ratio=Math.min(1.6,window.devicePixelRatio||1)*settings.scale,scale=Math.min(ratio,Math.sqrt(2000000/(w*h)),limits[0]/w,limits[1]/h);const bw=Math.max(1,Math.floor(w*scale)),bh=Math.max(1,Math.floor(h*scale));if(canvas.width!==bw)canvas.width=bw;if(canvas.height!==bh)canvas.height=bh;engine.begin(vp,background,settings,eye);return true;}catch{fail();return false}}
+ return {prepare,ready:()=>ready,quality:()=>settings,begin,motion:t=>sampleMotion(assets?.curve,t),model(...a){if(ready)try{engine.model(...a)}catch{fail()}},end(){if(!ready||!engine)return false;try{const stats=engine.end();check(gl,'render');graphics.publish({...stats,renderer:'WebGL 2',scale:settings.scale});const now=performance.now();if(now-lastReport>=1000){lastReport=now;diagnostic('unknown_error','render','info',{reportedGpuBytes:stats.assetBytes});}return true;}catch{fail();return false;}},dispose:life.dispose};
+}
 export function orthographicMatrix(cx,cy,w,h,scale){
  const ax=2*scale/w,ay=2*scale/h,depth=1/Math.max(8,w/scale+h/scale+12);
  return new Float32Array([ax,0,0,0,0,-.76*ay,-.65*depth,0,0,.65*ay,-.76*depth,0,-cx*ax,cy*.76*ay,cy*.65*depth,1]);

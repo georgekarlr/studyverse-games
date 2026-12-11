@@ -13,7 +13,7 @@ async function start(){
   const heldKeys=new Set(),pointers=new Map(),actionPointers=new Map(),brakePointers=new Set();
   if(!session.hosted)root.querySelector('[data-ui="exit"]').hidden=true;
   const $=selector=>root.querySelector(selector);
-  const field=$('.cc-field'),scene=createCargoScene($('.world-3d')),dialog=$('.cc-dialog'),body=$('.cc-dialog-body');
+  let graphicsReady=false;const field=$('.cc-field'),scene=createCargoScene($('.world-3d'),(ready,message)=>{graphicsReady=ready;stopHold();lastTime=null;if(!ready)announce(message,'Graphics paused');else announce('Graphics ready. Continue operating.');paint();}),dialog=$('.cc-dialog'),body=$('.cc-dialog-body');
   const progress=$('.cc-progress'),status=$('.cc-status'),grab=$('[data-ui="grab"]'),send=$('[data-ui="submit"]');
   const make=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   function announce(message,brief=''){if(!message)return;setText(status,message);const notice=$('.cc-notice');setText(notice,brief);notice.hidden=!brief;}
@@ -26,15 +26,15 @@ async function start(){
     const cargo=yard.cargo.find(c=>c.id===run.holding),destination=yard.bays.find(b=>b.id===target);
     setText($('#cc-load'),cargo?'C'+cargo.number:'Empty');setText($('#cc-target'),destination?'B'+destination.number:'—');
     setText($('#cc-alignment-text'),run.submitted?'Submitted':aligned?(cargo?'Lower ready':'Lift ready'):(alignment.occupied?'Bay occupied':cargo?'Align with bay':'Align with cargo'));setTone($('#cc-alignment'),aligned?'ready':alignment.occupied?'attention':'neutral');
-    grab.disabled=run.submitted;grab.classList.toggle('cc-ready',aligned);send.disabled=run.submitted||run.holding!==null||pairs.length!==yard.cargo.length;
-    root.querySelectorAll('[data-move],[data-ui="reset"]').forEach(n=>n.disabled=run.submitted);
+    grab.disabled=run.submitted||!graphicsReady;grab.classList.toggle('cc-ready',aligned);send.disabled=!graphicsReady||run.submitted||run.holding!==null||pairs.length!==yard.cargo.length;
+    root.querySelectorAll('[data-move],[data-ui="reset"]').forEach(n=>n.disabled=run.submitted||!graphicsReady);
   }
   function fit(){
     const w=field.clientWidth||320,h=field.clientHeight||480;
     tile=Math.max(38,Math.min(90,Math.max(w/yard.width,h/(yard.height*.76))));
     paint();
   }
-  function playable(){return !run.submitted&&!dialog.open&&!document.hidden;}
+  function playable(){return graphicsReady&&!run.submitted&&!dialog.open&&!document.hidden;}
   function nudge(dx,dy){if(!playable())return;for(let i=0;i<4;i++){const msg=advanceCrane(run,dx,dy,.04);if(msg){announce(msg);break;}}brakeCrane(run);paint();}
   function act(){if(!playable())return;brakeCrane(run);const alignment=cargoAlignment(run);const message=cargoAction(run);announce(message,alignment.ready?'':alignment.occupied?'Bay occupied':'Align cargo');paint();}
   function reset(){if(!playable())return;stopHold();run=newRun(yard);scene.resetMotion();target=null;announce('Yard reset. Deliver every cargo.','Reset');paint();}
@@ -128,6 +128,7 @@ async function start(){
     }
     if(!run.submitted)requestAnimationFrame(animate);
   }
+  paint();if(!await scene.prepare())return;
   requestAnimationFrame(animate);
   announce('Use arrows or WASD to move. Press I for Manifest and keyboard controls.');fit();field.focus({preventScroll:true});
 }
