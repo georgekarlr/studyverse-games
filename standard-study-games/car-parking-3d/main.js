@@ -4,6 +4,7 @@ import {createQuestionDialog} from './question-dialog.js';
 import {createDrivingControls} from './driving-controls.js';
 import {gameplayKey,nativeActivation} from './keyboard-controls.js';
 import {setText,setTone} from './hud-view.js';
+import {reportGraphicsDiagnostic} from 'studyverse/sdk';
 
 const byId=id=>document.getElementById(id);
 const ui={
@@ -108,19 +109,24 @@ async function start(nextSession){
   ui.guide.textContent='Starting the engine…';
   announce('Getting your Multiple Choice driving challenge…');
   refreshControls();
+  let stage='question';
   try{
     const loaded=await nextSession.load();
     if(session!==nextSession)return;
-    const ready=await lot.prepare();if(session!==nextSession)return;if(!ready){busy=false;announce('Required graphics could not be prepared. Re-import the complete game or exit.','error','Graphics unavailable');refreshControls();return;}
+    stage='graphics';const ready=await lot.prepare();if(session!==nextSession)return;if(!ready){busy=false;setText(ui.drivingState,'Graphics unavailable');refreshControls();return;}
     item=loaded;finished=false;busy=false;
     setDialogItem(loaded);
     lot.mount(loaded.options);
     refreshControls();
+    if(!lot.canDrive())return;
     byId('lot-viewport').focus({preventScroll:true});
     announce('Ready! Drive using arrow keys, WASD or the circular joystick. Press I for the full question and choices.');
   }catch(error){
     if(session!==nextSession)return;
-    showSampleFallback('The Multiple Choice question could not be loaded. The sample drive uses no saved progress.');
+    if(stage==='question'){showSampleFallback('The Multiple Choice question could not be loaded. The sample drive uses no saved progress.');return;}
+    busy=false;finished=true;lockGame();setText(ui.drivingState,'Graphics unavailable');
+    const message='The parking scene could not be started. Retry launch or return to Study Standard.';
+    reportGraphicsDiagnostic({code:'unknown_error',stage:'init',severity:'fatal',safeNote:message});announce(message,'error','Graphics unavailable');
   }
 }
 async function park(){
