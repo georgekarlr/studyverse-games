@@ -1,23 +1,20 @@
-# Boss Arena 3D — Celestial Temple visual and GPU upgrade
+# Boss Arena 3D — Mobile-first native GPU renderer
 
-The StudyVerse continuous-encounter contract, five-hit question charge, Aegis, abilities, difficulty, guardian phases and host-owned grading/finish flow are unchanged.
+The continuous-encounter contract, five-hit question charge, Aegis, abilities, difficulty, guardian phases and host-owned grading/finish flow are unchanged. Hero status and hints occupy the upper-left; guardian status, study progress, Camera, Menu and Information occupy the upper-right. Controller sides and settings remain available. Information (I) explains the rules.
 
-## Interface
-Hero vitality and short contextual cues occupy the upper-left; guardian vitality, study progress, charge and Aegis indicators plus Camera, Menu and Information occupy the upper-right. The joystick and ability controls remain in their bottom corners, including the left-handed option. Contextual hints no longer cover the center. The information/menu panels are opaque; study questions and host results retain their existing design. Menu → Display includes detailed HUD, graphics quality, motion and renderer diagnostics. Information (I) explains controls and encounter rules.
+## Rendering architecture
+Original articulated hard-surface character and temple meshes remain. All opaque geometry is submitted using shared per-mesh WebGL 2 instances, rather than combined actor layouts. Each instance is 80 bytes: affine transform, color/glow and material attributes. Static visible scenery is grouped by mesh and cached until its visibility/detail list changes. Pillar obstruction and frustum rules remain; gameplay indicators and actors are not culled. Translucent shields retain their sorted blending pass, with simpler geometry at Low/Medium and simpler shading below High.
 
-## Visuals
-The temple has beveled stone shafts, perimeter bases, concentric inlays and a more natural stone/metal palette. Original shaped armor layers refine the hero and guardian mask and plates; phase colors and magical telegraphs remain distinct. The original articulated rigs remain, with adjusted locomotion bob. Medium and higher use inexpensive analytical contact shading on the floor; this is not a shadow map, physically simulated reflection or skeletal animation system.
+Meshes and their instance buffers are allocated on demand and released after 180 unused rendered frames. High-detail meshes stream through a single cancellable read and at most two optional high variants are uploaded per frame. A quality downgrade releases high variants immediately. Geometry is not duplicated into combined actor layouts. The opaque shader uses mipmapped material grain on High/Ultra and inexpensive floor markings on all tiers instead of per-pixel procedural trigonometry. Existing contact shading, articulated armor, phase colors, cues and temple geometry remain. No new renderer or external assets.
 
-## GPU budgets
-| Preset | Max backing pixels | Detail | Target render cadence |
-| --- | ---: | --- | --- |
-| Low | 700,000 | Simplified | 30 FPS |
-| Medium | 1,200,000 | Balanced | 60 FPS |
-| High | 2,000,000 | Detailed | 60 FPS |
-| Ultra | 2,500,000 | Detailed, more particles | 60 FPS |
+## Graphics presets
+| Preset | Maximum backing pixels | Resolution multiplier | Target render cadence |
+| --- | ---: | ---: | --- |
+| Low | 700,000 | 0.55 | Up to 60 FPS |
+| Medium | 1,200,000 | 0.75 | Up to 60 FPS |
+| High | 2,000,000 | 1 | Up to 60 FPS |
+| Ultra | 2,500,000 | 1 | Up to 60 FPS |
 
-These are ceilings/targets, not measured performance. Actual WebGL viewport and renderbuffer limits additionally bound resolution. Auto adapts resolution and detail using active frame timing, submission cost and fresh nonblocking GPU timing samples. Large frame gaps are excluded. Distant actors use simplified geometry and fewer cosmetic parts without removing gameplay cues. Static scenery is grouped by material and spatial sector for conservative frustum culling. Rigid layouts use a bounded cache (4/8/12/20 MiB geometry budgets); new layout assembly is limited to two per rendered frame. Existing direct mesh draws use the same native renderer when a layout is not cached. Obsolete pre-baked layout assets are removed; current geometry is assembled from source-authored components. The old single-layer material asset is removed. The four-layer R8 material array and detailed GLB retain bounded streaming and optional detail release. Mesh validators avoid collisions with the StudyVerse bundler's require alias.
+DPR is capped at 1.6 and actual viewport/renderbuffer limits also apply. Auto starts at Medium with reduced resolution, reacts to sustained pressure in roughly 0.65-second observation windows, and restores detail more slowly using fresh CPU submission/GPU timing samples. Pauses and large frame gaps are excluded from quality measurements. Simulation uses 1/60-second steps, up to six per frame, discarding accumulated time on pause; study question transitions stop remaining steps immediately. HUD values refresh at up to 20 Hz with immediate state-edge updates. Reduced motion and manual quality controls remain.
 
-Display reports recent draw calls, submitted triangles, culling, optional GPU time and a partial estimate of tracked geometry, layout and material buffer bytes, not device VRAM. Context recovery rebuilds the same renderer. Re-import the complete game to remove obsolete resources; no legacy layout reader is required.
-
-No external assets, alternative rendering engine, automated tests, CI or benchmarks were introduced. Runtime appearance and performance remain unverified.
+Menu → Display reports rendered dimensions, draw calls, submitted triangles, culled scenery, optional GPU timing, resident meshes and partial tracked GPU mesh/instance/material buffer bytes. These are not total VRAM or measured performance guarantees. Context restoration rebuilds the same renderer and keeps accepted study progress. Import the complete updated game. No automated tests, CI or benchmarks were added; actual mobile performance remains unverified.

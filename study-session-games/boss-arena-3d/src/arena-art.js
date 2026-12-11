@@ -36,33 +36,31 @@ export function createPoseBlend(){
    return {...world,...state,player:{...world.player,heading:heads.player},boss:{...world.boss,heading:heads.boss},castPose:{...cast},guardianPose:{...guardianPose}};
  }};
 }
-const VISUAL_BUDGETS=Object.freeze(Object.fromEntries(Object.entries({Low:{detail:0,particles:0,scale:.6,pixels:700000,materialStrength:0,lighting:0},Medium:{detail:1,particles:8,scale:.8,pixels:1200000,materialStrength:0,lighting:1},High:{detail:2,particles:19,scale:1,pixels:2000000,materialStrength:.19,lighting:2},Ultra:{detail:2,particles:38,scale:1,pixels:2500000,materialStrength:.25,lighting:2}}).map(([name,value])=>[name,Object.freeze(value)])));
+const VISUAL_BUDGETS=Object.freeze(Object.fromEntries(Object.entries({Low:{detail:0,particles:0,scale:.55,pixels:700000,materialStrength:0,lighting:0},Medium:{detail:1,particles:8,scale:.75,pixels:1200000,materialStrength:0,lighting:1},High:{detail:2,particles:19,scale:1,pixels:2000000,materialStrength:.19,lighting:2},Ultra:{detail:2,particles:38,scale:1,pixels:2500000,materialStrength:.25,lighting:2}}).map(([name,value])=>[name,Object.freeze(value)])));
 export function getVisualBudget(quality){return Object.hasOwn(VISUAL_BUDGETS,quality)?VISUAL_BUDGETS[quality]:VISUAL_BUDGETS.High;}
 export function renderSize(width,height,dpr,quality,resolutionScale=1,limits=null){
- const budget=getVisualBudget(quality),scale=budget.scale*clamp(Number.isFinite(resolutionScale)?resolutionScale:1,.72,1);
- const w=Math.max(1,Math.round(width*Math.min(2,Math.max(1,dpr||1))*scale)),h=Math.max(1,Math.round(height*Math.min(2,Math.max(1,dpr||1))*scale));
+ const budget=getVisualBudget(quality),scale=budget.scale*clamp(Number.isFinite(resolutionScale)?resolutionScale:1,.65,1);
+ const w=Math.max(1,Math.round(width*Math.min(1.6,Math.max(1,dpr||1))*scale)),h=Math.max(1,Math.round(height*Math.min(1.6,Math.max(1,dpr||1))*scale));
  const cap=Math.min(1,Math.sqrt(budget.pixels/(w*h)),(limits?.width||Infinity)/w,(limits?.height||Infinity)/h);
  return {w:Math.max(1,Math.floor(w*cap)),h:Math.max(1,Math.floor(h*cap))};
 }
 
-// Auto uses measured GPU duration where available and frame/submission time otherwise.
+// Fast pressure relief; slower recovery. Fresh render samples only, no paused time.
 export function createAdaptiveQuality(){
- const levels=['Low','Medium','High'];let index=1,seconds=0,frames=0,stable=0,cost=0,gpuSum=0,gpuCount=0,scale=1;
- function clear(){seconds=frames=cost=gpuSum=gpuCount=0;}
- return {observe(dt,active,submissionSeconds=0,gpuMs=null){
-  if(!active){clear();stable=0;return levels[index];}
-  if(!Number.isFinite(dt)||dt<=0)return levels[index];if(dt>.25){clear();stable=0;return levels[index];}
-  seconds+=Math.min(.25,dt);frames++;cost+=Math.max(0,Math.min(.25,Number.isFinite(submissionSeconds)?submissionSeconds:0));
-  if(Number.isFinite(gpuMs)&&gpuMs>=0){gpuSum+=gpuMs;gpuCount++;}
-  if(seconds>=1.5){
-   const mean=seconds/frames,submission=cost/frames,gpu=gpuCount?gpuSum/gpuCount:null;
-   const slow=(gpu!==null&&gpu>17.5)||mean>.028||submission>.024;
-   const fast=(gpu===null||gpu<11)&&mean<.019&&submission<.012;
-   if(slow){stable=0;if(scale>.73)scale=Math.max(.72,scale-.07);else if(index>0){index--;scale=.90;}}
-   else if(fast){stable+=seconds;if(stable>=4){if(scale<.99)scale=Math.min(1,scale+.04);else if(index<levels.length-1){index++;scale=.90;}stable=0;}}
-   else stable=0;
-   clear();
+ const levels=['Low','Medium','High'];let index=1,scale=.9,seconds=0,frames=0,cost=0,costCount=0,gpu=0,gpuCount=0,stable=0;
+ function clear(){seconds=frames=cost=costCount=gpu=gpuCount=0;}
+ return {observe(dt,active,submissionSeconds=null,gpuMs=null){
+  if(!active||!Number.isFinite(dt)||dt<=0||dt>.25){clear();stable=0;return levels[index];}
+  seconds+=dt;frames++;
+  if(Number.isFinite(submissionSeconds)&&submissionSeconds>=0){cost+=submissionSeconds;costCount++;}
+  if(Number.isFinite(gpuMs)&&gpuMs>=0){gpu+=gpuMs;gpuCount++;}
+  if(seconds>=.65){
+   const mean=seconds/frames,cpu=costCount?cost/costCount:0,g=gpuCount?gpu/gpuCount:0;
+   const slow=mean>.022||cpu>.014||g>17.5,fast=mean<.0188&&cpu<.009&&g<11&&costCount>0;
+   if(slow){stable=0;if(scale>.66)scale=Math.max(.65,scale-.10);else if(index>0){index--;scale=.9;}}
+   else if(fast){stable+=seconds;if(stable>=3.5){if(scale<.99)scale=Math.min(1,scale+.05);else if(index<2){index++;scale=.9;}stable=0;}}
+   else stable=0;clear();
   }
   return levels[index];
- },view:()=>levels[index],resolutionScale:()=>scale,reset(){index=1;scale=1;stable=0;clear();}};
+ },view:()=>levels[index],resolutionScale:()=>scale,reset(){index=1;scale=.9;stable=0;clear();}};
 }
