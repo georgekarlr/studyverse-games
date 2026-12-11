@@ -1,0 +1,28 @@
+name: Boss Arena regression checks
+on:
+  pull_request:
+    paths:
+      - 'study-session-games/boss-arena-3d/**'
+      - 'tools/*boss-arena*'
+      - 'tests/boss-arena-performance.test.mjs'
+      - '.github/workflows/boss-arena-regressions.yml'
+  push:
+    branches: [stage-1]
+    paths:
+      - 'study-session-games/boss-arena-3d/**'
+      - 'tools/*boss-arena*'
+      - 'tests/boss-arena-performance.test.mjs'
+      - '.github/workflows/boss-arena-regressions.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/boss-arena-performance.test.mjs
+      - run: node tools/generate-boss-arena-assets.mjs
+      - run: git diff --exit-code -- study-session-games/boss-arena-3d/assets study-session-games/boss-arena-3d/src/arena-scene-data.js study-session-games/boss-arena-3d/src/arena-animation-data.js
