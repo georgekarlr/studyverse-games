@@ -1,3 +1,4 @@
+import {attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
 import {fail,checkGraphics,safeArenaMessage} from '../arena-errors.js';
 import {createArenaCamera,projectLabel} from './camera.js';
 import {createTemple,dynamicScene} from './temple-scene.js';
@@ -124,13 +125,18 @@ function backend(gl,assets,staticCommands,layout){
  }catch(e){dispose();throw e;}
 }
 export async function createGpuScene({canvas,labels,layout,assets,signal,onAvailability,camera=createArenaCamera(),quality=createGraphicsQuality()}){
- let gl;try{gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true,powerPreference:'high-performance'});}catch{fail('webgl');}if(!gl)fail('webgl');
+ let gl;try{gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true,powerPreference:'high-performance'});}catch{}if(!gl){reportGraphicsDiagnostic({code:'capability_unsupported',stage:'init',severity:'error',rendererKind:'webgl2',rendererSupport:'unsupported'});fail('webgl');}
  if(gl.isContextLost())fail('context');if(signal.aborted)fail('cancelled');
- const staticCommands=createTemple(layout),nodes=new Map(),coreLabelKey=Symbol('core-label'),startLabelKey=Symbol('start-label'),towerLabelKey=Symbol('tower-label'),crystalPresentation=createCrystalPresentation(),playerPose=createPlayerPose();let engine=null,closed=false,reported=false,unavailable=false;
- function lost(e){e.preventDefault();quality.resetClock();engine?.dispose(true);engine=null;unavailable=true;for(const n of nodes.values())n.hidden=true;onAvailability(false,'3D graphics interrupted. Waiting for WebGL 2 to recover.');}
- function restored(){if(closed)return;quality.resetClock();try{engine=backend(gl,assets,staticCommands,layout);reported=false;unavailable=false;onAvailability(true,'3D graphics restored.');}catch(error){unavailable=true;onAvailability(false,safeArenaMessage(error,'render')+' Return to Study Standard.');}}
+ const staticCommands=createTemple(layout),nodes=new Map(),coreLabelKey=Symbol('core-label'),startLabelKey=Symbol('start-label'),towerLabelKey=Symbol('tower-label'),crystalPresentation=createCrystalPresentation(),playerPose=createPlayerPose();let engine=null,closed=false,reported=false,unavailable=false,lastReport=-Infinity;
  engine=backend(gl,assets,staticCommands,layout);
- canvas.addEventListener('webglcontextlost',lost,{signal});canvas.addEventListener('webglcontextrestored',restored,{signal});
+ reportGraphicsDiagnostic({code:'unknown_error',stage:'init',severity:'info',rendererKind:'webgl2',rendererSupport:'supported'});
+ const recovery=attachContextLossHandler(canvas,{
+  onLost(){if(closed)return;quality.resetClock();engine?.dispose(true);engine=null;unavailable=true;for(const n of nodes.values())n.hidden=true;onAvailability(false,'3D graphics interrupted. Waiting for WebGL 2 to recover.');},
+  onRebuildResources(){if(!closed&&!signal.aborted)engine=backend(gl,assets,staticCommands,layout);},
+  onRestored(){if(closed||signal.aborted)return;quality.resetClock();reported=false;lastReport=-Infinity;unavailable=false;onAvailability(true,'3D graphics restored.');},
+  onRestoreFailed(error){if(closed)return;unavailable=true;onAvailability(false,safeArenaMessage(error,'render')+' Return to Study Standard.');}
+ });
+ const cancelRecovery=()=>recovery.dispose();signal.addEventListener('abort',cancelRecovery,{once:true});
  function updateLabels(view,visuals,camera,w,h){
   const seen=new Set();
   function label(id,text,point,tone){
@@ -156,8 +162,9 @@ export async function createGpuScene({canvas,labels,layout,assets,signal,onAvail
    const now=performance.now(),config=quality.config(),w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),d=Math.min(1.6,window.devicePixelRatio||1,Math.sqrt(config.pixels/(w*h)))*config.scale;
    const bw=Math.max(1,Math.round(w*d)),bh=Math.max(1,Math.round(h*d));if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
    const cameraFrame=camera.frame(view,w,h),visuals=crystalPresentation.frame(view,cameraFrame.reduced);const report=engine.draw(cameraFrame,dynamicScene(view,cameraFrame.reduced,visuals,playerPose.frame(view,cameraFrame.reduced)),config);quality.sample(now,view.phase==='playing'&&!view.paused&&!document.hidden,report);if(!reported){reported=true;checkGraphics(gl,'frame');}
+   if(now-lastReport>=1000){lastReport=now;const metrics={reportedGpuBytes:Math.max(0,report.residentBytes)};const frameMs=quality.view().stats?.frameMs;if(Number.isFinite(frameMs)&&frameMs>0&&!view.paused&&!document.hidden)metrics.fps=Math.min(240,1000/frameMs);reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics});}
    updateLabels(view,visuals,cameraFrame,w,h);
   }catch(error){if(gl.isContextLost())return;unavailable=true;quality.resetClock();engine?.dispose();engine=null;for(const n of nodes.values())n.hidden=true;onAvailability(false,safeArenaMessage(error,'render')+' Return to Study Standard.');}
  }
- return {draw,dispose(){if(closed)return;closed=true;engine?.dispose(gl.isContextLost());engine=null;labels.replaceChildren();nodes.clear();crystalPresentation.clear();}};
+ return {draw,dispose(){if(closed)return;closed=true;signal.removeEventListener('abort',cancelRecovery);recovery.dispose();engine?.dispose(gl.isContextLost());engine=null;labels.replaceChildren();nodes.clear();crystalPresentation.clear();}};
 }

@@ -7,7 +7,7 @@ A self-contained Standard Study game for **Multiple Select** items with 2–100 
 - In the Standard Study game IDE, use Import from GitHub, select the StudyVerse Games repository and branch `stage-1`, then choose the complete Crystal Arena 3D folder inside Standard Study Games.
 - Alternatively extract the repository and drop the complete game folder into the IDE. Keep its root metadata, HTML, source directories and all offline assets together. Replace the old game as a complete import; the current model libraries intentionally do not accept the obsolete thief-era mesh set.
 - Save using the existing module workflow. Select the game for a Multiple Select study item. Do not import repository-level development tools or documentation in place of the game folder.
-- A compatible WebGL 2 device and all four graphics assets are required: two mesh libraries, the shared material array and the shared UI sprite atlas. There is no alternate renderer. A separate binary resource contains optional sound effects. No CDN, external models, installation of a game engine or build step is needed in the host. A standalone local HTTP server can serve the sample without grades; opening the HTML as a local file is not the supported standalone workflow.
+- A compatible WebGL 2 device and all four graphics assets are required: two mesh libraries, the shared material array and the shared UI sprite atlas. There is no alternate renderer. A separate binary resource contains optional sound effects. No CDN, external models, installation of a game engine or build step is needed in the host. Use the updated StudyVerse IDE Live Test for sample questions without grades. The shared Guest SDK is required; raw source files served without the SDK are not supported.
 
 ## How to play
 
@@ -51,3 +51,5 @@ Preferences are session-local. Use Settings to exit to Study Standard in hosted 
 ## Integration status
 
 The source contract, asset formats, repository packaging and documented import limits have been reviewed against the host source. This is not an end-to-end import or browser verification. No tests, CI or benchmarks were added or run; visual quality, gameplay balance and performance remain unverified on devices.
+
+Runtime integration: the updated Guest SDK coordinates context recovery and graphics diagnostics. Game-owned buffers bypass duplicate encoded caching. IDE diagnostics reports partial GPU memory estimates, not actual device VRAM.

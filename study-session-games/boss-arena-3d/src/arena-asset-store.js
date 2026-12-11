@@ -3,7 +3,7 @@ async function read(path,limit,signal){
  const api=window.StudyVerseAssets;
  if(signal.aborted||!api?.has?.(path)||typeof api.readArrayBuffer!=='function')throw Error('Required arena resources are missing.');
  const meta=api.getMetadata?.(path);if(meta&&(!Number.isSafeInteger(meta.byteLength)||meta.byteLength<1||meta.byteLength>limit))throw Error('Invalid arena resource size.');
- const bytes=await api.readArrayBuffer(path,{signal});
+ const bytes=await api.readArrayBuffer(path,{signal,cache:false});
  if(signal.aborted||!(bytes instanceof ArrayBuffer)||!bytes.byteLength||bytes.byteLength>limit||(meta&&bytes.byteLength!==meta.byteLength))throw Error('Arena resource read failed.');return bytes;
 }
 export async function loadArenaAssets(signal,onProgress=()=>{}){

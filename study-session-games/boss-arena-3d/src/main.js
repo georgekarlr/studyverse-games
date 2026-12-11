@@ -21,11 +21,11 @@ import {createControlSettings,renderControlSettings} from './arena-control-setti
 import {createAdaptiveQuality} from './arena-art.js';
 import {createFramePacing} from './arena-frame-pacing.js';
 import {createArenaFixedClock} from './arena-fixed-clock.js';
-import {createArenaLifetime} from './arena-lifetime.js';
+import {createLifecycle,reportGraphicsDiagnostic} from 'studyverse/sdk';
 function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 function button(label,fn){const e=element('button','',label);e.type='button';e.onclick=fn;return e;}
 export function renderSession(ctx){
-  const lifetime=createArenaLifetime();let disposed=false,loading=true;
+  const sharedLifecycle=createLifecycle(),lifetime={own:sharedLifecycle.add,listen:sharedLifecycle.onEvent,dispose:sharedLifecycle.dispose};let disposed=false,loading=true;
   function dispose(){if(disposed)return;disposed=true;lifetime.dispose();}
   try{
   const root=element('main','ba-root ba-celestial-materials'),canvas=element('canvas','ba-scene');
@@ -183,7 +183,7 @@ export function renderSession(ctx){
     const v=encounter.view(),victory=v.phase==='victory',renderQuality=quality==='Auto'?auto:quality;
     if(scene&&!failed&&!graphicsLost&&!document.hidden&&framePacing.shouldRender(now,{active:!blocking()&&canUse(),cameraOpen,victory,quality:renderQuality})){
       try{const start=performance.now();scene.render({player,boss,t,camera:camera.view(),reducedMotion,...motion.view(),...skills.view(),victory:victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},{...v,quality:renderQuality,resolutionScale:quality==='Auto'?adaptiveQuality.resolutionScale():1});lastRenderCost=Math.max(0,(performance.now()-start)/1000);}
-      catch(e){error('Unable to render arena. Return to StudyVerse and reopen the encounter.');}
+      catch(e){reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'error',rendererKind:'webgl2'});error('Unable to render arena. Return to StudyVerse and reopen the encounter.');}
     }
     // Immediate updates on state edges; continuous HUD values at most 20 Hz.
     // All explicit event/subscription drawHud calls remain synchronous.

@@ -1,3 +1,4 @@
+import {reportGraphicsDiagnostic} from 'studyverse/sdk';
 // Explicit GPU ownership for one renderer generation. Partial construction and
 // cache eviction use the same release path; lost contexts abandon invalid handles.
 export function createGpuScope(gl){
@@ -20,6 +21,7 @@ export function createGpuScope(gl){
 export function assertGpuUpload(gl,label){
  const status=gl.getError();
  if(status===gl.NO_ERROR)return;
+ reportGraphicsDiagnostic({code:[1280,1281,1282,1285,1286,37442].includes(status)?status:'unknown_error',stage:'upload',severity:status===gl.CONTEXT_LOST_WEBGL?'warn':'error',rendererKind:'webgl2'});
  const reason=status===gl.OUT_OF_MEMORY?'could not allocate graphics memory':status===gl.INVALID_OPERATION?'encountered an invalid graphics operation':status===gl.INVALID_VALUE?'received an invalid graphics value':status===gl.INVALID_ENUM?'received an invalid graphics setting':status===gl.INVALID_FRAMEBUFFER_OPERATION?'encountered an incomplete framebuffer':status===gl.CONTEXT_LOST_WEBGL?'was interrupted by graphics context loss':'encountered a graphics error';
  throw Error(label+' '+reason+' ('+status+').');
 }

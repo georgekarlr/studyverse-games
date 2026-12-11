@@ -50,7 +50,7 @@ async function read(path,limit,signal){
  if(api){
   if(typeof api.has!=='function'||typeof api.readArrayBuffer!=='function')fail('asset_service');if(!api.has(path))fail('asset_missing');
   const meta=api.getMetadata?.(path);if(meta&&(!Number.isSafeInteger(meta.byteLength)||meta.byteLength<1||meta.byteLength>limit))fail('asset_read');
-  try{value=await api.readArrayBuffer(path,{signal});}catch{fail(signal.aborted?'cancelled':'asset_read');}if(meta&&value?.byteLength!==meta.byteLength)fail('asset_read');
+  try{value=await api.readArrayBuffer(path,{signal,cache:false});}catch{fail(signal.aborted?'cancelled':'asset_read');}if(meta&&value?.byteLength!==meta.byteLength)fail('asset_read');
  }else if(!window.GameSDK?.module){
   // Development preview served from the game directory only; no remote dependency.
   const response=await fetch('./'+path,{signal,credentials:'same-origin'});if(!response.ok)fail('asset_missing');value=await response.arrayBuffer();

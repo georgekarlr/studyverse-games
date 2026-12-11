@@ -1,3 +1,4 @@
+import {reportGraphicsDiagnostic} from 'studyverse/sdk';
 // Only allowlisted messages and numeric WebGL codes reach the player UI.
 const MESSAGES=Object.freeze({
  item:'Crystal Arena requires a valid Multiple Select item.',
@@ -30,6 +31,7 @@ export class ArenaStartupError extends Error{
 export function fail(code){throw new ArenaStartupError(code);}
 export function checkGraphics(gl,stage){
  const status=gl.getError();if(status===gl.NO_ERROR)return;
+ reportGraphicsDiagnostic({code:Object.hasOwn(GL_ERRORS,status)?status:'unknown_error',stage:stage==='frame'?'render':stage==='shader'?'compile':'upload',severity:status===37442?'warn':'error',rendererKind:'webgl2'});
  throw new ArenaStartupError('gpu',{stage:STAGES[stage]||STAGES.setup,status:Number.isSafeInteger(status)?status:null});
 }
 export function safeArenaMessage(error,fallback='startup'){

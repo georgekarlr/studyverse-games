@@ -19,3 +19,5 @@ The shared SVG atlas provides eleven skill/menu icons and four control surfaces.
 | Ultra | 2,500,000 | 1 | Up to 60 FPS |
 
 DPR capped at 1.6, actual device limits apply. Auto adjusts quality based on fresh timing and CPU submission cost. Fixed 60 Hz simulation, bounded catch-up, pauses during study and modal dialogs. Menu → Display reports partial tracked mesh, instance and material memory, not device VRAM. No automated tests, CI or benchmarks; actual startup time, browser appearance and FPS remain unverified.
+
+Runtime integration: requires the updated StudyVerse Guest SDK. Shared lifecycle and context recovery replace the local lifecycle registry and context event handlers. Owned asset reads bypass the encoded guest cache. IDE diagnostics receives partial GPU allocation estimates and graphics error codes. Study flow and graphics presets are unchanged.

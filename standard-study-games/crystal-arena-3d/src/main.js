@@ -1,3 +1,4 @@
+import {reportGraphicsDiagnostic} from 'studyverse/sdk';
 import {safeArenaMessage} from './arena-errors.js';
 import {createStudyContract} from './study-contract.js';
 import {createArenaState} from './arena-state.js';
@@ -53,6 +54,6 @@ async function start(){
   stage='controls';controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onQuestion:openQuestion,onSkill:useSkill,onAttack:attack,onInfo:openInfo,actions:[{button:ui('attack'),activate:()=>attack()},{button:ui('dash'),activate:()=>useSkill('dash')},{button:ui('blink'),activate:()=>useSkill('blink')}],enabled:()=>state.active()&&!hidden,signal});
   controller=createArenaController({state,draw:renderer.draw,onFrame:view=>{for(const result of state.crystals.drainAttacks())reportAttack(result);hud.render(state);sceneCues.frame(view);for(const e of state.drainEvents()){sceneCues.event(e);controls?.release();const source=e.kind==='wave'?'Crystal wave':'Tower fireball';hud.announce(source+' · Returned to START.'+(e.resetCount?' '+e.resetCount+(e.resetCount===1?' crystal reformed as a golem.':' crystals reformed as golems.'):''));}},onDisconnect:dispose,root});
   ui('question').disabled=false;dialogs.question(item,state,true);updatePause();controller.start();hud.announce(session.hosted?'Five successful hits automatically select a crystal. Review & Submit when ready.':'Sample round · No grade. Five hits automatically select a crystal.');
- }catch(e){if(!disposed){renderer?.dispose();assets?.dispose();graphicsBlocked=true;updatePause();const message=safeArenaMessage(e,stage)+(session.hosted?' Return to Study Standard or restart Preview.':' Restart the local game.');hud.announce(message);dialogs.result(message,session.hosted?exit:null);}}
+ }catch(e){if(!disposed){const code=e?.code==='asset_missing'?'asset_missing':['mesh','ui','material'].includes(e?.code)?'asset_integrity':e?.code==='webgl'?'capability_unsupported':'unknown_error';reportGraphicsDiagnostic({code,stage:stage==='asset_read'?'decode':'init',severity:'error',rendererKind:'webgl2'});renderer?.dispose();assets?.dispose();graphicsBlocked=true;updatePause();const message=safeArenaMessage(e,stage)+(session.hosted?' Return to Study Standard or restart Preview.':' Restart the local game.');hud.announce(message);dialogs.result(message,session.hosted?exit:null);}}
 }
 void start();
