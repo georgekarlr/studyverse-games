@@ -11,7 +11,7 @@ function sceneData(){
  for(let i=0;i<12;i++){const a=i*Math.PI/6;prop('facet','gold',Math.cos(a)*8.6,.055,Math.sin(a)*8.6,.16,.035,.46,-a,0,0,.06,.6,0,1);}
  for(let i=0;i<16;i++){
   const a=(i+.5)*Math.PI/8,x=12.15*Math.cos(a),z=12.15*Math.sin(a),h=i%2?2.1:3.1;
-  obstruction=obstructions.length;obstructions.push({x,z});
+  obstruction=obstructions.length;obstructions.push({x:Math.fround(x),z:Math.fround(z)});
   prop('templeShaft','marble',x,h/2,z,.58,h/2,.58,a);prop('ring','gold',x,.35,z,.72,.15,.72);prop('ring','gold',x,h,z,.69,.12,.69);
   prop('crystal','cyan',x,h+.5,z,.23,.55,.23,a,0,0,.75,.6);
   prop('plinth','stone',x,.13,z,.88,.13,.88,a,0,0,0,.25,0,1);
