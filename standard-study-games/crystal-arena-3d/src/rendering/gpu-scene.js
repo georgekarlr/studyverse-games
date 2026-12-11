@@ -141,11 +141,11 @@ export async function createGpuScene({canvas,labels,layout,assets,signal,onAvail
   }
   for(const c of visuals){
    if(c.owner==='core')continue;
-   const aimed=view.attackTarget?.id===c.id,world=c.owner==='world',ground=view.crystals[c.slot];
-   label(c.id,world?c.letter+' · '+(ground.hitsLeft===0?'Ready':ground.hitsLeft+'/5'):c.letter,world?{x:ground.x,y:1.96,z:ground.z}:{x:c.x,y:c.y+c.sy+.17,z:c.z},c.owner==='player'?'carried':aimed?'target':!c.pickupReady?'protected':'neutral');
+   const aimed=view.attackTarget?.id===c.id,ground=view.crystals[c.slot];
+   label(c.id,c.letter+' · '+ground.hitsLeft+'/5',{x:ground.x,y:1.96,z:ground.z},aimed?'target':'neutral');
   }
   // A dedicated key cannot collide with arbitrary host choice IDs.
-  label(coreLabelKey,'CORE',{x:0,y:2.0,z:0},view.interaction?.kind==='deposit'?'target':'core');
+  label(coreLabelKey,'CORE',{x:0,y:2.0,z:0},'core');
   label(startLabelKey,'START',{x:view.layout.start.x,y:.22,z:view.layout.start.z},'core');
   label(towerLabelKey,'FIREBALL TOWER',{x:view.hazards.tower.x,y:2.75,z:view.hazards.tower.z},'core');
   for(const [id,n] of nodes)if(!seen.has(id))n.hidden=true;

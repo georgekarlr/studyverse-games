@@ -15,29 +15,21 @@ export function createDialogs(root,{onOpen,onClose,onExit,signal}){
  function done(label='Resume'){footer.append(button(label,close));}
  function question(item,state,initial=false){
   open('question','Question');body.append(el('p',item.question,'ca-question'));
-  body.append(el('p','Approach the lettered golem you want. Use Attack five times to collect its crystal automatically if your hands are empty. While carrying, you can prepare other golems. Carry it to CORE and press Select to deposit.','ca-hint'));
+  body.append(el('p','Approach a lettered golem and use Attack five times. Its crystal automatically enters CORE and becomes a selected answer. Choose carefully; collected answers stay selected.','ca-hint'));
   if(item.hint)body.append(el('p',item.hint,'ca-hint'));
   const selected=new Set(state.crystals.snapshot());
   for(const o of item.options){const row=answerRow(o);if(selected.has(o.id)){const mark=el('small','In core','ca-choice-state');row.append(mark);}body.append(row);}done(initial?'Enter arena':'Resume');
  }
- function collection(state){
-  open('collection','Selected crystals');const selected=state.crystals.selected();
-  if(!selected.length)body.append(el('p','No crystals deposited.'));
-  for(const c of selected){const row=answerRow(c),b=button('Withdraw',()=>{if(state.crystals.withdraw(c.id,state.player))close();},!state.crystals.atCore(state.player)||!!state.crystals.carried()||state.phase()!=='playing');b.setAttribute('aria-label','Withdraw crystal '+c.letter);row.append(b);body.append(row);}
-  const held=state.crystals.carried();if(held){body.append(el('p','Carrying '+held.letter+' · Deposit at CORE or return it as a golem.','ca-hint'));footer.append(button('Return carried crystal',()=>{if(state.phase()!=='playing')return;state.crystals.reform(state.player);close();},state.phase()!=='playing'));}
-  body.append(el('p','Stand near the core with empty hands to withdraw a crystal.','ca-hint'));done();
- }
  function review(state,item,onConfirm){
-  open('review','Review & Confirm');body.append(el('p',item.question,'ca-question'),el('h3','Answers in the core','ca-section-title'));
+  open('review','Review & Submit');body.append(el('p',item.question,'ca-question'),el('h3','Answers in the core','ca-section-title'));
   for(const c of state.crystals.selected())body.append(answerRow(c));
-  const held=state.crystals.carried();if(held)body.append(el('p','Crystal '+held.letter+' is still being carried and is not included. Return to the core to select it.','ca-notice'));
-  body.append(el('p','Confirm to send only these deposited answers to StudyVerse.','ca-hint'));
-  footer.append(button('Continue playing',close),button('Confirm',()=>{if(locked)return;locked=true;panel.setAttribute('aria-busy','true');closeButton.disabled=true;for(const b of footer.querySelectorAll('button'))b.disabled=true;footer.lastElementChild.textContent='Submitting…';panel.focus();void onConfirm();},!state.crystals.snapshot().length));
+  body.append(el('p','Submit sends these deposited answers to StudyVerse. Continue playing if you want to collect more. Collected answers cannot be removed.','ca-hint'));
+  footer.append(button('Continue playing',close),button('Submit',()=>{if(locked)return;locked=true;panel.setAttribute('aria-busy','true');closeButton.disabled=true;for(const b of footer.querySelectorAll('button'))b.disabled=true;footer.lastElementChild.textContent='Submitting…';panel.focus();void onConfirm();},!state.crystals.snapshot().length));
  }
  function helpSections(){
-  const play=section('How to play');play.append(el('p','Each answer has a lettered, passive stone golem. Golems patrol and flee within the purple wave boundary; they never attack. Hit the highlighted golem with five magical energy pulses. Its crystal is collected automatically on the fifth hit when your hands are empty. While carrying one crystal, you can keep attacking; a zero-hit golem stays ready for collection after depositing. Tap Attack again near that golem to collect. Carry one crystal at a time to CORE and use Select to deposit. Review & Confirm sends only deposited answers.'));
-  const controls=section('Controls');for(const line of ['Move — WASD, arrow keys or joystick','Attack — R or tap Attack; short combo buffer, multi-touch movement and abilities','Dash — Shift or Dash (3s)','Blink — 1 / E or Blink (8s)','Select / deposit — F or Select','Question — I or Question','Information — H or ⓘ','Review & Confirm — review deposited answers'])controls.append(el('p',line));
-  const rules=section('Arena rules');rules.append(el('p','The central crystal emits an energy wave every eight seconds. A stationary tower launches magical fireballs every three seconds. Either hazard returns you to START on an unprotected hit. A carried crystal reforms into a five-hit golem and flees inside the wave boundary; no loose crystals are left. Deposited answers stay in CORE unless you withdraw them. Dash and Blink briefly protect you. Use the collection dialog to withdraw or return a crystal. Only StudyVerse grades your answers.','ca-hint'));
+  const play=section('How to play');play.append(el('p','Each answer has a lettered, passive stone golem. Golems patrol and flee within the purple wave boundary; they never attack. Hit the highlighted golem with five magical energy pulses. Its crystal automatically deposits at CORE on the fifth hit. Continue attacking other golems. Collected answers remain selected; choose carefully. Review & Submit sends only deposited answers.'));
+  const controls=section('Controls');for(const line of ['Move — WASD, arrow keys or joystick','Attack — R or tap Attack; short combo buffer, multi-touch movement and abilities','Dash — Shift or Dash (3s)','Blink — 1 / E or Blink (8s)','Question — I or Question','Information — H or ⓘ','Review & Submit — review deposited answers'])controls.append(el('p',line));
+  const rules=section('Arena rules');rules.append(el('p','The central crystal emits an energy wave every eight seconds. A stationary tower launches magical fireballs every three seconds. Either hazard returns you to START on an unprotected hit. All deposited answers remain in CORE, even after recovery. Dash and Blink briefly protect you. No manual carrying or crystal removal. Only StudyVerse grades your answers.','ca-hint'));
   return [play,controls,rules];
  }
  function info(){open('info','How to play');body.append(...helpSections());done();}
@@ -56,5 +48,5 @@ export function createDialogs(root,{onOpen,onClose,onExit,signal}){
   if(e.key==='Escape'){e.preventDefault();close();return;}
   if(e.key==='Tab'){const focusable=[...panel.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]')];if(!focusable.length){e.preventDefault();return;}const first=focusable[0],last=focusable[focusable.length-1],active=document.activeElement;if(e.shiftKey&&(active===first||active===panel)){e.preventDefault();last.focus();}else if(!e.shiftKey&&active===last){e.preventDefault();first.focus();}}
  },{signal});
- return {question,collection,review,settings,info,result,close,isOpen:()=>!!kind};
+ return {question,review,settings,info,result,close,isOpen:()=>!!kind};
 }

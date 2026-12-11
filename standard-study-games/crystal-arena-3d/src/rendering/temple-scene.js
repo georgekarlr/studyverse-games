@@ -39,7 +39,6 @@ export function createTemple(layout){
 }
 export function dynamicScene(view,reduced=false,crystalVisuals=[],pose){
  const c=[],add=(...a)=>c.push(cmd(...a)),p=view.player,a=p.heading;
- const held=view.crystals.some(c=>c.owner==='player');
  const actor=(mesh,color,dx,y,dz,sx,sy,sz,glow=0,metal=.3,pitch=0)=>add(mesh,color,p.x+dx*Math.cos(a)+dz*Math.sin(a),y+pose.body,p.z-dx*Math.sin(a)+dz*Math.cos(a),sx,sy,sz,a,glow,metal,2,pitch);
  add('disc','dark',p.x,.008,p.z,.52,1,.34,0,0,0,0);
  actor('heroCuirass','indigo',0,.98,0,.29,.36,.19,0,.3,pose.lean);
@@ -60,13 +59,11 @@ export function dynamicScene(view,reduced=false,crystalVisuals=[],pose){
   actor('plinth','slate',side*.14,Math.max(.09,ky-lower*Math.cos(ankle))+lift,kz-lower*Math.sin(ankle)+.09,.14,.08,.21,0,.3);
  }
  renderMobility(view,reduced,add);
- const target=view.interaction;
  for(const crystal of crystalVisuals){
   const aimed=view.attackTarget?.id===crystal.id;
   if(crystal.owner==='world')renderGolem(view,view.crystals[crystal.slot],reduced,add);
   add('answerGem','ice',crystal.x,crystal.y,crystal.z,crystal.sx,crystal.sy,crystal.sz,crystal.angle,aimed?.9:.55,.30,3);
  }
- if(target?.kind==='deposit'||target?.kind==='manage')add('ring','ice',0,.045,0,1.94,.28,1.94,0,.9,.3,3);
  renderPlayerPulse(view,reduced,add);renderHazards(view,reduced,add);renderAmbient(view,reduced,add);renderTransfer(view,crystalVisuals,reduced,add);
  return c;
 }

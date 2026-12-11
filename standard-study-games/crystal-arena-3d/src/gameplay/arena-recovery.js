@@ -5,10 +5,10 @@ export function createRecovery({player,crystals,mobility}){
  function tick(dt){left=Math.max(0,left-dt);}
  function contact(kind){
   if((kind!=='wave'&&kind!=='orb')||left>0||player.protected)return false;
-  // Reform the answer as a passive carrier before relocating the avatar.
-  crystals.cancelAttack();const carried=crystals.carried(),letter=crystals.reform(player);left=RECOVERY.protection;
+  // Deposited choices remain secure during recovery.
+  crystals.cancelAttack();left=RECOVERY.protection;
   const returned=true;mobility.returnToStart(RECOVERY.stagger);
-  const event={kind,letter,id:carried?.id??null,returned};events.push(event);if(events.length>8)events.shift();return event;
+  const event={kind,returned};events.push(event);if(events.length>8)events.shift();return event;
  }
  return {tick,contact,remaining:()=>left,drain(){const result=events;events=[];return result;}};
 }

@@ -23,19 +23,12 @@ function openQuestion(){if(item&&state)dialogs.question(item,state);}
 function useSkill(kind){if(!state?.active()||!state.useSkill(kind))return;audio.play(kind);controller?.invalidate();hud.render(state);}
 function reportAttack(result){
  if(result.kind==='hit'){audio.play('impact');hud.announce('Golem '+result.letter+' · '+result.hitsLeft+' hits remaining.');}
- else if(result.kind==='pickup'){audio.play('pickup');hud.announce('Crystal '+result.letter+' collected automatically. Carry it to CORE.');}
+ else if(result.kind==='deposit'){audio.play('deposit');hud.announce('Crystal '+result.letter+' selected automatically.');}
  else if(result.kind==='no_target')hud.announce('Move closer to a highlighted golem.');
- else if(result.kind==='ready'){audio.play('impact');hud.announce('Crystal '+result.letter+' ready · Deposit your carried crystal, then collect it.');}
  controller?.invalidate();hud.render(state);
 }
 function attack(id=null){if(!state?.active())return;const result=state.attack(id??state.crystals.attackTarget(state.player)?.id??null);if(result.kind!=='cooldown'&&result.kind!=='queued')reportAttack(result);else hud.render(state);}
 function openInfo(){if(!dialogs.isOpen())dialogs.info();}
-function select(pressed=null){
- if(!state?.active())return;const result=state.crystals.interact(state.player,pressed);if(result.kind==='deposit'){audio.play('deposit');hud.announce('Crystal '+result.letter+' selected.');}
- else if(result.kind==='manage')dialogs.collection(state);
- else hud.announce('Carry a crystal to CORE to deposit it, or use Attack to collect one.');
- controller?.invalidate();hud.render(state);
-}
 async function confirm(){
  const ids=state?.beginSubmit();if(!ids){dialogs.result('No crystals selected.');return;}hud.render(state);
  try{const result=await session.submit(ids);if(disposed)return;state.finish(true);dialogs.result(result?.status==='sample_only'?'Sample complete. No grade or progress was saved.':result?.status==='preview_only'?'Preview received your selection. No study progress changed.':'Selection sent to StudyVerse.');}
@@ -50,17 +43,16 @@ listen(root,'pointerdown',()=>audio.unlock());listen(root,'keydown',()=>audio.un
 listen(ui('settings'),'click',()=>dialogs.settings(session.hosted,camera,patch=>{camera.set(patch);controller?.invalidate();},audio,preferences,quality,()=>controller?.invalidate()));
 listen(ui('question'),'click',openQuestion);
 listen(ui('info'),'click',openInfo);
-listen(ui('collection'),'click',()=>{if(state)dialogs.collection(state);});
 listen(ui('review'),'click',()=>{if(state?.active()&&state.crystals.snapshot().length)dialogs.review(state,item,confirm);});
-ui('question').disabled=ui('collection').disabled=true;
+ui('question').disabled=true;
 async function start(){
  let stage='question_service';
  try{
   item=await session.load();if(disposed)return;if(!root.isConnected){dispose();return;}
   stage='arena_state';state=createArenaState(item);updatePause();stage='asset_read';assets=await loadArenaAssets(signal,(done,total)=>hud.announce('Preparing offline graphics · '+done+'/'+total));if(disposed){assets.dispose();return;}stage='ui';root.style.setProperty('--ca-art','url("'+assets.uiUrl+'")');const image=new Image();image.src=assets.uiUrl;await image.decode();if(disposed)return;root.classList.add('ca-art-ready');stage='render';renderer=await createGpuScene({assets,canvas:root.querySelector('canvas'),labels:root.querySelector('[data-world-labels]'),layout:state.layout,signal,camera,quality,onAvailability(ok,message){graphicsBlocked=!ok;updatePause();controller?.invalidate();hud.announce(message);if(!ok&&!message.includes('Waiting for WebGL 2'))dialogs.result(message,session.hosted?exit:null);}});if(disposed||!root.isConnected){renderer.dispose();dispose();return;}graphicsBlocked=false;
-  stage='controls';controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onSelect:select,onQuestion:openQuestion,onSkill:useSkill,onAttack:attack,onInfo:openInfo,actions:[{button:ui('attack'),activate:()=>attack()},{button:ui('dash'),activate:()=>useSkill('dash')},{button:ui('blink'),activate:()=>useSkill('blink')},{button:ui('select'),activate:()=>select(state.crystals.target(state.player))}],enabled:()=>state.active()&&!hidden,signal});
-  controller=createArenaController({state,draw:renderer.draw,onFrame:view=>{for(const result of state.crystals.drainAttacks())reportAttack(result);hud.render(state);sceneCues.frame(view);for(const e of state.drainEvents()){sceneCues.event(e);controls?.release();const source=e.kind==='wave'?'Crystal wave':'Tower fireball';hud.announce(source+(e.letter?' · Crystal '+e.letter+' reformed as a golem.':'')+' Returned to START.');}},onDisconnect:dispose,root});
-  ui('question').disabled=ui('collection').disabled=false;dialogs.question(item,state,true);updatePause();controller.start();hud.announce(session.hosted?'Attack a highlighted golem five times, then deposit its crystal at CORE.':'Sample round · No grade. Attack golems five times and deposit crystals at CORE.');
+  stage='controls';controls=createControls({joystick:root.querySelector('[data-joystick]'),thumb:root.querySelector('[data-thumb]'),field,onMove:state.setMovement,onQuestion:openQuestion,onSkill:useSkill,onAttack:attack,onInfo:openInfo,actions:[{button:ui('attack'),activate:()=>attack()},{button:ui('dash'),activate:()=>useSkill('dash')},{button:ui('blink'),activate:()=>useSkill('blink')}],enabled:()=>state.active()&&!hidden,signal});
+  controller=createArenaController({state,draw:renderer.draw,onFrame:view=>{for(const result of state.crystals.drainAttacks())reportAttack(result);hud.render(state);sceneCues.frame(view);for(const e of state.drainEvents()){sceneCues.event(e);controls?.release();const source=e.kind==='wave'?'Crystal wave':'Tower fireball';hud.announce(source+' · Returned to START. Selected crystals retained.');}},onDisconnect:dispose,root});
+  ui('question').disabled=false;dialogs.question(item,state,true);updatePause();controller.start();hud.announce(session.hosted?'Five successful hits automatically select a crystal. Review & Submit when ready.':'Sample round · No grade. Five hits automatically select a crystal.');
  }catch(e){if(!disposed){renderer?.dispose();assets?.dispose();graphicsBlocked=true;updatePause();const message=safeArenaMessage(e,stage)+(session.hosted?' Return to Study Standard or restart Preview.':' Restart the local game.');hud.announce(message);dialogs.result(message,session.hosted?exit:null);}}
 }
 void start();

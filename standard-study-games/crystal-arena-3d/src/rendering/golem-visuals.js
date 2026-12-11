@@ -16,7 +16,6 @@ export function renderGolem(view,c,reduced,add){
   part('plinth','slate',side*.23,.10,swing*.38+.06,.22,.09,.26);
  }
  if(view.attackTarget?.id===c.id)add('ring','ice',c.x,.045,c.z,.68,.3,.68,0,.9,.2,3);
- else if(c.hitsLeft===0||!c.pickupReady)add('ring','gold',c.x,.045,c.z,.64,.3,.64,0,.5,.3,1);
 }
 export function renderPlayerPulse(view,reduced,add){
  const p=view.pulse;if(!p)return;const t=reduced?1:p.progress,x=p.from.x+(p.to.x-p.from.x)*t,z=p.from.z+(p.to.z-p.from.z)*t;
