@@ -1,16 +1,25 @@
+// Frame-local scratch buffers: every result stays valid until endMatrixFrame.
+const pool=[];let cursor=0,active=false;
+export function beginMatrixFrame(){cursor=0;active=true;}
+export function endMatrixFrame(){active=false;cursor=0;}
+function matrix(){if(!active)return new Float32Array(16);return pool[cursor]||(pool[cursor]=new Float32Array(16));}
+function take(){const out=matrix();if(active)cursor++;return out;}
 export function multiply(a,b){
-  const out=new Float32Array(16);
+  const out=take();
+  if(a[3]===0&&a[7]===0&&a[11]===0&&a[15]===1&&b[3]===0&&b[7]===0&&b[11]===0&&b[15]===1){
+    for(let c=0;c<4;c++){const k=c*4,x=b[k],y=b[k+1],z=b[k+2],w=b[k+3];for(let r=0;r<3;r++)out[k+r]=a[r]*x+a[r+4]*y+a[r+8]*z+a[r+12]*w;out[k+3]=w;}return out;
+  }
   for(let c=0;c<4;c++)for(let r=0;r<4;r++){let sum=0;for(let k=0;k<4;k++)sum+=a[k*4+r]*b[c*4+k];out[c*4+r]=sum;}
   return out;
 }
 export function transform(x,y,z,sx=1,sy=1,sz=1,ry=0,rx=0,rz=0){
   const cy=Math.cos(ry),s=Math.sin(ry),cx=Math.cos(rx),t=Math.sin(rx),cz=Math.cos(rz),u=Math.sin(rz);
   // T * Ry * Rx * Rz * S, expanded to avoid four matrices and three products.
-  return new Float32Array([
+  const out=take();out.set([
     (cy*cz+s*t*u)*sx,cx*u*sx,(-s*cz+cy*t*u)*sx,0,
     (-cy*u+s*t*cz)*sy,cx*cz*sy,(s*u+cy*t*cz)*sy,0,
     s*cx*sz,-t*sz,cy*cx*sz,0,x,y,z,1
-  ]);
+  ]);return out;
 }
 function unit(v){const n=Math.hypot(...v)||1;return v.map(x=>x/n);}
 function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}

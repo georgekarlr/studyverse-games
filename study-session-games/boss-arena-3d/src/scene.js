@@ -1,5 +1,5 @@
 import {attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
-import {multiply,transform,viewProjection} from './math3d.js';
+import {multiply,transform,viewProjection,beginMatrixFrame,endMatrixFrame} from './math3d.js';
 import {sceneryObstructsView} from './arena-motion.js';
 import {createCameraAnchor} from './arena-ux.js';
 import {cameraPlacement,createCameraFraming} from './arena-camera.js';
@@ -75,13 +75,14 @@ function createRenderer(canvas,assets){
   const p=scope.program(program(gl)),uniforms=Object.fromEntries(['vp','eye','lightingQuality','contactActors'].map(k=>[k,gl.getUniformLocation(p,k)]));
   assertGpuUpload(gl,'Arena shader setup');
   const detailMap=createMaterialDetail(gl,scope);detailMap.upload(assets.material);
-  const geometry={...assets.base};
-  instances=createInstanceBatches(gl,scope,geometry,palette,metrics);
+  const geometry={...assets.base,...Object.fromEntries(Object.entries(assets.high).map(([name,m])=>['high_'+name,m]))};
+  const radii=new Map();for(const [name,m] of Object.entries(geometry)){let r=0;for(let i=0;i<m.vertices.length;i+=6)r=Math.max(r,Math.hypot(m.vertices[i],m.vertices[i+1],m.vertices[i+2]));radii.set(name,r);}
+  instances=createInstanceBatches(gl,scope,geometry,palette,metrics);instances.warmBase();
   const lod=createActorLod();let resident=false,actorLod='base',actorBudget=null;
-  function syncDetail(wanted){if(wanted===resident)return;if(!wanted){instances.releaseDetail();for(const name of Object.keys(assets.high))delete geometry['high_'+name];}else for(const [name,data] of Object.entries(assets.high))geometry['high_'+name]=data;resident=wanted;}
+  function syncDetail(wanted){resident=wanted;}
   gl.enable(gl.DEPTH_TEST);
   let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(),framing=createCameraFraming();let budget=getVisualBudget(quality);
-  function draw(shape,base,color,glow=0,metal=.2,ground=0,opacity=1){instances.add(instances.resolve(shape,actorLod),base,color,glow,metal,ground,opacity);}
+  function draw(shape,base,color,glow=0,metal=.2,ground=0,opacity=1){const level=quality==='Low'?'low':actorLod,name=instances.resolve(shape,level),r=(radii.get(name)||2)*Math.hypot(base[0],base[1],base[2],base[4],base[5],base[6],base[8],base[9],base[10]);if(!frustum.visibleSphere(base[12],base[13],base[14],r)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground,opacity);}
   function part(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){draw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
   // Group static scenery into stable sectors or complete obstruction groups.
   // Visibility changes update instance lists, never duplicate vertex geometry.
@@ -102,7 +103,7 @@ function createRenderer(canvas,assets){
   function render(world,settings){
     quality=settings.quality;budget=getVisualBudget(quality);
     const {w,h}=renderSize(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,quality,settings.resolutionScale,limits);
-    metrics.begin();instances.begin();try{
+    metrics.begin();instances.begin();beginMatrixFrame();try{
     syncDetail(quality==='High'||quality==='Ultra');detailMap.setEnabled(quality==='High'||quality==='Ultra');
     world=poses.update(world,world.t-lastTime);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
@@ -153,7 +154,7 @@ function createRenderer(canvas,assets){
       finally{gl.depthMask(true);gl.disable(gl.BLEND);}
     }
 
-    }finally{instances.end();metrics.end({width:w,height:h,quality,...instances.stats(),materialBytes:detailMap.residentBytes(),detailResident:Boolean(resident)});}
+    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,...instances.stats(),materialBytes:detailMap.residentBytes(),detailResident:Boolean(resident)});}
   }
   let closed=false;
   return {render,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};

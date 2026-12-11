@@ -53,7 +53,7 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
     dt=Math.max(0,Math.min(.05,Number.isFinite(dt)?dt:0));
     const dx=Number.isFinite(input.x)?input.x:0,dz=Number.isFinite(input.z)?input.z:0,n=Math.max(1,Math.hypot(dx,dz));
     const pacing=getPlayerPacing(),moveScale=Number.isFinite(pacing.move)?Math.max(1,Math.min(1.2,pacing.move)):1,tempo=Number.isFinite(pacing.tempo)?Math.max(1,Math.min(1.25,pacing.tempo)):1;
-    const before={x:player.x,z:player.z},a=1-Math.exp(-(Math.hypot(dx,dz)>.04?24:32)*dt);velocity.x+=(dx/n-velocity.x)*a;velocity.z+=(dz/n-velocity.z)*a;if(Math.hypot(velocity.x,velocity.z)<.012)velocity.x=velocity.z=0;player.x+=velocity.x*dt*5*moveScale;player.z+=velocity.z*dt*5*moveScale;bound(player,10.3);const travelled=distance(before,player);moving=dt>0?Math.min(1,travelled/(dt*5*moveScale)):0;heroGaitPhase=(heroGaitPhase+travelled*.58)%1;
+    const beforeX=player.x,beforeZ=player.z,tx=dx/n,tz=dz/n,deltaX=tx-velocity.x,deltaZ=tz-velocity.z,delta=Math.hypot(deltaX,deltaZ),a=delta?Math.min(1,(Math.hypot(dx,dz)>.06?29:38)/5*dt/delta):0;velocity.x+=deltaX*a;velocity.z+=deltaZ*a;if(Math.hypot(velocity.x,velocity.z)<.012)velocity.x=velocity.z=0;player.x+=velocity.x*dt*5*moveScale;player.z+=velocity.z*dt*5*moveScale;bound(player,10.3);const travelled=Math.hypot(beforeX-player.x,beforeZ-player.z);moving=dt>0?Math.min(1,travelled/(dt*5*moveScale)):0;heroGaitPhase=(heroGaitPhase+travelled*.58)%1;
     if(Math.hypot(dx,dz)>.04&&!swing)player.heading=Math.atan2(dx,dz);
     if(swing){
       const target=distance(player,boss)<=3.25?null:getFamiliarTarget();
@@ -121,5 +121,5 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
     }
     projectiles=projectiles.filter(p=>!p.remove).slice(-6);
   }
-  return {attack,step,view,resetActions,stopMovement};
+  return {attack,step,view,actionKind:()=>guardian.kind,resetActions,stopMovement};
 }

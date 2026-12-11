@@ -1,7 +1,7 @@
 // Abstract fantasy encounter state. Study outcomes are supplied only by the host.
 export const QUESTION_CHARGE_REQUIRED=5;
 export function createEncounter(){
-  let health=100,guardian=180,power=1,charge=0,phase='arena',feedbackApplied=false,beat=0,quality='High',relaxed=false;
+  let health=100,guardian=180,power=1,charge=0,phase='arena',feedbackApplied=false,beat=0,quality='Auto',relaxed=false;
   let eligible=false,perfect=false;
   const maximum=180;
   const view=()=>({health,guardian,maximum,power,charge,phase,beat,quality,relaxed,eligible,perfect});

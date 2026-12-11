@@ -10,12 +10,13 @@ export function createControls(root,stick,thumb,canvas,actions,viewCamera=create
   const on=(target,name,fn,opts)=>{target.addEventListener(name,fn,opts);listeners.push(()=>target.removeEventListener(name,fn,opts));};
   const capture=(el,id)=>{try{el.setPointerCapture(id);}catch{}};
   function move(e){
-    const b=stick.getBoundingClientRect(),radius=Math.max(1,Math.min(b.width,b.height)/2);
+    const b=stick.getBoundingClientRect(),radius=Math.max(1,Math.min(b.width,b.height)*.34);
     const sensitivity=Math.max(.7,Math.min(1.4,(actions.getSensitivity?.()||100)/100));
     let x=(e.clientX-b.left-b.width/2)/radius*sensitivity,z=(e.clientY-b.top-b.height/2)/radius*sensitivity;
     const len=Math.hypot(x,z);if(len>1){x/=len;z/=len;}
-    pointer.x=len<.15?0:x;pointer.z=len<.15?0:z;
-    thumb.style.transform='translate('+x*radius*.55+'px,'+z*radius*.55+'px)';
+    const magnitude=Math.min(1,len),response=magnitude<=.09?0:(magnitude-.09)/.91;
+    pointer.x=magnitude?x/magnitude*response:0;pointer.z=magnitude?z/magnitude*response:0;
+    thumb.style.transform='translate('+x*radius+'px,'+z*radius+'px)';
   }
   function resetStick(){const id=pointer.id;pointer.id=null;pointer.x=0;pointer.z=0;thumb.style.transform='';stick.classList.remove('engaged');if(id!==null){try{if(stick.hasPointerCapture(id))stick.releasePointerCapture(id);}catch{}}}
   on(stick,'pointerdown',e=>{if(!canPlay()||pointer.id!==null||(e.pointerType==='mouse'&&e.button!==0))return;focusCanvas();pointer.id=e.pointerId;stick.classList.add('engaged');capture(stick,e.pointerId);move(e);e.preventDefault();});
