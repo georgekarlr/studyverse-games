@@ -42,10 +42,10 @@ export function renderSession(ctx){
   const eventCue=element('div','ba-event-cue');eventCue.hidden=true;eventCue.setAttribute('role','status');hud.cueSlot.append(eventCue);
   const graphicsNotice=element('div','ba-graphics-notice'),graphicsText=element('p','');graphicsNotice.setAttribute('role','status');graphicsNotice.hidden=true;graphicsNotice.append(graphicsText,button('Exit session',()=>exit()));root.append(graphicsNotice);
   const loadingNotice=element('div','ba-load-notice'),loadingText=element('p','','Preparing offline arena…'),loadingMeter=element('progress','');loadingMeter.max=5;loadingMeter.value=0;loadingMeter.setAttribute('aria-label','Arena resources loaded');loadingNotice.setAttribute('role','status');loadingNotice.append(loadingText,loadingMeter,button('Exit session',()=>exit()));root.append(loadingNotice);
-  const onVisibility=()=>{prev=0;simulation.reset();framePacing.reset();lastHud=-Infinity;lastRenderedAt=null;pendingDiscard=pendingSimulation=pendingHud=pendingGap=0;wasActive=false;if(document.hidden){input?.release();motion.stopMovement();}presentation.snap(t);};lifetime.listen(document,'visibilitychange',onVisibility);
+  const onVisibility=()=>{prev=0;simulation.reset();framePacing.reset();lastHud=-Infinity;lastRenderedAt=lastPresentationAt=null;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;wasActive=false;if(document.hidden){input?.release();motion.stopMovement();}presentation.snap(t);};lifetime.listen(document,'visibilitychange',onVisibility);
   const encounter=createEncounter(),player={x:0,z:3.8,heading:Math.PI},boss={x:0,z:-1.8,heading:0};
   const presentation=createArenaPresentationClock(player,boss),telemetry=createFrameTelemetry();
-  let scene=null,input=null,frame=0,latest=null,t=0,prev=0,lastHud=-Infinity,lastHudState='',lastRenderCost=0,lastGpuSample=-1,lastRenderedAt=null,pendingDiscard=0,pendingSimulation=0,pendingHud=0,pendingGap=0,wasActive=false,gpuTiming=false;
+  let scene=null,input=null,frame=0,latest=null,t=0,prev=0,lastHud=-Infinity,lastHudState='',lastRenderCost=0,lastGpuSample=-1,lastRenderedAt=null,pendingDiscard=0,pendingSimulation=0,pendingHud=0,pendingGap=0,pendingDebt=0,lastPresentationAt=null,wasActive=false,gpuTiming=false;
   let paused=false,failed=false,graphicsLost=false,victoryTime=0,lastAnnouncedPhase=0,lastActiveDifficulty=DEFAULT_ARENA_DIFFICULTY;
   const finishHandoff=createFinishHandoff({getState:()=>latest,send:revision=>ctx.requestFinish(revision)});
   const defeatHandoff=createFinishHandoff({getState:()=>latest,send:revision=>typeof ctx.requestDefeatReview==='function'&&ctx.requestDefeatReview(revision),requiresEligibility:false,allowPaused:true});
@@ -61,7 +61,7 @@ export function renderSession(ctx){
   }
   function exit(){if(latest)ctx.requestExit(latest.revision);}
   function error(text){failed=true;notice('Arena unavailable',text,[['Exit session',exit]]);}
-  function graphicsContext(lost){graphicsLost=lost;graphicsNotice.hidden=!lost;graphicsText.textContent=lost?'Graphics paused. Restoring the arena…':'';input?.release();motion.stopMovement();framePacing.reset();lastRenderCost=0;prev=0;simulation.reset();if(!lost){lastGpuSample=-1;lastRenderedAt=null;pendingDiscard=0;adaptiveQuality.reset();if(overlay.hidden)canvas.focus({preventScroll:true});}drawHud();}
+  function graphicsContext(lost){graphicsLost=lost;graphicsNotice.hidden=!lost;graphicsText.textContent=lost?'Graphics paused. Restoring the arena…':'';input?.release();motion.stopMovement();framePacing.reset();lastRenderCost=0;prev=0;simulation.reset();if(!lost){lastGpuSample=-1;lastRenderedAt=lastPresentationAt=null;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;wasActive=false;adaptiveQuality.reset();if(overlay.hidden)canvas.focus({preventScroll:true});}drawHud();}
   function graphicsFailure(text){graphicsLost=true;failed=true;graphicsNotice.hidden=false;graphicsText.textContent='Graphics recovery unavailable. Your accepted study progress is retained. '+text;input?.release();motion.stopMovement();drawHud();}
   function canUse(){return latest?.checkMode==='after_answering'&&['completion','mastery'].includes(latest.encounter?.mode);}
   const studyFlow=createStudyFlow({ctx,encounter,panel,getState:()=>latest,open,close,notice,exit,onFeedback:feedback=>{const previousEnergy=skills.view().energy;skills.reward(feedback);const energy=skills.view().energy,gain=energy-previousEnergy;if(gain>0)arenaCue.show(energy===100?'Ascension ready':'+'+gain+' Ascension energy',t,2.1,3);}});
@@ -169,7 +169,7 @@ export function renderSession(ctx){
     if(disposed)return;
     const frameSeconds=prev?Math.max(0,(now-prev)/1000):0,dt=Math.min(.05,frameSeconds);prev=now;
     const active=!blocking()&&canUse();const quality=encounter.quality();const sample=scene?.performance(),fresh=sample&&sample.sampleId!==lastGpuSample&&sample.gpuMs!==null;
-    if(!active&&wasActive){simulation.reset();announcement.hidden=true;motion.stopMovement();presentation.snap(t);lastRenderedAt=null;pendingDiscard=pendingSimulation=pendingHud=pendingGap=0;adaptiveQuality.observe(0,false);}if(active&&!wasActive){simulation.reset();presentation.snap(t);lastRenderedAt=null;framePacing.reset();}const elapsed=active&&wasActive?frameSeconds:0;wasActive=active;const simStart=performance.now();
+    if(!active&&wasActive){simulation.reset();announcement.hidden=true;motion.stopMovement();presentation.snap(t);lastRenderedAt=null;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;adaptiveQuality.observe(0,false);}if(active&&!wasActive){simulation.reset();presentation.snap(t);lastRenderedAt=lastPresentationAt=null;framePacing.reset();}const elapsed=active&&wasActive?frameSeconds:0;wasActive=active;const simStart=performance.now();
     if(active){simulation.advance(elapsed,true,dt=>{
       if(blocking()||!canUse())return false;
       presentation.begin();t+=dt;if(!started){started=true;arenaCue.show('Five unshielded hits unlock a study question',t,2.8,2);}const d=input.readMovement(dt);
@@ -188,14 +188,14 @@ export function renderSession(ctx){
     const renderNeeded=scene&&!failed&&!graphicsLost&&!document.hidden&&framePacing.shouldRender(now,{active:live,cameraOpen,victory});
     const hudState=v.phase+'|'+live+'|'+cameraOpen+'|'+failed+'|'+graphicsLost+'|'+Boolean(latest?.encounter?.paused),hudNeeded=!document.hidden&&(hudState!==lastHudState||(live||victory||v.phase==='defeat')&&now-lastHud>=1000/10-1);
     const snapshot=renderNeeded||hudNeeded?{encounter:v,motion:motion.view(),skills:skills.view()}:null;
-    if(active)pendingDiscard+=simulation.discarded()*1000;
+    if(active){pendingDiscard+=simulation.discarded()*1000;pendingDebt=Math.max(pendingDebt,Math.max(0,simulation.debt()-1/60)*1000);}
     if(renderNeeded){
       try{const interval=lastRenderedAt===null?0:(now-lastRenderedAt)/1000,renderQuality=quality==='Auto'?adaptiveQuality.view():quality,start=performance.now();
         if(!live)presentation.snap(t);
-        const visual=live?presentation.sample(simulation.alpha()):{player,boss,t};
-        scene.render({...visual,presentationDt:Math.min(.1,interval||0),camera:camera.view(),reducedMotion,...snapshot.motion,...snapshot.skills,victory:victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},{...v,quality:renderQuality,resolutionScale:quality==='Auto'?adaptiveQuality.resolutionScale():1});
+        const visual=live?presentation.sample(simulation.alpha()):{player,boss,t},presentationDt=lastPresentationAt===null?0:Math.min(.1,Math.max(0,(now-lastPresentationAt)/1000));lastPresentationAt=now;
+        scene.render({...visual,presentationDt,camera:camera.view(),reducedMotion,...snapshot.motion,...snapshot.skills,victory:victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},{...v,quality:renderQuality,resolutionScale:quality==='Auto'?adaptiveQuality.resolutionScale():1});
         lastRenderCost=Math.max(0,(performance.now()-start)/1000);
-        if(live){if(interval>0){telemetry.record(interval*1000,lastRenderCost*1000,pendingDiscard,pendingSimulation,pendingHud,pendingGap,Math.max(0,simulation.debt()-1/60)*1000);if(quality==='Auto'){adaptiveQuality.observe(interval,true,lastRenderCost,fresh?sample.gpuMs:null,framePacing.targetSeconds());if(fresh)lastGpuSample=sample.sampleId;}}pendingDiscard=pendingSimulation=pendingHud=pendingGap=0;lastRenderedAt=now;}
+        if(live){if(interval>0){telemetry.record(interval*1000,lastRenderCost*1000,pendingDiscard,pendingSimulation,pendingHud,pendingGap,pendingDebt);if(quality==='Auto'){adaptiveQuality.observe(interval,true,lastRenderCost,fresh?sample.gpuMs:null,framePacing.targetSeconds());if(fresh)lastGpuSample=sample.sampleId;}}pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;lastRenderedAt=now;}
       }
       catch(e){reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'error',rendererKind:'webgl2'});error('Unable to render arena. Return to StudyVerse and reopen the encounter.');}
     }
