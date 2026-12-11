@@ -14,6 +14,7 @@ import {createGpuPerformance} from './arena-gpu-performance.js';
 import {createFrustum,sceneryBounds} from './arena-visibility.js';
 import {createMaterialDetail} from './arena-material-atlas.js';
 import {createActorLod} from './arena-mesh-lod.js';
+import {createArenaViewport} from './arena-viewport.js';
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -46,13 +47,13 @@ void main(){
  vec3 N=normalize(n),L=vec3(-.387,.774,.503),V=normalize(eye-world);
  vec3 color=colorGlow.rgb;float glow=colorGlow.a,metal=params.x,ground=params.y,opacity=params.z;
  float diff=max(0.,dot(N,L)),facing=max(0.,dot(N,V)),rim=1.-facing;rim=rim*rim*rim;
- float spec=pow(max(0.,dot(N,normalize(L+V))),mix(9.,58.,metal));
+ float spec=lightingQuality>0.?pow(max(0.,dot(N,normalize(L+V))),mix(9.,58.,metal)):0.;
  // No per-pixel procedural trig on the opaque surface. Optional mipmapped grain
  // on high tiers retains the original four material classes.
  vec3 base=color;
  if(detailStrength>0.&&opacity>=1.){vec2 uv=ground>.5?world.xz*.46:vec2(local.x+local.z*.57,local.y-local.z*.43)*.75;float layer=ground>.5?0.:metal>.55?1.:glow>.3?2.:3.;base*=1.+(texture(detailMap,vec3(uv,layer)).r-.5)*detailStrength;}
  if(ground>.5){vec2 grid=abs(fract(world.xz*.65-.5)-.5)/max(fwidth(world.xz*.65),vec2(.001));float seam=1.-min(min(grid.x,grid.y),1.);base*=1.-seam*.26;}
- float bounce=max(0.,dot(N,vec3(.61,.38,-.70)));
+ float bounce=lightingQuality>0.?max(0.,dot(N,vec3(.61,.38,-.70))):0.;
  vec3 lit=base*(.35+.69*diff)+base*vec3(.20,.28,.45)*bounce+vec3(.40,.61,1.)*rim*.16+vec3(1.,.87,.64)*spec*(.09+metal*.58)+color*glow;
  if(ground>.5&&lightingQuality>0.){float hero=1.-smoothstep(.20,.95,length(world.xz-contactActors.xy));float guardian=1.-smoothstep(.5,2.0,length(world.xz-contactActors.zw));lit*=1.-max(hero*.24,guardian*.35);}
  if(opacity<1.&&lightingQuality>1.){vec3 q=normalize(local);float bands=1.-smoothstep(.025,.12,abs(sin(q.y*12.)));lit+=color*bands*.12;}
@@ -66,13 +67,13 @@ function program(gl,vertex=VERTEX,fragment=FRAGMENT){
   if(!gl.getProgramParameter(p,gl.LINK_STATUS)){gl.deleteProgram(p);throw Error('Arena renderer could not start.');}return p;
 }
 function createRenderer(canvas,assets){
-  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
   if(!gl){reportGraphicsDiagnostic({code:'capability_unsupported',stage:'init',severity:'error',rendererKind:'webgl2',rendererSupport:'unsupported'});throw Error('This game needs WebGL 2. Try Study Standard on this device.');}
   const scope=createGpuScope(gl),metrics=createGpuPerformance(gl),frustum=createFrustum();
   const viewport=gl.getParameter(gl.MAX_VIEWPORT_DIMS),renderbuffer=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),limits={width:Math.min(viewport[0],renderbuffer),height:Math.min(viewport[1],renderbuffer)};
-  let instances=null;
+  let instances=null,viewportSize=null;
   try{
-  const p=scope.program(program(gl)),uniforms=Object.fromEntries(['vp','eye','lightingQuality','contactActors'].map(k=>[k,gl.getUniformLocation(p,k)]));
+  viewportSize=createArenaViewport(canvas);const p=scope.program(program(gl)),uniforms=Object.fromEntries(['vp','eye','lightingQuality','contactActors'].map(k=>[k,gl.getUniformLocation(p,k)]));
   assertGpuUpload(gl,'Arena shader setup');
   const detailMap=createMaterialDetail(gl,scope);detailMap.upload(assets.material);
   const geometry={...assets.base,...Object.fromEntries(Object.entries(assets.high).map(([name,m])=>['high_'+name,m]))};
@@ -102,15 +103,15 @@ function createRenderer(canvas,assets){
   }
   function render(world,settings){
     quality=settings.quality;budget=getVisualBudget(quality);
-    const {w,h}=renderSize(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,quality,settings.resolutionScale,limits);
+    const size=viewportSize.read(),{w,h}=renderSize(size.width,size.height,size.dpr,quality,settings.resolutionScale,limits);
     metrics.begin();instances.begin();beginMatrixFrame();try{
     syncDetail(quality==='High'||quality==='Ultra');detailMap.setEnabled(quality==='High'||quality==='Ultra');
-    world=poses.update(world,world.t-lastTime);
+    const visualDt=Number.isFinite(world.presentationDt)?world.presentationDt:world.t-lastTime;world=poses.update(world,visualDt);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     const {player,boss,t,camera}=world;
-    const elapsed=t-lastTime,anchor=cameraAnchor.update(player,elapsed,world.reducedMotion);lastTime=t;
+    const elapsed=visualDt,anchor=cameraAnchor.update(player,elapsed,world.reducedMotion);lastTime=t;
     framing.prepare(elapsed,world.reducedMotion);
-    const placement=cameraPlacement(camera,anchor,boss,canvas.clientWidth<canvas.clientHeight,framing);eye=placement.eye;const target=placement.target;
+    const placement=cameraPlacement(camera,anchor,boss,size.width<size.height,framing);eye=placement.eye;const target=placement.target;
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);frustum.update(vp);
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);
     gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);
@@ -157,21 +158,21 @@ function createRenderer(canvas,assets){
     }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,...instances.stats(),materialBytes:detailMap.residentBytes(),detailEnabled:Boolean(resident)});}
   }
   let closed=false;
-  return {render,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};
-  }catch(error){metrics.dispose();instances?.dispose();scope.dispose({lost:gl.isContextLost()});throw error;}
+  return {render,setGpuTiming:metrics.setEnabled,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;viewportSize?.dispose();metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};
+  }catch(error){viewportSize?.dispose();metrics.dispose();instances?.dispose();scope.dispose({lost:gl.isContextLost()});throw error;}
 }
 
 // Validated launch assets are borrowed by each graphics generation.
 export function createScene(canvas,assets,onLost,onContext=()=>{}){
- let renderer=createRenderer(canvas,assets),disposed=false,lost=false,lastReport=-Infinity;
+ let renderer=createRenderer(canvas,assets),disposed=false,lost=false,lastReport=-Infinity,gpuTiming=false;
  reportGraphicsDiagnostic({code:'unknown_error',stage:'init',severity:'info',rendererKind:'webgl2',rendererSupport:'supported'});
  const recovery=attachContextLossHandler(canvas,{
   onLost(){if(disposed)return;lost=true;renderer?.dispose({lost:true});renderer=null;onContext(true);},
-  onRebuildResources(){if(!disposed)renderer=createRenderer(canvas,assets);},
+  onRebuildResources(){if(!disposed){renderer=createRenderer(canvas,assets);renderer.setGpuTiming(gpuTiming);}},
   onRestored(){if(disposed)return;lost=false;lastReport=-Infinity;onContext(false);},
   onRestoreFailed(){if(!disposed)onLost('Arena graphics could not recover. Reopen the encounter.');}
  });
- return {performance:()=>renderer?.performance()??null,render(world,settings){
+ return {setGpuTiming(value){gpuTiming=Boolean(value);renderer?.setGpuTiming(gpuTiming);},performance:()=>renderer?.performance()??null,render(world,settings){
   if(lost||disposed||!renderer)return;
   renderer.render(world,settings);
   const now=performance.now(),stats=renderer.performance();

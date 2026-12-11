@@ -1,7 +1,7 @@
 // Presentation-only announcements and host-owned finish handoff.
 export function createArenaAnnouncements(){
  let phase=0,remaining=0,text='';
- return {update(next,dt){if(next!==phase){phase=next;text=next===1?'Celestial Sanctum':next===2?'Phase II · Awakened Guardian':'Phase III · Celestial Ascension';remaining=2.8;}else remaining=Math.max(0,remaining-dt);return {text,visible:remaining>0};}};
+ return {update(next,dt){if(next!==phase){phase=next;text=next===1?'Celestial Sanctum':next===2?'Phase II · Awakened Guardian':'Phase III · Celestial Ascension';remaining=2.8;}else remaining=Math.max(0,remaining-dt);},view:()=>({text,visible:remaining>0})};
 }
 // The guest requests confirmation; the host alone evaluates, records and renders results.
 // One automatic attempt per victory, with an explicit retry on cancellation or missing acknowledgement.

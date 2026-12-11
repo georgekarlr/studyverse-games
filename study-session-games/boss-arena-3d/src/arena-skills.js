@@ -14,6 +14,8 @@ export const HERO_SKILLS=[
  {id:'awakening',name:'Ascension',key:'R',cooldown:60,glyph:'☀',description:'At full study energy: 6 seconds of enhanced magic, +15 vitality and 3 seconds of protection.'}
 ];
 export const GUARDIAN_SKILLS={orb:5,smash:8,step:12,summon:25,convergence:18,dash:GUARDIAN_MOBILITY.dash.cooldown,blink:GUARDIAN_MOBILITY.blink.cooldown};
+const PHASE_CHOICES=[['step'],['summon','step'],['convergence','step','summon']];
+const NORMAL_PACING=Object.freeze({move:1,tempo:1}),AWAKEN_PACING=Object.freeze({move:ABILITY_RULES.awakenMove,tempo:ABILITY_RULES.awakenTempo});
 const bound=(p,r)=>{const n=Math.hypot(p.x,p.z);if(n>r){p.x*=r/n;p.z*=r/n;}};
 export function createCooldowns(definitions){
  const timers=Object.fromEntries(Object.keys(definitions).map(k=>[k,0]));
@@ -24,7 +26,7 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
  const aegis=createGuardianAegis();
  let difficulty=DEFAULT_ARENA_DIFFICULTY,energy=0,barrier=0,awaken=0,blockedFlash=0,elapsed=0,effects=[],pending=null,cycle=0,phase=1,phaseTransition=0,dash=null;
  const config=()=>DIFFICULTIES[difficulty];
- function effect(kind,p,duration){effects.push({kind,x:p.x,z:p.z,remaining:duration,duration});effects=effects.slice(-12);}
+ function effect(kind,p,duration){effects.push({kind,x:p.x,z:p.z,remaining:duration,duration});if(effects.length>12)effects.shift();}
  const familiars=createFamiliars({player,boss,onPulse:receive,onEffect:effect});
  function use(id,input={}){
    if(id==='awakening'&&energy<100)return false;
@@ -45,10 +47,10 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
    dt=Math.max(0,Math.min(.05,dt||0));hero.tick(dt);guardian.tick(dt);barrier=Math.max(0,barrier-dt);awaken=Math.max(0,awaken-dt);blockedFlash=Math.max(0,blockedFlash-dt);aegis.tick(dt);
    const nextPhase=Math.max(phase,ratio>.7?1:ratio>.4?2:3);phaseTransition=Math.max(0,phaseTransition-dt);if(nextPhase!==phase){phase=nextPhase;phaseTransition=1.2;}
    if(dash){const amount=Math.min(dt,dash.left);player.x+=dash.dx*10*amount;player.z+=dash.dz*10*amount;bound(player,10.3);dash.left-=amount;if(dash.left<=0)dash=null;}
-   effects=effects.filter(e=>(e.remaining-=dt)>0);
+   let kept=0;for(const e of effects)if((e.remaining-=dt)>0)effects[kept++]=e;effects.length=kept;
    elapsed+=dt;
    if(!pending&&elapsed>=4&&basicAction==='idle'){
-     const choices=phase===1?['step']:phase===2?['summon','step']:['convergence','step','summon'];
+     const choices=PHASE_CHOICES[phase-1];
      for(let i=0;i<choices.length;i++){const id=choices[(cycle+i)%choices.length];if(!guardian.ready(id)||((id==='summon'||id==='convergence')&&familiars.count()>=config().cap))continue;cycle=(cycle+i+1)%choices.length;pending={id,left:1,x:boss.x,z:boss.z};elapsed=0;break;}
    }
    if(pending&&(pending.left-=dt)<=0){
@@ -60,7 +62,7 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
    }
    if(!familiars.tick(dt))resetTransient();
  }
- return {use,reward,receive,tick,canGuardian,markGuardian,resetTransient,phase:()=>phase,aegisActive:aegis.active,familiarTarget:()=>familiars.nearest(player),dispelFamiliar:id=>familiars.dispel(id,player),motionPacing:()=>guardianPacing(difficulty,phase),playerPacing:()=>({move:awaken>0?ABILITY_RULES.awakenMove:1,tempo:awaken>0?ABILITY_RULES.awakenTempo:1}),absorbGuardianHit:aegis.absorb,noteImpact(shielded){effect(shielded?'shieldImpact':'impact',boss,.32);},hitScale:()=>awaken>0?ABILITY_RULES.awakenPower:1,setDifficulty(v){if(Object.hasOwn(DIFFICULTIES,v)){difficulty=v;familiars.trim(config().cap);}},view(){const guardianAegis=aegis.view();return {heroCooldowns:hero.view(),guardianCooldowns:guardian.view(),difficulty,energy,barrier,awaken,blockedFlash,shield:guardianAegis.active?guardianAegis.remaining:0,guardianAegis,phase,phaseTransition,dashing:!!dash,summons:familiars.view(),effects:effects.map(e=>({...e})),specialWarning:pending?{...pending}:null};}};
+ return {use,reward,receive,tick,canGuardian,markGuardian,resetTransient,phase:()=>phase,aegisActive:aegis.active,familiarTarget:()=>familiars.nearest(player),dispelFamiliar:id=>familiars.dispel(id,player),motionPacing:()=>guardianPacing(difficulty,phase),playerPacing:()=>awaken>0?AWAKEN_PACING:NORMAL_PACING,absorbGuardianHit:aegis.absorb,noteImpact(shielded){effect(shielded?'shieldImpact':'impact',boss,.32);},hitScale:()=>awaken>0?ABILITY_RULES.awakenPower:1,setDifficulty(v){if(Object.hasOwn(DIFFICULTIES,v)){difficulty=v;familiars.trim(config().cap);}},view(){const guardianAegis=aegis.view();return {heroCooldowns:hero.view(),guardianCooldowns:guardian.view(),difficulty,energy,barrier,awaken,blockedFlash,shield:guardianAegis.active?guardianAegis.remaining:0,guardianAegis,phase,phaseTransition,dashing:!!dash,summons:familiars.view(),effects:effects.map(e=>({...e})),specialWarning:pending?{...pending}:null};}};
 }
 export function createSkillBar(){
  const root=document.createElement('div');root.className='ba-ability-controls';
@@ -87,8 +89,8 @@ export function createSkillBar(){
    activity.hidden=!active;
    b.classList.toggle('active',active);b.classList.toggle('ready',!b.disabled);b.classList.toggle('cooling',cooling);b.classList.toggle('locked',locked);b.classList.toggle('protected',s.id==='barrier'&&flash);
    const amount=cooling?1-left/s.cooldown:locked?energy/100:1;
-   const angle=Math.round(Math.max(0,Math.min(1,amount))*360)+'deg';if(b.style.getPropertyValue('--ring-angle')!==angle)b.style.setProperty('--ring-angle',angle);
-   if(active){const duration=s.id==='barrier'?ABILITY_RULES.barrierDuration:ABILITY_RULES.awakenDuration,activeAngle=Math.round(Math.min(1,seconds/duration)*360)+'deg';if(b.style.getPropertyValue('--active-angle')!==activeAngle)b.style.setProperty('--active-angle',activeAngle);}
+   const angle=Math.round(Math.max(0,Math.min(1,amount))*20)*18+'deg';if(b.style.getPropertyValue('--ring-angle')!==angle)b.style.setProperty('--ring-angle',angle);
+   if(active){const duration=s.id==='barrier'?ABILITY_RULES.barrierDuration:ABILITY_RULES.awakenDuration,activeAngle=Math.round(Math.min(1,seconds/duration)*20)*18+'deg';if(b.style.getPropertyValue('--active-angle')!==activeAngle)b.style.setProperty('--active-angle',activeAngle);}
    const number=active?String(Math.ceil(seconds)):cooling?String(Math.ceil(left)):locked?energy+'%':'';
    const labelText=active?'Active':cooling?'':locked?'Energy':'';
    setText(timer,number);timer.hidden=!number;setText(stateLabel,labelText);stateLabel.hidden=!labelText;b.classList.toggle('energy-display',locked&&!cooling&&!active);
