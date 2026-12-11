@@ -45,35 +45,30 @@ void main(){
 export function rigFragment(source){
  return source.replace('uniform vec3 eye,color;','uniform vec3 eye;\nflat in vec3 color;').replace('uniform float glow,metal,ground,opacity;','flat in float glow,metal,ground,opacity;');
 }
-export function createRigidBatchRenderer(gl,program,geometry,palette,layoutSource,metrics){
+export function createRigidBatchRenderer(gl,program,geometry,palette,metrics){
  const block=gl.getUniformBlockIndex(program,'RigParts');
  const bytes=(NORMAL_OFFSET+NORMAL_FLOATS)*4;
  if(block===gl.INVALID_INDEX||gl.getParameter(gl.MAX_UNIFORM_BLOCK_SIZE)<bytes||gl.getActiveUniformBlockParameter(program,block,gl.UNIFORM_BLOCK_DATA_SIZE)!==bytes)throw Error('Rigid batch uniform budget unavailable.');
  const uniforms={vp:gl.getUniformLocation(program,'vp'),eye:gl.getUniformLocation(program,'eye')};
  const scope=createGpuScope(gl);
  const staging=new Float32Array(bytes/4),cache=new Map(),staticBlocks=new Map();
- let cacheBytes=0,disposed=false,buffer,cacheBudget=16*1024*1024,layoutBudget=32,lastQuality=null;
+ let cacheBytes=0,disposed=false,buffer,cacheBudget=12*1024*1024,layoutBudget=32,lastQuality=null,uploads=0;
  try{
    buffer=scope.buffer();gl.uniformBlockBinding(program,block,0);gl.bindBuffer(gl.UNIFORM_BUFFER,buffer);gl.bufferData(gl.UNIFORM_BUFFER,bytes,gl.DYNAMIC_DRAW);assertGpuUpload(gl,'Rigid uniform buffer');
  }catch(error){scope.dispose();throw error;}
  finally{gl.bindBuffer(gl.UNIFORM_BUFFER,null);}
  function release(layout){scope.release(layout.vao);scope.release(layout.vbo);scope.release(layout.ibo);cacheBytes-=layout.bytes;}
- function makeLayout(commands,baked){
+ function makeLayout(commands){
    let count=0,indexCount=0;
    for(const c of commands){const g=geometry[c.shape];if(!g)return null;count+=g.vertices.length/6;indexCount+=g.indices.length;}
    const byteLength=count*28+indexCount*2;
    if(count>MAX_VERTICES||byteLength>cacheBudget||indexCount===0)return null;
-   // Matching persisted records already contain the interleaved part-index mesh.
-   // Dynamic/missing variants retain exact source assembly.
-   if(baked&&(baked.vertices.length!==count*7||baked.indices.length!==indexCount))baked=null;
-   const vertices=baked?.vertices??new Float32Array(count*7),indices=baked?.indices??new Uint16Array(indexCount);
-   if(!baked){
-     let vertex=0,index=0;
-     commands.forEach((c,part)=>{const g=geometry[c.shape],start=vertex;
-       for(let i=0;i<g.vertices.length;i+=6){const at=vertex++*7;vertices.set(g.vertices.subarray(i,i+6),at);vertices[at+6]=part;}
-       for(const n of g.indices)indices[index++]=start+n;
-     });
-   }
+   const vertices=new Float32Array(count*7),indices=new Uint16Array(indexCount);
+   let vertex=0,index=0;
+   commands.forEach((c,part)=>{const g=geometry[c.shape],start=vertex;
+    for(let i=0;i<g.vertices.length;i+=6){const at=vertex++*7;vertices.set(g.vertices.subarray(i,i+6),at);vertices[at+6]=part;}
+    for(const n of g.indices)indices[index++]=start+n;
+   });
    while(cache.size>=layoutBudget||cacheBytes+byteLength>cacheBudget){const key=cache.keys().next().value;if(key===undefined)return null;release(cache.get(key));cache.delete(key);}
    let vao,vbo,ibo;
    try{
@@ -104,14 +99,13 @@ export function createRigidBatchRenderer(gl,program,geometry,palette,layoutSourc
    catch{scope.release(block);return null;}
    finally{gl.bindBuffer(gl.UNIFORM_BUFFER,null);}
  }
- function draw(commands,vp,eye,{immutable=false,assetGroup=null}={}){
+ function draw(commands,vp,eye,{immutable=false}={}){
    if(disposed||commands.length<2||commands.length>MAX_PARTS||commands.some(c=>c.opacity!==1))return false;
    const key=commands.map(c=>c.shape).join('|');let layout=cache.get(key);
    if(layout){cache.delete(key);cache.set(key,layout);}else{
-     // Allow the original draws while an optional asset is pending; never pause gameplay.
-     if(assetGroup!==null&&layoutSource?.pending(assetGroup))return false;
-     const baked=assetGroup!==null?layoutSource?.lookup(assetGroup,key,geometry):null;
-     layout=makeLayout(commands,baked);if(!layout)return false;cache.set(key,layout);
+     // Bound new geometry assembly and uploads; direct draws remain available.
+     if(uploads>=2)return false;uploads++;
+     layout=makeLayout(commands);if(!layout)return false;cache.set(key,layout);
    }
    let selected=immutable?staticBlock(commands):null;
    if(!selected){if(!fill(commands))return false;selected=buffer;gl.bindBuffer(gl.UNIFORM_BUFFER,buffer);gl.bufferSubData(gl.UNIFORM_BUFFER,0,staging);}
@@ -121,5 +115,5 @@ export function createRigidBatchRenderer(gl,program,geometry,palette,layoutSourc
    gl.bindVertexArray(null);gl.bindBufferBase(gl.UNIFORM_BUFFER,0,null);gl.bindBuffer(gl.UNIFORM_BUFFER,null);
    return true;
  }
- return {draw,evictVariants(prefix){for(const [key,layout] of cache){if(key.split('|').some(s=>s.startsWith(prefix))){release(layout);cache.delete(key);}}},cacheBytes:()=>cacheBytes,setQuality(quality){if(quality===lastQuality)return;lastQuality=quality;const bytes=quality==='Low'?8:quality==='Medium'?12:quality==='Ultra'?32:20;cacheBudget=Math.min(MAX_CACHE_BYTES,bytes*1024*1024);layoutBudget=Math.min(MAX_LAYOUTS,quality==='Low'?16:quality==='Medium'?24:48);while(cache.size>layoutBudget||cacheBytes>cacheBudget){const key=cache.keys().next().value;if(key===undefined)break;release(cache.get(key));cache.delete(key);}},dispose({lost=false}={}){if(disposed)return;disposed=true;cache.clear();staticBlocks.clear();cacheBytes=0;scope.dispose({lost});if(!lost)gl.deleteProgram(program);}};
+ return {beginFrame(){uploads=0;},draw,evictVariants(prefix){for(const [key,layout] of cache){if(key.split('|').some(s=>s.startsWith(prefix))){release(layout);cache.delete(key);}}},cacheBytes:()=>cacheBytes+bytes*(1+staticBlocks.size),setQuality(quality){if(quality===lastQuality)return;lastQuality=quality;const bytes=quality==='Low'?4:quality==='Medium'?8:quality==='Ultra'?20:12;cacheBudget=Math.min(MAX_CACHE_BYTES,bytes*1024*1024);layoutBudget=Math.min(MAX_LAYOUTS,quality==='Low'?12:quality==='Medium'?20:36);while(cache.size>layoutBudget||cacheBytes>cacheBudget){const key=cache.keys().next().value;if(key===undefined)break;release(cache.get(key));cache.delete(key);}},dispose({lost=false}={}){if(disposed)return;disposed=true;cache.clear();staticBlocks.clear();cacheBytes=0;scope.dispose({lost});if(!lost)gl.deleteProgram(program);}};
 }

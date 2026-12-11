@@ -4,6 +4,7 @@ import {locomotionPose,childJoint} from './arena-rig.js';
 import {PLAYER_COMBO,playerCastPose} from './arena-combo.js';
 import {renderCastFocus,renderHeroMantle} from './arena-celestial-visuals.js';
 import {heroMaterials,renderHeroDetails,guardianMaterials,renderGuardianPhase} from './arena-character-style.js';
+import {renderHeroArmor,renderGuardianArmor} from './arena-realism.js';
 import {heroMobilityPose} from './arena-mobility-visuals.js';
 
 // Keep original transforms, material parameters, draw order and quality branches.
@@ -24,7 +25,7 @@ export function createCharacterRenderer({draw,part,getBudget}){
     part(root,'chest',m.plate,0,1.36,.015,.37,.36,.25,0,0,0,ascended?.22:0,.62);
     part(root,'ball','gold',0,1.34,.22,.25,.22,.08,0,0,0,.03,.75);
     part(root,'facet',ascended?'gold':'cyan',0,1.42,.30,.085,.12,.045,0,0,0,ascended?1.4:.9,.5);
-    renderHeroDetails(root,{part,detail:budget.detail,ascended,t,reducedMotion:animation.reducedMotion,cast});
+    renderHeroDetails(root,{part,detail:budget.detail,ascended,t,reducedMotion:animation.reducedMotion,cast});renderHeroArmor(root,{part,detail:budget.detail,m});
     part(root,'ball','gold',0,.93,0,.29,.075,.22,0,0,0,0,.7);
     renderHeroMantle(root,{part,detail:budget.detail,cast,sway,ascended,reducedMotion:animation.reducedMotion});
     if(budget.detail){part(root,'facet','silver',0,1.16,.21,.22,.12,.07,0,0,0,0,.7);part(root,'ring','gold',0,1.53,0,.26,.15,.26,0,0,0,.04,.7);}
@@ -44,7 +45,7 @@ export function createCharacterRenderer({draw,part,getBudget}){
       if(swing&&casting)renderCastFocus(elbow,swing,cast,color,{part,detail:budget.detail,reducedMotion:animation.reducedMotion});
       const hip=childJoint(root,{x:side*.15,y:.82,rx:gait.hip*(1-action*.6)+side*cast.hip});
       const knee=childJoint(hip,{y:-.39,rx:gait.knee*(1-action*.5)+cast.knee+mobility.knee});
-      part(hip,'ball',m.soft,0,-.19,0,.13,.28,.14);
+      part(hip,'greave',m.soft,0,-.18,0,.135,.245,.14,0,0,0,0,.12);
       part(knee,'ball','silver',0,0,.035,.155,.15,.14,0,0,0,0,.65);
       part(knee,'greave',m.plate,0,-.18,0,.12,.24,.12,0,0,0,0,.5);
       const foot=childJoint(knee,{y:-.34,z:.06,rx:gait.ankle});part(foot,'greave',m.trim,0,0,.02,.135,.12,.20,0,0,0,0,.72);
@@ -67,10 +68,11 @@ export function createCharacterRenderer({draw,part,getBudget}){
     part(root,'crystal',m.core,0,2.64,.78,.38,.42,.24,animation.reducedMotion?0:t*.45,0,0,pulse,.6);
     part(root,'guardianCrown',m.plate,0,3.56,0,.53,.53,.47,0,0,0,0,.45);
     if(budget.detail)part(root,'guardianCrown','gold',0,3.91,-.025,.40,.15,.35,0,0,0,.05,.65);
-    part(root,'ball','dark',0,3.55,.38,.38,.14,.10);
+    renderGuardianArmor(root,{part,detail:budget.detail,m});
+    part(root,'ball','dark',0,3.55,.50,.38,.14,.10);
     if(budget.detail){part(root,'ring','gold',0,2.12,0,.69,.22,.69,0,0,0,.08,.7);part(root,'facet','silver',0,3.82,.37,.18,.14,.09,0,0,0,.02,.55);}
     for(const side of [-1,1]){
-      part(root,'facet',m.core,side*.17,3.57,.46,.09,.065,.06,0,0,0,1.0);
+      part(root,'facet',m.core,side*.17,3.57,.59,.09,.065,.06,0,0,0,1.0);
       part(root,'spike','gold',side*.35,3.98,0,.16,.39,.15,0,0,-side*.35,0,.65);
       const gait=side===-1?pose:locomotionPose(t,gaitAmount,side,gaitOptions);
       const arm=childJoint(root,{x:side*1.08,y:2.82,rx:action.arm+gait.arm,rz:side*.20});
@@ -85,7 +87,7 @@ export function createCharacterRenderer({draw,part,getBudget}){
       const knee=childJoint(leg,{y:-.69,rx:gait.knee+action.knee});
       part(leg,'facet',m.plate,0,-.39,0,.41,.48,.44,0,0,0,0,.35);
       part(knee,'facet','slate',0,-.49,.06,.39,.48,.44);
-      part(knee,'ball','gold',0,-.70,.21,.46,.20,.60,0,0,0,0,.6);
+      part(knee,'plinth',m.plate,0,-.70,.21,.46,.20,.60,0,0,0,0,.45);
       if(budget.detail){part(arm,'facet','gold',side*.30,.08,.30,.17,.23,.10,0,0,0,.08,.65);part(leg,'facet','purple',0,-.64,.42,.12,.24,.08,0,0,0,.45);}
       if(budget.detail>1)part(root,'facet','gold',side*.68,2.29,.56,.13,.25,.09,0,0,side*.32,.06,.7);
     }

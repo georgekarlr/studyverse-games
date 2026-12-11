@@ -22,7 +22,7 @@ export function createGpuPerformance(gl){
   draw(indices,instances=1){draws++;triangles+=indices/3*instances;},
   cull(count=1){skipped+=count;},
   end(extra){if(active){try{gl.endQuery(ext.TIME_ELAPSED_EXT);pending.push(active);}catch{remove(active);}active=null;}
-   latest={...extra,draws,triangles,culled:skipped,gpuMs:frame-lastSample<120?gpuMs:null};return latest;},
+   latest={...extra,frame,sampleId:lastSample,draws,triangles,culled:skipped,gpuMs:frame-lastSample<120?gpuMs:null};return latest;},
   view:()=>latest,
   dispose(lost=false){if(!lost){if(active&&ext){try{gl.endQuery(ext.TIME_ELAPSED_EXT);}catch{}remove(active);}for(const q of pending)remove(q);}active=null;pending=[];latest=null;ext=null;}
  };

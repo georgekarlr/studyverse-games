@@ -15,7 +15,7 @@ export function sampleWalk(phase,out={}){return walkClip.sample(phase,out);}
 export function locomotionPose(t,moving,side,{guardian=false,reducedMotion=false,gaitPhase=null}={}){
  t=Number.isFinite(t)?t:0;const amount=clamp(moving),phase=(Number.isFinite(gaitPhase)?gaitPhase:t*(guardian?.85:1.4))+(side===1?.5:0);
  const frame=sampleWalk(phase),breath=reducedMotion?0:Math.sin(t*2)*.025;
- return {hip:frame.hip*amount*(guardian?.72:1.15),knee:frame.knee*amount*(guardian?.65:1.08),elbow:frame.elbow*amount+breath,arm:-frame.hip*amount*.85,ankle:-frame.knee*amount*.26,twist:reducedMotion?0:Math.sin(phase*2*Math.PI)*.045*amount,bob:reducedMotion?0:(1-Math.cos(phase*4*Math.PI))*.030*amount,breath};
+ return {hip:frame.hip*amount*(guardian?.72:1.15),knee:frame.knee*amount*(guardian?.65:1.08),elbow:frame.elbow*amount+breath,arm:-frame.hip*amount*.85,ankle:-frame.knee*amount*.26,twist:reducedMotion?0:Math.sin(phase*2*Math.PI)*.045*amount,bob:reducedMotion?0:(1-Math.cos(phase*4*Math.PI))*(guardian?.021:.024)*amount,breath};
 }
 export function childJoint(parent,{x=0,y=0,z=0,ry=0,rx=0,rz=0}={}){
  return multiply(parent,transform(x,y,z,1,1,1,ry,rx,rz));

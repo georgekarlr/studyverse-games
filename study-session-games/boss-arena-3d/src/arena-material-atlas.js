@@ -1,8 +1,8 @@
 import {assertGpuUpload} from './arena-gpu-scope.js';
-const LEGACY='assets/celestial-material-detail.bin',PATH='assets/celestial-material-array.bin',SIZE=256,LAYERS=4;
+const PATH='assets/celestial-material-array.bin',SIZE=256,LAYERS=4;
 export async function readMaterialDetail(signal){
  const api=window.StudyVerseAssets;if(!api?.has||typeof api.readArrayBuffer!=='function')return null;
- for(const [path,size,layers] of [[PATH,SIZE,LAYERS],[LEGACY,128,1]]){
+ for(const [path,size,layers] of [[PATH,SIZE,LAYERS]]){
   try{if(signal.aborted||!api.has(path))continue;const meta=api.getMetadata?.(path);if(meta&&meta.byteLength!==size*size*layers)continue;
    const b=await api.readArrayBuffer(path,{signal});if(!signal.aborted&&b instanceof ArrayBuffer&&b.byteLength===size*size*layers)return {bytes:new Uint8Array(b),size,layers};
   }catch{}
@@ -36,8 +36,7 @@ export function createMaterialDetail(gl,scope){
  }
  function upload(){
   if(!enabled||!data)return;ensure();
-  const {bytes,size,layers}=data,all=layers===4?bytes:new Uint8Array(size*size*4);
-  if(layers===1)for(let i=0;i<4;i++)all.set(bytes,i*size*size);
+  const {bytes,size}=data,all=bytes;
   try{
    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);
    uploadPixels(size,all);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
@@ -51,5 +50,6 @@ export function createMaterialDetail(gl,scope){
  }
  ensure();
  return {upload(next){data=next;upload();},setEnabled(wanted){if(wanted===enabled)return;enabled=wanted;if(wanted)upload();else{release();ensure();}},
+ residentBytes:()=>ready&&data?Math.ceil(data.size*data.size*4*4/3):4,
  bind(program,strength){let u=uniforms.get(program);if(!u){u={map:gl.getUniformLocation(program,'detailMap'),strength:gl.getUniformLocation(program,'detailStrength')};uniforms.set(program,u);}gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.uniform1i(u.map,0);gl.uniform1f(u.strength,ready?strength:0);}};
 }

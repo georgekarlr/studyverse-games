@@ -36,12 +36,12 @@ export function createPoseBlend(){
    return {...world,...state,player:{...world.player,heading:heads.player},boss:{...world.boss,heading:heads.boss},castPose:{...cast},guardianPose:{...guardianPose}};
  }};
 }
-const VISUAL_BUDGETS=Object.freeze(Object.fromEntries(Object.entries({Low:{detail:0,particles:0,scale:.6,materialStrength:0},Medium:{detail:1,particles:0,scale:.8,materialStrength:0},High:{detail:2,particles:19,scale:1,materialStrength:.12},Ultra:{detail:2,particles:38,scale:1,materialStrength:.20}}).map(([name,value])=>[name,Object.freeze(value)])));
+const VISUAL_BUDGETS=Object.freeze(Object.fromEntries(Object.entries({Low:{detail:0,particles:0,scale:.6,pixels:700000,materialStrength:0,lighting:0},Medium:{detail:1,particles:8,scale:.8,pixels:1200000,materialStrength:0,lighting:1},High:{detail:2,particles:19,scale:1,pixels:2000000,materialStrength:.19,lighting:2},Ultra:{detail:2,particles:38,scale:1,pixels:2500000,materialStrength:.25,lighting:2}}).map(([name,value])=>[name,Object.freeze(value)])));
 export function getVisualBudget(quality){return Object.hasOwn(VISUAL_BUDGETS,quality)?VISUAL_BUDGETS[quality]:VISUAL_BUDGETS.High;}
-export function renderSize(width,height,dpr,quality,resolutionScale=1){
- const scale=getVisualBudget(quality).scale*clamp(Number.isFinite(resolutionScale)?resolutionScale:1,.72,1);
+export function renderSize(width,height,dpr,quality,resolutionScale=1,limits=null){
+ const budget=getVisualBudget(quality),scale=budget.scale*clamp(Number.isFinite(resolutionScale)?resolutionScale:1,.72,1);
  const w=Math.max(1,Math.round(width*Math.min(2,Math.max(1,dpr||1))*scale)),h=Math.max(1,Math.round(height*Math.min(2,Math.max(1,dpr||1))*scale));
- const cap=Math.min(1,Math.sqrt(2500000/(w*h)));
+ const cap=Math.min(1,Math.sqrt(budget.pixels/(w*h)),(limits?.width||Infinity)/w,(limits?.height||Infinity)/h);
  return {w:Math.max(1,Math.floor(w*cap)),h:Math.max(1,Math.floor(h*cap))};
 }
 
@@ -51,7 +51,7 @@ export function createAdaptiveQuality(){
  function clear(){seconds=frames=cost=gpuSum=gpuCount=0;}
  return {observe(dt,active,submissionSeconds=0,gpuMs=null){
   if(!active){clear();stable=0;return levels[index];}
-  if(!Number.isFinite(dt)||dt<=0)return levels[index];
+  if(!Number.isFinite(dt)||dt<=0)return levels[index];if(dt>.25){clear();stable=0;return levels[index];}
   seconds+=Math.min(.25,dt);frames++;cost+=Math.max(0,Math.min(.25,Number.isFinite(submissionSeconds)?submissionSeconds:0));
   if(Number.isFinite(gpuMs)&&gpuMs>=0){gpuSum+=gpuMs;gpuCount++;}
   if(seconds>=1.5){
