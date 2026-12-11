@@ -41,7 +41,7 @@ export function createDrivingControls({joystick,thumb,brake,wheel,rim,pedals=[],
     sync();
   }
   joystick.addEventListener('pointerdown',event=>{
-    if(!enabled||event.button!==0)return;
+    if(!enabled||(event.pointerType!=='touch'&&event.button!==0))return;
     event.preventDefault();
     try{joystick.setPointerCapture(event.pointerId);}catch{}
     readPoint(event);
@@ -52,7 +52,7 @@ export function createDrivingControls({joystick,thumb,brake,wheel,rim,pedals=[],
   function releaseStick(event){if(sticks.delete(event.pointerId))sync();}
   function releaseBrake(event){if(brakes.delete(event.pointerId))sync();}
   brake.addEventListener('pointerdown',event=>{
-    if(!enabled||event.button!==0)return;
+    if(!enabled||(event.pointerType!=='touch'&&event.button!==0))return;
     event.preventDefault();
     try{brake.setPointerCapture(event.pointerId);}catch{}
     brakes.add(event.pointerId);sync();
@@ -63,10 +63,10 @@ export function createDrivingControls({joystick,thumb,brake,wheel,rim,pedals=[],
   }
   function readWheel(event){const rect=wheel.getBoundingClientRect(),x=(event.clientX-rect.left)/Math.max(1,rect.width);if(x<.42)steering.set(event.pointerId,'left');else if(x>.58)steering.set(event.pointerId,'right');else steering.set(event.pointerId,'');sync();}
   const wheelIds=new Set();
-  wheel?.addEventListener('pointerdown',event=>{if(!enabled||event.button!==0)return;event.preventDefault();wheelIds.add(event.pointerId);try{wheel.setPointerCapture(event.pointerId);}catch{}readWheel(event);});
+  wheel?.addEventListener('pointerdown',event=>{if(!enabled||(event.pointerType!=='touch'&&event.button!==0))return;event.preventDefault();wheelIds.add(event.pointerId);try{wheel.setPointerCapture(event.pointerId);}catch{}readWheel(event);});
   wheel?.addEventListener('pointermove',event=>{if(enabled&&wheelIds.has(event.pointerId))readWheel(event);});
   function releaseExtra(event){wheelIds.delete(event.pointerId);const a=steering.delete(event.pointerId),b=pedalHolds.delete(event.pointerId);if(a||b)sync();}
-  for(const [command,button] of pedals){button.addEventListener('pointerdown',event=>{if(!enabled||event.button!==0)return;event.preventDefault();try{button.setPointerCapture(event.pointerId);}catch{}pedalHolds.set(event.pointerId,command);sync();});for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,releaseExtra);}
+  for(const [command,button] of pedals){button.addEventListener('pointerdown',event=>{if(!enabled||(event.pointerType!=='touch'&&event.button!==0))return;event.preventDefault();try{button.setPointerCapture(event.pointerId);}catch{}pedalHolds.set(event.pointerId,command);sync();});for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,releaseExtra);}
   for(const type of ['pointerup','pointercancel','lostpointercapture'])wheel?.addEventListener(type,releaseExtra);
   // Fallback if pointer capture is unavailable.
   for(const type of ['pointerup','pointercancel'])window.addEventListener(type,event=>{releaseStick(event);releaseBrake(event);releaseExtra(event);});

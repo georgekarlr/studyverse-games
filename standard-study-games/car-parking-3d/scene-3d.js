@@ -1,14 +1,13 @@
 import {blend,reducedMotion} from './visual-motion.js';
 import {createGpuView,perspectiveMatrix} from './gpu-view.js';
-function makeCamera(x,y,width,height,mode){
-  const overhead=mode==='overhead',offset=overhead?80:420,elevation=overhead?820:560,cam={x,y:y+offset,z:elevation},length=Math.hypot(offset,elevation),cos=offset/length,sin=elevation/length;
-  const focal=Math.max(390,height*(overhead?1.03:.96));
-  function view(p){
-    const dx=p[0]-cam.x,dy=p[1]-cam.y,dz=p[2]-cam.z;
-    return [dx,-dy*sin+dz*cos,-dy*cos-dz*sin];
-  }
-  function project(p){return [width/2+p[0]*focal/p[2],height*.46-p[1]*focal/p[2]];}
-  return {cam,view,project,matrix:perspectiveMatrix(cam,cos,sin,focal,width,height)};
+function makeCamera(x,y,heading,width,height,mode){
+ const overhead=mode==='overhead',angle=overhead?0:heading,offset=overhead?80:420,elevation=overhead?820:560,cs=Math.cos(angle),sn=Math.sin(angle);
+ const cam={x:x-sn*offset,y:y+cs*offset,z:elevation},length=Math.hypot(offset,elevation),cos=offset/length,sin=elevation/length;
+ const right=[cs,sn,0],up=[sn*sin,-cs*sin,cos],forward=[sn*cos,-cs*cos,-sin],focal=Math.max(390,height*(overhead?1.03:.96));
+ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ function view(p){const delta=[p[0]-cam.x,p[1]-cam.y,p[2]-cam.z];return [dot(delta,right),dot(delta,up),dot(delta,forward)];}
+ function project(p){return [width/2+p[0]*focal/p[2],height*.46-p[1]*focal/p[2]];}
+ return {cam,view,project,matrix:perspectiveMatrix(cam,right,up,forward,focal,width,height)};
 }
 const palette={
   player:['#36a8d5','#1b668b','#237ca7','#175574','#268cba'],
@@ -32,7 +31,7 @@ export function createScene3D(canvas,onAvailability){
  function box(car,cx,cy,z,w,l,h,colors,asset='block',material=0){const a=car.heading*Math.PI/180,c=Math.cos(a),s=Math.sin(a);gpu.model(car.x+cx*c-cy*s,car.y+cx*s+cy*c,z,w,l,h,colors,a,asset||'block',material);}
  function shadow(car,w,l){gpu.model(car.x,car.y,.8,w*1.23,l*1.25,.01,['#071218'],car.heading*Math.PI/180,'slab',3,{opacity:gpu.quality().mode==='Low'?.23:.43});}
  const rear=['#ef8175','#952f38','#c7464b','#7b2931','#af353d'],bright=['#fff0cb','#df5c4d','#ff9281','#ba403b','#f36d59'],rimColor=['#b9c9d1','#627a87','#91a7b2','#4b626f','#8297a3'];
- function wheel(car,x,y,sx,sy,phase,steer){const a=car.heading*Math.PI/180,c=Math.cos(a),s=Math.sin(a),cx=car.x+x*c-y*s,cy=car.y+x*s+y*c,heading=a+steer;gpu.model(cx,cy,1,10*sx,18*sy,18*sy,palette.rubber,heading,'tyre',2,{spin:phase});const sign=x<0?-1:1;gpu.model(cx+sign*5.1*sx*Math.cos(heading),cy+sign*5.1*sx*Math.sin(heading),4*sy,1.2*sx,12*sy,12*sy,rimColor,heading,'rim',2,{spin:phase});}
+ function wheel(car,x,y,sx,sy,phase,steer){const a=car.heading*Math.PI/180,c=Math.cos(a),s=Math.sin(a),cx=car.x+x*c-y*s,cy=car.y+x*s+y*c,heading=a+steer;gpu.model(cx,cy,10-9*sy,10*sx,18*sy,18*sy,palette.rubber,heading,'tyre',2,{spin:phase});const sign=x<0?-1:1;gpu.model(cx+sign*5.1*sx*Math.cos(heading),cy+sign*5.1*sx*Math.sin(heading),10-6*sy,1.2*sx,12*sy,12*sy,rimColor,heading,'rim',2,{spin:phase});}
   function model(car,colors,w=50,l=82,visual=null){
     const sx=w/50,sy=l/82;
     const part=(x,y,z,a,b,h,color,asset=false,material=0)=>box(car,x*sx,y*sy,z,a*sx,b*sy,h,color,asset,material);
@@ -55,8 +54,10 @@ export function createScene3D(canvas,onAvailability){
 
  function draw(track,vehicle,movingCars,parking,visual={}){
   resize();if(!width||!height||!gpu.ready())return [];
-  const instant=visual.reset||reducedMotion()||!follow,alpha=1-Math.exp(-12*(visual.dt||0));follow=instant?{x:vehicle.x,y:vehicle.y}:{x:blend(follow.x,vehicle.x,alpha),y:blend(follow.y,vehicle.y,alpha)};
-  camera=makeCamera(follow.x,follow.y,width,height,visual.mode);if(!gpu.begin(camera.matrix,'#6c8895',[camera.cam.x,camera.cam.y,camera.cam.z]))return [];
+  const instant=visual.reset||reducedMotion()||!follow,alpha=1-Math.exp(-12*(visual.dt||0)),heading=vehicle.heading*Math.PI/180;
+  const delta=follow?Math.atan2(Math.sin(heading-follow.heading),Math.cos(heading-follow.heading)):0;
+  follow=instant?{x:vehicle.x,y:vehicle.y,heading}:{x:blend(follow.x,vehicle.x,alpha),y:blend(follow.y,vehicle.y,alpha),heading:follow.heading+delta*(1-Math.exp(-8*(visual.dt||0)))};
+  camera=makeCamera(follow.x,follow.y,follow.heading,width,height,visual.mode);if(!gpu.begin(camera.matrix,'#6c8895',[camera.cam.x,camera.cam.y,camera.cam.z]))return [];
     plane(-55,-50,track.width+55,track.height+50,'#344b41');
     plane(0,0,track.width,track.height,'#4b5053',.1);
     plane(18,20,track.width-18,48,'#77858b',.4);

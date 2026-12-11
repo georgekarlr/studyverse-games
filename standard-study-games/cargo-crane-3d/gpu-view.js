@@ -14,8 +14,7 @@ uniform mat4 vp;
 out vec3 n,local,world;out vec2 uv;flat out vec4 surface;flat out vec3 paint;
 void main(){
  vec3 q=pos*size;vec3 nn=normal/max(size,vec3(.0001));
- float s=sin(params.z),c=cos(params.z);mat2 spin=mat2(c,s,-s,c);
- q.yz=spin*(q.yz-vec2(0.,size.z*.5))+vec2(0.,size.z*.5);nn.yz=spin*nn.yz;
+ if(abs(params.z)>.0001){float s=sin(params.z),c=cos(params.z);mat2 spin=mat2(c,s,-s,c);q.yz=spin*(q.yz-vec2(0.,size.z*.5))+vec2(0.,size.z*.5);nn.yz=spin*nn.yz;}
  mat2 rot=mat2(turn.x,turn.y,-turn.y,turn.x);q.xy=rot*q.xy;nn.xy=rot*nn.xy;
  n=nn;local=pos;world=origin+q;
  vec3 a=abs(normal);paint=a.z>=max(a.x,a.y)?topColor:a.x>a.y?(normal.x>0.?eastColor:westColor):(normal.y>0.?southColor:northColor);
@@ -31,7 +30,7 @@ void main(){
  if(surface.y<1.){float d=length(local.xy*2.);float a=1.-smoothstep(.22,1.,d);frag=vec4(paint,surface.y*a);return;}
  if(surface.w>.5){frag=vec4(paint,1.);return;}
  vec3 N=normalize(n),L=normalize(vec3(-.38,-.54,.78)),V=normalize(eye-world);
- float diffuse=max(dot(N,L),0.),spec=pow(max(dot(N,normalize(L+V)),0.),surface.x==0.?42.:15.);
+ float diffuse=max(dot(N,L),0.),spec=strength>0.?pow(max(dot(N,normalize(L+V)),0.),surface.x==0.?42.:15.):0.;
  float grain=strength>0.?(texture(detailMap,vec3(uv,surface.x)).r-.5)*strength:0.;
  vec3 lit=paint*(.57+.43*diffuse)*(1.+grain)+vec3(.92,.91,.85)*spec*(surface.x==0.?.19:surface.x==2.?.10:.025);
  frag=vec4(lit,1.);
@@ -45,7 +44,7 @@ function backend(gl,assets){
  const owned=new Map(),groups=new Map(),blocked=new Set(),timer=createGpuTimer(gl);let closed=false,frame=0,highUploads=0,quality=PRESETS.Auto,clip,stats,meshBytes=0,instanceBytes=0,textureBytes=4,p,neutral,texture,textureOn=false;
  function own(h,fn){if(!h)throw Error('Graphics resource unavailable.');owned.set(h,fn);return h}
  function release(h){const fn=owned.get(h);if(fn){owned.delete(h);try{fn(h)}catch{}}}
- function dispose(lost=false){if(closed)return;closed=true;timer.dispose(lost);if(!lost)for(const h of [...owned.keys()].reverse())release(h);owned.clear();groups.clear();}
+ function dispose(lost=false){if(closed)return;closed=true;timer.dispose(lost);if(!lost)for(const h of [...owned.keys()].reverse())release(h);owned.clear();groups.clear();geometry.clear();}
  const buffer=()=>own(gl.createBuffer(),h=>gl.deleteBuffer(h)),vao=()=>own(gl.createVertexArray(),h=>gl.deleteVertexArray(h));
  function attrib(loc,size,stride,offset,divisor=0){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,stride,offset);if(divisor)gl.vertexAttribDivisor(loc,divisor)}
  function makeTexture(size,pixels){const t=own(gl.createTexture(),h=>gl.deleteTexture(h));const alignment=gl.getParameter(gl.UNPACK_ALIGNMENT);try{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.R8,size,size,4,0,gl.RED,gl.UNSIGNED_BYTE,pixels);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,size>1?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);if(size>1)gl.generateMipmap(gl.TEXTURE_2D_ARRAY);check(gl,'upload');return t;}catch(e){release(t);throw e;}finally{gl.pixelStorei(gl.UNPACK_ALIGNMENT,alignment);}}
@@ -76,22 +75,22 @@ function backend(gl,assets){
  }catch(e){dispose(gl.isContextLost());throw e;}
 }
 export function createGpuView(canvas,onAvailability=()=>{}){
- const life=createLifecycle(),abort=new AbortController(),graphics=createGraphicsControl(),root=canvas.closest('main'),notice=document.createElement('div');notice.className='graphics-notice';notice.setAttribute('role','status');notice.textContent='Preparing offline graphics…';canvas.parentNode.append(notice);let settings=PRESETS.Auto,assets=null,gl=null,engine=null,closed=false,ready=false,failed=false,recovery=null,task=null,lastReport=-Infinity,limits=null;
+ const life=createLifecycle(),abort=new AbortController(),graphics=createGraphicsControl(),root=canvas.closest('main'),notice=document.createElement('div');notice.className='graphics-notice';notice.setAttribute('role','status');notice.textContent='Preparing offline graphics…';canvas.parentNode.append(notice);let settings=PRESETS.Auto,assets=null,gl=null,engine=null,closed=false,ready=false,failed=false,recovery=null,task=null,lastReport=-Infinity,limits=null,rendered=0;
  function notify(state,message){ready=state;notice.hidden=state;notice.textContent=message||'';root.classList.toggle('graphics-ready',state);root.classList.toggle('graphics-unavailable',!state);onAvailability(state,message);}
- function fail(){if(closed||failed)return;failed=true;engine?.dispose(Boolean(gl?.isContextLost()));engine=null;diagnostic('unknown_error','render');notify(false,'Graphics unavailable. Reopen the complete game or return to Study Standard.');}
- life.add(()=>{closed=true;ready=false;abort.abort();recovery?.dispose();engine?.dispose(Boolean(gl?.isContextLost()));assets?.dispose();graphics.dispose();notice.remove();});
- function build(){const dims=gl.getParameter(gl.MAX_VIEWPORT_DIMS),max=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);limits=[Math.min(max,dims[0]),Math.min(max,dims[1])];return backend(gl,assets);}
- function prepare(){if(task)return task;task=(async()=>{try{assets=await loadStudyAssets(abort.signal,n=>{notice.textContent='Preparing offline graphics · '+n+'/4'});if(closed){assets.dispose();return false;}root.style.setProperty('--operator-art','url("'+assets.url+'")');gl=canvas.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'});if(!gl){diagnostic('capability_unsupported','init');throw Error('WebGL 2 unavailable.');}engine=build();recovery=attachContextLossHandler(canvas,{onLost(){if(closed)return;engine?.dispose(true);engine=null;notify(false,'Graphics paused · restoring…');},onRebuildResources(){if(!closed&&!failed)engine=build();},onRestored(){if(!closed&&!failed){lastReport=-Infinity;notify(true,'');}},onRestoreFailed(){fail();}});notify(true,'');return true;}catch(e){if(!closed)fail();return false;}})();return task}
+ function fail(){if(closed||failed)return;failed=true;abort.abort();engine?.dispose(Boolean(gl?.isContextLost()));engine=null;diagnostic('unknown_error','render');notify(false,'Graphics unavailable. Reopen the complete game or return to Study Standard.');}
+ life.add(()=>{closed=true;ready=false;abort.abort();recovery?.dispose();engine?.dispose(Boolean(gl?.isContextLost()));engine=null;assets?.dispose();assets=null;graphics.dispose();notice.remove();});
+ function build(){rendered=0;const dims=gl.getParameter(gl.MAX_VIEWPORT_DIMS),max=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);limits=[Math.min(max,dims[0]),Math.min(max,dims[1])];return backend(gl,assets);}
+ function prepare(){if(task)return task;task=(async()=>{try{assets=await loadStudyAssets(abort.signal,n=>{notice.textContent='Preparing offline graphics · '+n+'/4'});if(closed){assets.dispose();return false;}root.style.setProperty('--operator-art','url("'+assets.url+'")');gl=canvas.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'});if(!gl){diagnostic('capability_unsupported','init');throw Error('WebGL 2 unavailable.');}engine=build();recovery=attachContextLossHandler(canvas,{onLost(){if(closed)return;engine?.dispose(true);engine=null;notify(false,'Graphics paused · restoring…');},onRebuildResources(){if(!closed&&!failed)engine=build();},onRestored(){if(!closed&&!failed){lastReport=-Infinity;notify(true,'');}},onRestoreFailed(){fail();}});notify(true,'');return ready;}catch(e){if(!closed)fail();return false;}})();return task}
  function begin(vp,background,eye){if(!ready||closed||!engine||gl.isContextLost())return false;settings=graphics.frame();const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return false;try{const ratio=Math.min(1.6,window.devicePixelRatio||1)*settings.scale,scale=Math.min(ratio,Math.sqrt(2000000/(w*h)),limits[0]/w,limits[1]/h);const bw=Math.max(1,Math.floor(w*scale)),bh=Math.max(1,Math.floor(h*scale));if(canvas.width!==bw)canvas.width=bw;if(canvas.height!==bh)canvas.height=bh;engine.begin(vp,background,settings,eye);return true;}catch{fail();return false}}
- return {prepare,ready:()=>ready,quality:()=>settings,begin,motion:t=>sampleMotion(assets?.curve,t),model(...a){if(ready)try{engine.model(...a)}catch{fail()}},end(){if(!ready||!engine)return false;try{const stats=engine.end();check(gl,'render');graphics.publish({...stats,renderer:'WebGL 2',scale:settings.scale});const now=performance.now();if(now-lastReport>=1000){lastReport=now;diagnostic('unknown_error','render','info',{reportedGpuBytes:stats.assetBytes});}return true;}catch{fail();return false;}},dispose:life.dispose};
+ return {prepare,ready:()=>ready,quality:()=>settings,begin,motion:t=>sampleMotion(assets?.curve,t),model(...a){if(ready)try{engine.model(...a)}catch{fail()}},end(){if(!ready||!engine)return false;try{const stats=engine.end();if(++rendered===1||rendered%120===0)check(gl,'render');graphics.publish({...stats,renderer:'WebGL 2',scale:settings.scale});const now=performance.now();if(now-lastReport>=1000){lastReport=now;diagnostic('unknown_error','render','info',{reportedGpuBytes:stats.assetBytes});}return true;}catch{fail();return false;}},dispose:life.dispose};
 }
 export function orthographicMatrix(cx,cy,w,h,scale){
  const ax=2*scale/w,ay=2*scale/h,depth=1/Math.max(8,w/scale+h/scale+12);
  return new Float32Array([ax,0,0,0,0,-.76*ay,-.65*depth,0,0,.65*ay,-.76*depth,0,-cx*ax,cy*.76*ay,cy*.65*depth,1]);
 }
-export function perspectiveMatrix(cam,cos,sin,focal,w,h,near=30,far=12000){
- // clip x = view.x * 2f/w; clip y = view.y * 2f/h + .08*view.z.
+export function perspectiveMatrix(cam,right,up,forward,focal,w,h,near=30,far=12000){
  const fx=2*focal/w,fy=2*focal/h,a=(far+near)/(far-near),b=-2*far*near/(far-near);
- const vx=-cam.x,vy=cam.y*sin-cam.z*cos,vz=cam.y*cos+cam.z*sin;
- return new Float32Array([fx,0,0,0,0,-fy*sin-.08*cos,-a*cos,-cos,0,fy*cos-.08*sin,-a*sin,-sin,fx*vx,fy*vy+.08*vz,a*vz+b,vz]);
+ const dot=(v)=>v[0]*cam.x+v[1]*cam.y+v[2]*cam.z,tx=-dot(right),ty=-dot(up),tz=-dot(forward),out=[];
+ for(let k=0;k<3;k++)out.push(fx*right[k],fy*up[k]+.08*forward[k],a*forward[k],forward[k]);
+ out.push(fx*tx,fy*ty+.08*tz,a*tz+b,tz);return new Float32Array(out);
 }

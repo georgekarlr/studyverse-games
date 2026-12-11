@@ -6,7 +6,7 @@ import {createScene3D} from './scene-3d.js';
 
 export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onCollision,onGraphics}){
   let graphicsReady=false;
-  const scene=createScene3D(canvas,(ready,message)=>{graphicsReady=ready;clearInput();if(!ready)stopFrame();else if(!paused&&!locked){render();startFrame();}onGraphics?.(ready,message);});
+  const scene=createScene3D(canvas,(ready,message)=>{graphicsReady=ready;clearInput();if(!ready)stopFrame();else if(!paused&&!locked){render();startFrame();}if(graphicsReady===ready)onGraphics?.(ready,message);});
   let track=null,vehicle=null,options=[],buttons=[],movingCars=[],locked=true,paused=false,cameraMode='chase',visualDt=0,resetView=true,wheelPhase=0;
   let waypoints=[],assistedIndex=-1,raf=0,previousFrame=0,previousReport=0,lastGuide='',lastReady=false;
   const input=new Map(['forward','reverse','left','right','brake'].map(command=>[command,false]));
@@ -27,7 +27,7 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
       if(show){visible.push(point);button.style.left=point.x+'px';button.style.top=point.y+'px';}
       button.classList.toggle('is-ready',parking.index===index&&parking.ready);
       button.classList.toggle('is-near',parking.index===index&&!parking.ready);
-      button.disabled=locked||paused;
+      button.disabled=locked||paused||!graphicsReady;
     });
     const guide=waypoints.length?'Driving to Bay '+(assistedIndex+1)+'. Move the joystick to take control.':parking.reason;
     if(guide!==lastGuide||parking.ready!==lastReady||now-previousReport>125){
