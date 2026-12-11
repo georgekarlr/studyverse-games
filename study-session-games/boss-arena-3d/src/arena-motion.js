@@ -40,10 +40,10 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
     const range=distance(player,boss);
     boss.heading=heading(boss,player);
     if(range<=2.8)return;
-    const pace=getPacing().pace,amount=Math.min(range-2.8,dt*pace),before={x:boss.x,z:boss.z};
+    const pace=getPacing().pace,amount=Math.min(range-2.8,dt*pace),beforeX=boss.x,beforeZ=boss.z;
     boss.x+=Math.sin(boss.heading)*amount;
     boss.z+=Math.cos(boss.heading)*amount;
-    bound(boss,8.8);const travelled=distance(before,boss);bossMoving=dt>0?unit(travelled/(dt*pace)):0;gaitPhase=(gaitPhase+travelled*.42)%1;
+    bound(boss,8.8);const travelled=Math.hypot(beforeX-boss.x,beforeZ-boss.z);bossMoving=dt>0?unit(travelled/(dt*pace)):0;gaitPhase=(gaitPhase+travelled*.42)%1;
   }
   function view(){return {moving,bossMoving,gaitPhase,heroGaitPhase,combo:swing?swing.index+1:0,comboTotal:COMBO.length,comboQueued:queued,
     swing:swing?{index:swing.index,name:swing.name,progress:unit(swing.elapsed/swing.duration)}:null,
@@ -75,7 +75,7 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
         }
       }
     }else if(guardian.kind==='dash_warning'||guardian.kind==='blink_warning'){
-      if(!guardian.locked){guardian.target={x:player.x,z:player.z};boss.heading=heading(boss,guardian.target);if(guardian.elapsed>=guardian.duration*.55)guardian.locked=true;}
+      if(!guardian.locked){guardian.target.x=player.x;guardian.target.z=player.z;boss.heading=heading(boss,guardian.target);if(guardian.elapsed>=guardian.duration*.55)guardian.locked=true;}
       if(guardian.elapsed>=guardian.duration){
         const {key,pacing,target}=guardian,origin={x:boss.x,z:boss.z},end=guardianLanding(origin,target,key);
         guardian={kind:key+'_travel',key,pacing,origin,target:end,elapsed:0,duration:GUARDIAN_MOBILITY[key].travel,index:1,total:1,locked:true};
@@ -94,7 +94,7 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
     }else if(guardian.kind==='orb_warning'||guardian.kind==='smash_warning'){
       // Each magical action has a visible preparation and a fixed cue.
       if(!guardian.locked){
-        guardian.target={x:player.x,z:player.z};boss.heading=heading(boss,guardian.target);
+        guardian.target.x=player.x;guardian.target.z=player.z;boss.heading=heading(boss,guardian.target);
         if(guardian.elapsed>=guardian.duration*.55)guardian.locked=true;
       }
       if(guardian.elapsed>=guardian.duration){
@@ -119,7 +119,7 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
       if(p.age>8||Math.hypot(p.x,p.z)>12){p.remove=true;continue;}
       if(distance(p,player)<.7){p.remove=true;if(onDamage(7)===false){resetActions();return;}}
     }
-    projectiles=projectiles.filter(p=>!p.remove).slice(-6);
+    let kept=0;for(const p of projectiles)if(!p.remove)projectiles[kept++]=p;const excess=Math.max(0,kept-6);if(excess)projectiles.copyWithin(0,excess,kept);projectiles.length=kept-excess;
   }
   return {attack,step,view,actionKind:()=>guardian.kind,resetActions,stopMovement};
 }

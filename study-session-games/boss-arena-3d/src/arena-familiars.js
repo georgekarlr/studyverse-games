@@ -11,7 +11,7 @@ function move(f,target,amount){
 }
 export function createFamiliars({player,boss,onPulse=()=>true,onEffect=()=>{}}){
  let items=[],nextId=0;
- const count=()=>items.filter(f=>f.state!=='disperse').length;
+ const count=()=>{let n=0;for(const f of items)if(f.state!=='disperse')n++;return n;};
  function spawn(cap,{phase=2,one=false}={}){
   const missing=Math.max(0,Math.min(limit(cap)-count(),4-items.length,one?1:4));
   for(let i=0;i<missing;i++){
@@ -48,7 +48,7 @@ export function createFamiliars({player,boss,onPulse=()=>true,onEffect=()=>{}}){
    else if(f.type===2&&range>5){const a=f.id*2.399+f.age*.4;move(f,{x:boss.x+Math.sin(a)*2.1,z:boss.z+Math.cos(a)*2.1},dt*p.pace);}
    else move(f,player,Math.min(Math.max(0,range-1.15),dt*p.pace));
   }
-  items=items.filter(f=>f.state!=='disperse'||f.clock>0);return true;
+  let kept=0;for(const f of items)if(f.state!=='disperse'||f.clock>0)items[kept++]=f;items.length=kept;return true;
  }
  return {spawn,trim,count,tick,nearest,dispel,clear(){items=[];},view:()=>items.map(f=>({...f}))};
 }
