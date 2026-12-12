@@ -1,3 +1,4 @@
+import {buildShieldGlb} from './boss-arena-shield-authoring.mjs';
 // Offline authoring only; never imported by the game. Rebuild the five canonical assets and generated scene/animation data.
 import {writeFile} from 'node:fs/promises';
 import {consolidateMeshes,hudSvg,generatedScene,generatedAnimation,generatedRigidLocal,gridLayer} from './boss-arena-presentation-authoring.mjs';
@@ -377,7 +378,7 @@ function materialArray(){
 
 const folder=new URL('../study-session-games/boss-arena-3d/assets/',import.meta.url);
 const base=baseMeshes();
-for(const [name,bytes] of Object.entries({'celestial-base.glb':encodeGlb({...base,...consolidateMeshes(base)}),'celestial-rigid-detail.glb':encodeGlb(highMeshes()),'celestial-material-array.bin':materialArray(),'celestial-ui.svg':buildAtlas(),'celestial-hud.svg':hudSvg()}))await writeFile(new URL(name,folder),bytes);
+for(const [name,bytes] of Object.entries({'celestial-base.glb':encodeGlb({...base,...consolidateMeshes(base)}),'celestial-rigid-detail.glb':encodeGlb(highMeshes()),'celestial-material-array.bin':materialArray(),'celestial-ui.svg':buildAtlas(),'celestial-hud.svg':hudSvg(),'celestial-shield.glb':buildShieldGlb()}))await writeFile(new URL(name,folder),bytes);
 
 await writeFile(new URL('../src/arena-scene-data.js',folder),generatedScene());
 await writeFile(new URL('../src/arena-animation-data.js',folder),generatedAnimation());

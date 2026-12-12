@@ -15,7 +15,8 @@ import {createFrustum,sceneryBounds} from './arena-visibility.js';
 import {createMaterialDetail} from './arena-material-atlas.js';
 import {createActorLod} from './arena-mesh-lod.js';
 import {createArenaViewport} from './arena-viewport.js';
-import {renderShieldVisuals} from './arena-shield-visuals.js';
+import {createShieldPlan,renderOpaqueShieldArcs} from './arena-shield-visuals.js';
+import {createTransparentShield} from './arena-transparent-shield.js';
 import {RIGID_LOCAL_ROWS} from './arena-rigid-local-data.js';
 import {createRenderKey,transformedSphereRadius} from './arena-render-cache.js';
 const RIGID_LOCAL=RIGID_LOCAL_ROWS.map(row=>new Float32Array(row));
@@ -85,6 +86,7 @@ function createRenderer(canvas,assets){
   const geometry={...assets.base,...Object.fromEntries(Object.entries(assets.high).map(([name,m])=>['high_'+name,m]))};
   const radii=new Map();for(const [name,m] of Object.entries(geometry)){let r=0;for(let i=0;i<m.vertices.length;i+=6)r=Math.max(r,Math.hypot(m.vertices[i],m.vertices[i+1],m.vertices[i+2]));radii.set(name,r);}
   instances=createInstanceBatches(gl,scope,geometry,palette,metrics);instances.warmBase();
+  const shieldRenderer=createTransparentShield(gl,scope,assets.shield,program,metrics),shieldPlan=createShieldPlan();
   const lod=createActorLod(),activeKeys=new Set();let resident=false,actorLod='base',actorBudget=null;
   function syncDetail(wanted){resident=wanted;}
   gl.enable(gl.DEPTH_TEST);
@@ -111,7 +113,7 @@ function createRenderer(canvas,assets){
   function render(world,settings){
     quality=settings.quality;budget=getVisualBudget(quality);
     const size=viewportSize.read(),{w,h}=renderSize(size.width,size.height,size.dpr,quality,settings.resolutionScale,limits);
-    let visibilityMs=0,assemblyMs=0,submissionMs=0;metrics.begin();instances.begin();beginMatrixFrame();try{
+    let visibilityMs=0,assemblyMs=0,submissionMs=0,shieldShells=0,shieldFallbacks=0;metrics.begin();instances.begin();beginMatrixFrame();try{
     syncDetail(quality==='High'||quality==='Ultra');detailMap.setEnabled(quality==='High'||quality==='Ultra');
     const visualDt=Number.isFinite(world.presentationDt)?world.presentationDt:world.t-lastTime;world=poses.update(world,visualDt);
     // One logical resize per selected target; do not assign unchanged dimensions.
@@ -153,10 +155,11 @@ function createRenderer(canvas,assets){
     renderRadiance({world,draw,detail:budget.detail});
     });
     if(!world.reducedMotion)renderParticles(t,budget.particles);
-    captureOpaque(()=>renderShieldVisuals({player,boss,guardianAegis:aegis,barrier:world.barrier,blockedFlash:world.blockedFlash,showGuardian:showAegis,t,reducedMotion:world.reducedMotion,draw,transform}));
-    assemblyMs=performance.now()-assemblyStarted;const submissionStarted=performance.now();instances.renderOpaque();submissionMs=performance.now()-submissionStarted;
+    const shield=shieldPlan.select({player,boss,guardianAegis:aegis,barrier:world.barrier,blockedFlash:world.blockedFlash,showGuardian:showAegis,t,reducedMotion:world.reducedMotion,quality,resolutionScale:settings.resolutionScale,available:Boolean(shieldRenderer),eye,width:w,height:h});
+    shieldShells=shield.shells.length;shieldFallbacks=shield.arcs.length;renderOpaqueShieldArcs(shield.arcs,draw,transform);
+    assemblyMs=performance.now()-assemblyStarted;const submissionStarted=performance.now();instances.renderOpaque();shieldRenderer?.render(shield.shells,vp,eye,instances.restoreWinding);submissionMs=performance.now()-submissionStarted;
 
-    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,assemblyMs,submissionMs,...instances.stats(),materialBytes:detailMap.residentBytes(),detailEnabled:Boolean(resident)});}
+    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,assemblyMs,submissionMs,...instances.stats(),shieldShells,shieldFallbacks,shieldAvailable:Boolean(shieldRenderer),shieldMeshBytes:shieldRenderer?.meshBytes??0,materialBytes:detailMap.residentBytes()+(shieldRenderer?.textureBytes??0),detailEnabled:Boolean(resident)});}
   }
   let closed=false;
   return {render,setGpuTiming:metrics.setEnabled,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;viewportSize?.dispose();metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};
@@ -177,6 +180,6 @@ export function createScene(canvas,assets,onLost,onContext=()=>{}){
   if(lost||disposed||!renderer)return;
   renderer.render(world,settings);
   const now=performance.now(),stats=renderer.performance();
-  if(stats&&now-lastReport>=1000){lastReport=now;reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics:{reportedGpuBytes:Math.max(0,stats.instanceBytes+stats.meshBytes+stats.materialBytes)}});}
+  if(stats&&now-lastReport>=1000){lastReport=now;reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics:{reportedGpuBytes:Math.max(0,stats.instanceBytes+stats.meshBytes+stats.materialBytes+(stats.shieldMeshBytes??0))}});}
  },dispose(){if(disposed)return;disposed=true;recovery.dispose();renderer?.dispose({lost});renderer=null;}};
 }

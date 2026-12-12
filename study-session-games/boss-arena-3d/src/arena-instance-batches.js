@@ -116,7 +116,7 @@ export function createInstanceBatches(gl,scope,geometry,palette,metrics){
   for(const [name,d] of dynamic){if(!d.count)continue;const m=d.mesh,data=d.data,next=d.revision.exchange(data,d.count);let b=d.last;if(next===data&&b){skippedUploads++;}else{d.slot=(d.slot+1)%3;b=bufferFor(m,'dynamic'+d.slot);upload(b,data,d.count);d.last=b;d.data=next;}enqueue(m,b,d.twoSided);}flush();
  }
  function end(){gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);}
- return {warmBase,prepareStatic,begin,resolve,add,setStaticGroups,renderOpaque,end,releaseDetail(){
+ return {warmBase,prepareStatic,begin,resolve,add,setStaticGroups,renderOpaque,end,restoreWinding(){if(lastWinding){gl.enable(gl.CULL_FACE);gl.frontFace(lastWinding>0?gl.CCW:gl.CW);}else gl.disable(gl.CULL_FACE);},releaseDetail(){
   for(const [name,m] of meshes)if(name.startsWith('high_'))release(name,m);
   for(const name of dynamic.keys())if(name.startsWith('high_'))dynamic.delete(name);failedHigh.clear();
  },stats(){return {meshBytes,instanceBytes,residentMeshes:meshes.size,detailResident:detailCount>0,uploadBytes,uploadCalls,skippedUploads};},dispose(){meshes.clear();dynamic.clear();staticVisible.clear();failedHigh.clear();}};
