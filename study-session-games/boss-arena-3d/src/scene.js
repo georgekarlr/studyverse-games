@@ -1,5 +1,5 @@
 import {attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
-import {multiply,transform,viewProjection,beginMatrixFrame,endMatrixFrame} from './math3d.js';
+import {multiply,multiplyFixed,transform,viewProjection,beginMatrixFrame,endMatrixFrame} from './math3d.js';
 import {sceneryObstructsView} from './arena-motion.js';
 import {createCameraAnchor} from './arena-ux.js';
 import {cameraPlacement,createCameraFraming} from './arena-camera.js';
@@ -19,6 +19,7 @@ import {renderShieldVisuals} from './arena-shield-visuals.js';
 import {RIGID_LOCAL_ROWS} from './arena-rigid-local-data.js';
 import {createRenderKey,transformedSphereRadius} from './arena-render-cache.js';
 const RIGID_LOCAL=RIGID_LOCAL_ROWS.map(row=>new Float32Array(row));
+const RIGID_DIAGONAL=RIGID_LOCAL.map(m=>m[1]===0&&m[2]===0&&m[4]===0&&m[6]===0&&m[8]===0&&m[9]===0);
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -88,7 +89,7 @@ function createRenderer(canvas,assets){
   let eye=[0,4,9],vp,quality='High',lastTime=0,resizeCount=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(),framing=createCameraFraming();let budget=getVisualBudget(quality);
   function draw(shape,base,color,glow=0,metal=.2,ground=0,opacity=1){const level=actorLod,name=instances.resolve(shape,level),r=transformedSphereRadius(base,radii.get(name)||2);if(!frustum.visibleSphere(base[12],base[13],base[14],r)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground,opacity);}
   function part(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){draw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
-  part.fixed=(parent,shape,color,index,glow=0,metal=.2)=>draw(shape,index===50?parent:multiply(parent,RIGID_LOCAL[index]),color,glow,metal);
+  part.fixed=(parent,shape,color,index,glow=0,metal=.2)=>draw(shape,index===50?parent:multiplyFixed(parent,RIGID_LOCAL[index],RIGID_DIAGONAL[index]),color,glow,metal);
   // Group static scenery into stable sectors or complete obstruction groups.
   // Visibility changes update instance lists, never duplicate vertex geometry.
   const groups=new Map(),occluded=new WeakMap(),visibilityKey=createRenderKey(11),visibleGroups=[];let hiddenProps=0;

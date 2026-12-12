@@ -7,7 +7,7 @@ Preserve High default, no Low/audio, packaged assets, paused settings transition
 | Cause | Before | After |
 | --- | --- | --- |
 | Seven rigid ornaments | Separate consolidated mesh types | Existing facet batches, baked per-side local transforms |
-| Changed data | Last-slot comparison plus dirty-range scan/copy for rotating slot | Single exact CPU revision shadow per dynamic batch; changed records uploaded together |
+| Changed data | Last-slot comparison plus dirty-range scan/copy for rotating slot | Single exact CPU revision with ownership-swapped scratch buffers; changed records uploaded together |
 | Immutable groups | Per-batch copies and repeated dirty comparisons | Group identity revision; upload full visible list only when membership changes |
 | Draw state | Interleaved winding changes | Group opaque draws by validated winding; retain two-sided fallback |
 | Stats | Traverse all resident buffers each frame | Incremental resource totals |
@@ -28,7 +28,7 @@ Offline meshes + 124 local matrices -> interpolated actor poses
 
 ## Implementation
 1. Restore previous verified base GLB and six original consolidated groups; extend offline local matrix table for all fourteen restored placements.
-2. Retain dynamic joints/cast cache; use single-pass exact revision shadow, skip unchanged buffers, restore simple full changed uploads; do not rely on approximate hashes.
+2. Retain dynamic joints/cast cache; specialize diagonal local matrix multiplication; use single-pass exact revision with scratch-buffer swapping, skip unchanged buffers, restore simple full changed uploads; do not rely on approximate hashes.
 3. Cache exact visibility inputs and resource counts; group opaque submissions by winding, retain reflected/open fallback.
 4. Add rolling stage measurements to existing Display text; no new UI or filenames.
 5. Verify offline regeneration, regression checks and settings freeze. Compare the preceding production commit with the candidate in a repeated reversed-order Chromium workload. Gate deterministic draw-count reduction and unchanged-upload reuse; report timing and memory tradeoffs rather than claim physical FPS.

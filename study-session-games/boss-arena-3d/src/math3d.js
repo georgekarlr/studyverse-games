@@ -4,10 +4,17 @@ export function beginMatrixFrame(){cursor=0;active=true;}
 export function endMatrixFrame(){active=false;cursor=0;}
 function matrix(){if(!active)return new Float32Array(16);return pool[cursor]||(pool[cursor]=new Float32Array(16));}
 function take(){const out=matrix();if(active)cursor++;return out;}
+// Fast path for offline fixed local matrices containing scale and translation only.
+export function multiplyFixed(a,b,diagonal){
+ if(!diagonal)return multiply(a,b);
+ const o=take(),x=b[0],y=b[5],z=b[10],tx=b[12],ty=b[13],tz=b[14];
+ o[0]=a[0]*x;o[1]=a[1]*x;o[2]=a[2]*x;o[3]=0;o[4]=a[4]*y;o[5]=a[5]*y;o[6]=a[6]*y;o[7]=0;o[8]=a[8]*z;o[9]=a[9]*z;o[10]=a[10]*z;o[11]=0;
+ o[12]=a[0]*tx+a[4]*ty+a[8]*tz+a[12];o[13]=a[1]*tx+a[5]*ty+a[9]*tz+a[13];o[14]=a[2]*tx+a[6]*ty+a[10]*tz+a[14];o[15]=1;return o;
+}
 export function multiply(a,b){
   const out=take();
   if(a[3]===0&&a[7]===0&&a[11]===0&&a[15]===1&&b[3]===0&&b[7]===0&&b[11]===0&&b[15]===1){
-    for(let c=0;c<4;c++){const k=c*4,x=b[k],y=b[k+1],z=b[k+2],w=b[k+3];for(let r=0;r<3;r++)out[k+r]=a[r]*x+a[r+4]*y+a[r+8]*z+a[r+12]*w;out[k+3]=w;}return out;
+    for(let k=0;k<12;k+=4){const x=b[k],y=b[k+1],z=b[k+2];out[k]=a[0]*x+a[4]*y+a[8]*z;out[k+1]=a[1]*x+a[5]*y+a[9]*z;out[k+2]=a[2]*x+a[6]*y+a[10]*z;out[k+3]=0;}const x=b[12],y=b[13],z=b[14];out[12]=a[0]*x+a[4]*y+a[8]*z+a[12];out[13]=a[1]*x+a[5]*y+a[9]*z+a[13];out[14]=a[2]*x+a[6]*y+a[10]*z+a[14];out[15]=1;return out;
   }
   for(let c=0;c<4;c++)for(let r=0;r<4;r++){let sum=0;for(let k=0;k<4;k++)sum+=a[k*4+r]*b[c*4+k];out[c*4+r]=sum;}
   return out;
