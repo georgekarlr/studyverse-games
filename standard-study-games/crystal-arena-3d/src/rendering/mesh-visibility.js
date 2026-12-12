@@ -1,5 +1,6 @@
+import {OBJECTS} from './asset-manifest.js';
 // Conservative bounding spheres include rotated/scaled rigid mesh extents.
-export function meshRadii(meshes){const out=new Map();for(const [name,m] of Object.entries(meshes)){let r=0;for(let i=0;i<m.vertices.length;i+=6)r=Math.max(r,Math.hypot(m.vertices[i],m.vertices[i+1],m.vertices[i+2]));out.set(name,r);}return out;}
+export function meshRadii(meshes){return new Map(Object.entries(meshes).map(([name,m])=>[name,m.radius]));}
 export function sphere(c,radii){return {x:c.x,y:c.y,z:c.z,r:(radii.get(c.mesh)||2)*Math.max(Math.abs(c.sx),Math.abs(c.sy),Math.abs(c.sz))};}
 export function unionBounds(commands,radii){
  if(!commands.length)return null;let min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
@@ -17,4 +18,4 @@ export function chooseMesh(c,meshes,radii,config,vp,height){
  const pixels=b.r*Math.abs(vp[5])*height/Math.max(.1,w-b.r);
  return pixels<config.lod?low:c.mesh;
 }
-export const castsShadow=name=>!['disc','ring','facet','reliefSeal','reliefSealLow'].includes(name);
+export const castsShadow=name=>OBJECTS[name]?.shadow===true;

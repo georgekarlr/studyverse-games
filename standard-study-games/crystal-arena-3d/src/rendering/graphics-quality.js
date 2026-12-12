@@ -8,15 +8,15 @@ const PRESETS=Object.freeze({
 export const QUALITY_NAMES=Object.freeze(['Auto',...Object.keys(PRESETS)]);
 const levels=['Low','Medium','High'],clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function createGraphicsQuality(){
- let mode='Auto',tier=2,scale=.9,last=null,ema=0,slow=0,fast=0,samples=0,stats=null;
+ let mode='Auto',tier=2,scale=.9,last=null,ema=0,slow=0,fast=0,samples=0,stats=null,intervals=[];
  function resetClock(){last=null;slow=fast=0;}
- function set(value){if(!QUALITY_NAMES.includes(value)||mode===value)return;mode=value;tier=2;scale=.9;ema=0;samples=0;stats=null;resetClock();}
+ function set(value){if(!QUALITY_NAMES.includes(value)||mode===value)return;mode=value;tier=2;scale=.9;ema=0;samples=0;stats=null;intervals=[];resetClock();}
  function config(){const name=mode==='Auto'?levels[tier]:mode,preset=PRESETS[name];return {...preset,name,scale:mode==='Auto'?Math.min(preset.scale,scale):preset.scale};}
  function sample(now,active,report){
-  stats={...report,frameMs:samples?ema:null};
+  stats={...report,frameMs:samples?ema:null,p95:intervals.length?intervals.slice().sort((a,b)=>a-b)[Math.ceil(intervals.length*.95)-1]:null,worst:intervals.length?Math.max(...intervals):null};
   if(!active){resetClock();return;}
-  if(last===null){last=now;return;}const delta=clamp(now-last,1,250);last=now;
-  ema=samples?ema*.92+delta*.08:delta;samples++;stats.frameMs=ema;
+  if(last===null){last=now;return;}const raw=Math.max(0,now-last),delta=clamp(raw,1,250);last=now;
+  ema=samples?ema*.92+delta*.08:delta;samples++;stats.frameMs=ema;intervals.push(raw);if(intervals.length>240)intervals.shift();const sorted=intervals.slice().sort((a,b)=>a-b);stats.p95=sorted[Math.ceil(sorted.length*.95)-1];stats.worst=sorted[sorted.length-1];
   if(mode!=='Auto')return;
   const pressure=Math.max(ema,Number.isFinite(report.gpuMs)?report.gpuMs:0);
   if(pressure>22){slow++;fast=0;}else if(pressure<17.8){fast++;slow=0;}else{slow=fast=0;}
