@@ -1,7 +1,9 @@
 // Bounded, offline-authored composite geometry. A part is one rigid skin
-// palette entry, not a separate draw. Vertex records are 28 bytes:
-// float32 position, snorm16 normal, uint16 part, snorm16 source xyz, padding.
-export const COMPOSITE_STRIDE=28,MAX_COMPOSITE_PARTS=96,COMPOSITE_FLOATS=20;
+// palette entry, not a separate draw. Vertex records are 18 bytes:
+// snorm16 position (*8), normal, source material UV (*4), uint16 part.
+export const COMPOSITE_STRIDE=18;
+export const MAX_COMPOSITE_PARTS=128;
+export const COMPOSITE_FLOATS=20;
 export const COMPOSITE_FILES=Object.freeze({hero:'celestial-hero-body.bin',guardian:'celestial-guardian-body.bin',crystal:'celestial-crystal-minion.bin',astral:'celestial-astral-wisp.bin',stone:'celestial-stone-familiar.bin',solar:'celestial-solar-wisp.bin',environment:'celestial-environment.bin',effects:'celestial-effects.bin'});
 export const COMPOSITE_KEYS=Object.freeze(Object.keys(COMPOSITE_FILES));
 export const actorVariant=(level,detail,state=0)=>level+':'+detail+':'+state;
@@ -20,13 +22,13 @@ const check=ok=>{if(!ok)throw Error('Invalid composed arena asset.');};
 export function decodeCompositeAsset(buffer,kind){
  check(buffer instanceof ArrayBuffer&&buffer.byteLength>=24&&buffer.byteLength<=8*1024*1024);
  const h=new DataView(buffer),j=h.getUint32(8,true),v=h.getUint32(12,true),i=h.getUint32(16,true),start=24+j,end=start+v*COMPOSITE_STRIDE;
- check(h.getUint32(0,true)===0x50435653&&h.getUint32(4,true)===1&&h.getUint32(20,true)===buffer.byteLength&&j>0&&j%4===0&&j<=256*1024&&v>0&&v<=180000&&i>0&&i<=1200000&&end+i*4===buffer.byteLength);
+ check(h.getUint32(0,true)===0x50435653&&h.getUint32(4,true)===1&&h.getUint32(20,true)===buffer.byteLength&&j>0&&j%4===0&&j<=256*1024&&v>0&&v<=65535&&i>0&&i<=1200000&&end+i*2===buffer.byteLength);
  const meta=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(buffer,24,j)));
  check(meta.kind===kind&&meta.version===1&&meta.variants&&typeof meta.variants==='object'&&Object.keys(meta.variants).length<=64);
- const vertices=new Uint8Array(buffer,start,v*COMPOSITE_STRIDE),indices=new Uint32Array(buffer,end,i),dv=new DataView(buffer,start,vertices.byteLength),parts=new Uint16Array(v);
- for(let k=0;k<v;k++){const at=k*COMPOSITE_STRIDE;for(let n=0;n<3;n++){const x=dv.getFloat32(at+n*4,true);check(Number.isFinite(x)&&Math.abs(x)<=8);}
-  const nx=dv.getInt16(at+12,true)/32767,ny=dv.getInt16(at+14,true)/32767,nz=dv.getInt16(at+16,true)/32767;check(Math.abs(Math.hypot(nx,ny,nz)-1)<.003);
-  const id=dv.getUint16(at+18,true);check(id<MAX_COMPOSITE_PARTS);parts[k]=id;
+ const vertices=new Uint8Array(buffer,start,v*COMPOSITE_STRIDE),indices=new Uint16Array(buffer,end,i),dv=new DataView(buffer,start,vertices.byteLength),parts=new Uint16Array(v);
+ for(let k=0;k<v;k++){const at=k*COMPOSITE_STRIDE;
+  const nx=dv.getInt16(at+6,true)/32767,ny=dv.getInt16(at+8,true)/32767,nz=dv.getInt16(at+10,true)/32767;check(Math.abs(Math.hypot(nx,ny,nz)-1)<.003);
+  const id=dv.getUint16(at+16,true);check(id<MAX_COMPOSITE_PARTS);parts[k]=id;
  }
  for(const k of indices)check(k<v);
  function range(r,partCount){check(Number.isSafeInteger(r.offset)&&Number.isSafeInteger(r.count)&&r.offset>=0&&r.count>0&&r.count%3===0&&r.offset+r.count<=i);for(let k=r.offset;k<r.offset+r.count;k++)check(parts[indices[k]]<partCount);}
@@ -38,7 +40,7 @@ export function decodeCompositeAsset(buffer,kind){
    for(const g of ch.groups){check(Number.isInteger(g.id)&&g.id>=0&&g.id<meta.groupCount&&!seen.has(g.id));seen.add(g.id);for(const tier of [1,2])if(g[tier])range(g[tier],count);}
   }check(seen.size===meta.groupCount);
  }else{
-  for(const r of Object.values(meta.variants)){check(Array.isArray(r.shapes)&&Array.isArray(r.locals)&&r.shapes.length>0&&r.shapes.length<=MAX_COMPOSITE_PARTS&&r.locals.length===r.shapes.length&&r.shapes.every(s=>typeof s==='string'&&/^[A-Za-z_]+$/.test(s))&&r.locals.every(k=>Number.isInteger(k)&&k>=-1&&k<512));range(r,r.shapes.length);}
+  for(const r of Object.values(meta.variants)){check(Array.isArray(r.shapes)&&Array.isArray(r.locals)&&r.shapes.length>0&&r.shapes.length<=MAX_COMPOSITE_PARTS&&r.locals.length===r.shapes.length&&Array.isArray(r.slots)&&r.slots.length===r.shapes.length&&new Set(r.slots).size===r.slots.length&&r.slots.every(s=>Number.isInteger(s)&&s>=0&&s<MAX_COMPOSITE_PARTS)&&r.shapes.every(s=>typeof s==='string'&&/^[A-Za-z_]+$/.test(s))&&r.locals.every(k=>Number.isInteger(k)&&k>=-1&&k<512));range(r,Math.max(...r.slots)+1);}
  }
  return {kind,vertices,indices,variants:meta.variants,chunks:meta.chunks||[],groupCount:meta.groupCount||0};
 }
