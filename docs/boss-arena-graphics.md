@@ -54,3 +54,9 @@ Display reports the number of composed resources ready, composed actor/scenery/e
 
 ## Action-specific frame stability
 In Menu → Display, expand Frame stability by action to see per-action counts, longest frame interval, renderer/simulation stages, backlog, draws, upload size and scratch growth since the last settings reset. Groups overlap; these are not hardware GPU timings. Compare repeated encounters on the same device. See [action frame stability](boss-arena-action-frame-stability.md).
+
+## Integrated character animation libraries
+Each of the six composed character packages now carries its own validated factorized animation tracks; the effect package includes a shared mobility echo track. Display lists the number of ready libraries and decoded track memory. Original runtime pose synthesis remains the fallback. Blended joint transforms, state-dependent materials, shared textures and interactive UI remain dynamic. No new setting or gameplay change.
+
+### Optional baked joint playback
+Updated composed packages can include quantized gait and wing clips and shared effect presentation curves. Loaded clip memory is included in animation diagnostics. Missing or malformed optional clips preserve existing presentation; live state blends, world transforms, materials and the shield renderer remain dynamic. No controls or gameplay rules change. Performance and visual parity remain unmeasured.

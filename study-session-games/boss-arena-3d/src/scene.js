@@ -93,7 +93,9 @@ function createRenderer(canvas,assets){
   const lod=createActorLod(),activeKeys=new Set();let resident=false,actorLod='base',actorBudget=null;
   function syncDetail(wanted){resident=wanted;}
   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
-  let eye=[0,4,9],vp,quality='High',lastTime=0,resizeCount=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(),framing=createCameraFraming();let budget=getVisualBudget(quality);
+  let eye=[0,4,9],vp,quality='High',lastTime=0,resizeCount=0;const motion=Object.fromEntries(Object.entries(assets.composites||{}).filter(([,a])=>a.motion).map(([k,a])=>[k,a.motion]));
+  const animationAssets=Object.keys(motion).length,animationBytes=Object.values(motion).reduce((n,a)=>n+a.byteLength,0);
+  const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(motion),framing=createCameraFraming();let budget=getVisualBudget(quality);
   function draw(shape,base,color,glow=0,metal=.2,ground=0){const level=actorLod,name=instances.resolve(shape,level),r=transformedSphereRadius(base,radii.get(name)||2);if(!frustum.visibleSphere(base[12],base[13],base[14],r)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground);}
   const composite=createCompositeRenderer(gl,scope,assets.composites,program,FRAGMENT,metrics,draw);
   function visualDraw(shape,base,color,glow=0,metal=.2,ground=0){if(!composite?.record(shape,base,color,-1,glow,metal,ground))draw(shape,base,color,glow,metal,ground);}
@@ -152,7 +154,7 @@ function createRenderer(canvas,assets){
     // Charging crystals remain above the guardian, never on the floor.
     if(showAegis&&!aegis.active){const count=world.reducedMotion?2:3;compose('effects','recharge:'+count,()=>{for(let i=0;i<count;i++){const a=i*2*Math.PI/count+(world.reducedMotion?0:t*.65),r=1.05-.32*aegis.progress;visualDraw('crystal',transform(boss.x+Math.cos(a)*r,4.25,boss.z+Math.sin(a)*r,.10,.17+.14*aegis.progress,.10,a),'ivory',.20+.45*aegis.progress);}},frustum.visibleSphere(boss.x,4.25,boss.z,1.5));}
     });
-    for(const f of world.summons||[]){const level=lod.choose(f.id??f,f,eye,h,quality,1.8);captureOpaque(()=>compose(familiarAsset(f),actorVariant(level,level==='low'?0:budget.detail),()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:level==='low'?0:budget.detail}),frustum.visibleSphere(f.x,1.2,f.z,2.6),'familiar:'+f.id),level);}
+    for(const f of world.summons||[]){const level=lod.choose(f.id??f,f,eye,h,quality,1.8);captureOpaque(()=>compose(familiarAsset(f),actorVariant(level,level==='low'?0:budget.detail),()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:level==='low'?0:budget.detail,motion:motion[familiarAsset(f)]}),frustum.visibleSphere(f.x,1.2,f.z,2.6),'familiar:'+f.id),level);}
     captureOpaque(()=>{
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),w.id==='convergence'?'gold':'purple',1.2);}
     renderRadiance({world,draw,detail:budget.detail,compose:(key,run)=>compose('effects',key,()=>run(visualDraw))});
@@ -162,7 +164,7 @@ function createRenderer(canvas,assets){
     shieldShells=shield.shells.length;shieldFallbacks=shield.arcs.length;renderOpaqueShieldArcs(shield.arcs,draw,transform);
     assemblyMs=performance.now()-assemblyStarted;const submissionStarted=performance.now();instances.renderOpaque();composite?.render({vp,eye,player,boss,budget,detailMap,restoreWinding:instances.restoreWinding});shieldRenderer?.render(shield.shells,vp,eye,instances.restoreWinding);submissionMs=performance.now()-submissionStarted;
 
-    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,assemblyMs,submissionMs,matrixGrowth:matrixFrameGrowth(),...instances.stats(),...composite?.stats(),shieldShells,shieldFallbacks,shieldAvailable:Boolean(shieldRenderer),shieldMeshBytes:shieldRenderer?.meshBytes??0,materialBytes:detailMap.residentBytes()+(shieldRenderer?.textureBytes??0),detailEnabled:Boolean(resident)});}
+    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,assemblyMs,submissionMs,matrixGrowth:matrixFrameGrowth(),animationAssets,animationBytes,...instances.stats(),...composite?.stats(),shieldShells,shieldFallbacks,shieldAvailable:Boolean(shieldRenderer),shieldMeshBytes:shieldRenderer?.meshBytes??0,materialBytes:detailMap.residentBytes()+(shieldRenderer?.textureBytes??0),detailEnabled:Boolean(resident)});}
   }
   let closed=false;
   return {render,setGpuTiming:metrics.setEnabled,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;viewportSize?.dispose();metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};

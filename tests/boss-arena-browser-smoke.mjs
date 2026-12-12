@@ -124,7 +124,7 @@ try{
   const check=(v,m)=>{if(!v)throw Error(m)};
   window.StudyVerseAssets={has:()=>true,readArrayBuffer:async p=>{const r=await fetch('/'+p);if(!r.ok)throw Error('asset unavailable');return r.arrayBuffer();}};
   const {loadArenaAssets}=await import('/src/arena-asset-store.js'),{createScene}=await import('/src/scene.js'),{createArenaCamera}=await import('/src/arena-camera.js');
-  const assets=await loadArenaAssets(new AbortController().signal);check(Object.keys(assets.composites).length===8,'composed assets missing');
+  const assets=await loadArenaAssets(new AbortController().signal);check(Object.keys(assets.composites).length===8,'composed assets missing');check(Object.values(assets.composites).filter(a=>a.motion).length===7,'integrated animation libraries missing');
   const kinds=['Crystal Minion','Astral Wisp','Stone Familiar','Solar Wisp'];
   function createWorld(){return {player:{x:0,z:3.8,heading:0},boss:{x:0,z:-1.8,heading:0},t:0,camera:createArenaCamera().view(),reducedMotion:true,moving:0,bossMoving:0,gaitPhase:0,heroGaitPhase:0,guardianAction:{kind:'idle',progress:0},guardianAegis:{active:true,flash:0,progress:1},barrier:1,phase:2,summons:kinds.map((kind,type)=>({id:type+1,kind,type,x:(type-1.5)*1.4,z:1,heading:0,age:0,gait:0,health:2,maximum:3,state:'roam',clock:0})),effects:[],projectiles:[],victory:0};}
   function run(composed){
@@ -134,7 +134,7 @@ try{
    try{
     scene.render(world,settings);const first=scene.performance(),pixels=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
     for(let i=0;i<20;i++)scene.render(world,settings);
-    if(composed){check(first.compositeResident===8&&first.compositeActors===6&&first.compositeEnvironment&&first.compositeEnvironmentDraws>0,'composed renderer not active');const idle=scene.performance();check(idle.compositeUploads===0&&idle.compositeSkipped>=6&&idle.uploadCalls===0,'unchanged palettes reuploaded');}
+    if(composed){check(first.animationAssets===7&&first.compositeResident===8&&first.compositeActors===6&&first.compositeEnvironment&&first.compositeEnvironmentDraws>0,'composed renderer not active');const idle=scene.performance();check(idle.compositeUploads===0&&idle.compositeSkipped>=6&&idle.uploadCalls===0,'unchanged palettes reuploaded');}
     proto.bufferData=function(...a){if(this===gl)allocations++;return oldBuffer.apply(this,a);};proto.texImage2D=function(...a){if(this===gl)textures++;return oldTex.apply(this,a);};
     let draws=0,triangles=0,bytes=0,actorDraws=0,effectDraws=0,fallbacks=0,ts=[];
     for(let i=0;i<180;i++){

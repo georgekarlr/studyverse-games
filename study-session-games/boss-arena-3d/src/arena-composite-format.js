@@ -1,3 +1,4 @@
+import {decodeMotionLibrary} from './arena-motion-assets.js';
 // Bounded, offline-authored composite geometry. A part is one rigid skin
 // palette entry, not a separate draw. Vertex records are 18 bytes:
 // snorm16 position (*8), normal, source material UV (*4), uint16 part.
@@ -42,5 +43,7 @@ export function decodeCompositeAsset(buffer,kind){
  }else{
   for(const r of Object.values(meta.variants)){check(Array.isArray(r.shapes)&&Array.isArray(r.locals)&&r.shapes.length>0&&r.shapes.length<=MAX_COMPOSITE_PARTS&&r.locals.length===r.shapes.length&&Array.isArray(r.slots)&&r.slots.length===r.shapes.length&&new Set(r.slots).size===r.slots.length&&r.slots.every(s=>Number.isInteger(s)&&s>=0&&s<MAX_COMPOSITE_PARTS)&&r.shapes.every(s=>typeof s==='string'&&/^[A-Za-z_]+$/.test(s))&&r.locals.every(k=>Number.isInteger(k)&&k>=-1&&k<512));range(r,Math.max(...r.slots)+1,new Set(r.slots));}
  }
- return {kind,vertices,indices,variants:meta.variants,chunks:meta.chunks||[],groupCount:meta.groupCount||0};
+ // A malformed optional motion extension must not prevent valid geometry fallback.
+ let motion=null;try{motion=decodeMotionLibrary(meta.motion,kind);}catch{/* Original procedural presentation remains available. */}
+ return {kind,vertices,indices,variants:meta.variants,chunks:meta.chunks||[],groupCount:meta.groupCount||0,motion};
 }

@@ -1,4 +1,6 @@
+import {bakedJoint,gaitPhaseFor} from './arena-baked-joints.js';
 // Character presentation only. Simulation, host acknowledgment and renderer ownership remain elsewhere.
+import {motionScalar} from './arena-motion-assets.js';
 import {transform} from './math3d.js';
 import {locomotionPose,childJoint} from './arena-rig.js';
 import {PLAYER_COMBO,playerCastPose} from './arena-combo.js';
@@ -10,9 +12,10 @@ import {heroMobilityPose} from './arena-mobility-visuals.js';
 // Keep original transforms, material parameters, draw order and quality branches.
 // The drawing adapter can later use consolidated meshes or instancing without changing poses.
 export function createCharacterRenderer({draw,part,getBudget}){
+  const scratch=new Float32Array(1);
   function hero(actor,t,animation){
     const budget=getBudget();
-    const gaitOptions={reducedMotion:animation.reducedMotion,gaitPhase:animation.heroGaitPhase};
+    const gaitOptions={reducedMotion:animation.reducedMotion,gaitPhase:animation.heroGaitPhase,motion:animation.heroMotion};
     const pose=locomotionPose(t,animation.moving,-1,gaitOptions),sway=pose.arm,bob=pose.bob+pose.breath*.2;
     const swing=animation.swing,cast=animation.castPose||playerCastPose(swing?.index,swing?.progress,gaitOptions),action=cast.energy;
     const ascended=animation.awaken>0,m=heroMaterials(ascended),color=ascended?'gold':PLAYER_COMBO[swing?.index]?.color||'cyan';
@@ -25,7 +28,7 @@ export function createCharacterRenderer({draw,part,getBudget}){
     part.fixed(root,'chest',m.plate,1,ascended?.22:0,.62);
     part.fixed(root,'ball','gold',2,.03,.75);
     part.fixed(root,'facet',ascended?'gold':'cyan',3,ascended?1.4:.9,.5);
-    renderHeroDetails(root,{part,detail:budget.detail,ascended,t,reducedMotion:animation.reducedMotion,cast});renderHeroArmor(root,{part,detail:budget.detail,m});
+    renderHeroDetails(root,{part,detail:budget.detail,ascended,t,reducedMotion:animation.reducedMotion,cast,motion:animation.heroMotion});renderHeroArmor(root,{part,detail:budget.detail,m});
     part.fixed(root,'ball','gold',4,0,.7);
     renderHeroMantle(root,{part,detail:budget.detail,cast,sway,ascended,reducedMotion:animation.reducedMotion});
     if(budget.detail){part.fixed(root,'facet','silver',5,0,.7);part.fixed(root,'ring','gold',6,.04,.7);}
@@ -43,12 +46,13 @@ export function createCharacterRenderer({draw,part,getBudget}){
       const hand=childJoint(elbow,{y:-.31,rx:-cast.elbow*.22});part.fixed(hand,'facet',m.helm,16,.02,.65);
       if(budget.detail)part.fixed(hand,'facet',m.trim,(side===-1?17:18),.02,.65);
       if(swing&&casting){const options={part:part.effect||part,detail:budget.detail,reducedMotion:animation.reducedMotion};if(part.castFocus)part.castFocus(elbow,swing,cast,color,options);else renderCastFocus(elbow,swing,cast,color,options);}
-      const hip=childJoint(root,{x:side*.15,y:.82,rx:gait.hip*(1-action*.6)+side*cast.hip});
-      const knee=childJoint(hip,{y:-.39,rx:gait.knee*(1-action*.5)+cast.knee+mobility.knee});
+      const phase=animation.moving===1&&action===0?gaitPhaseFor(t,gaitOptions,side):NaN;
+      const hip=bakedJoint(root,animation.heroMotion,'hip',side,!cast.hip?phase:NaN,{x:side*.15,y:.82,rx:gait.hip*(1-action*.6)+side*cast.hip});
+      const knee=bakedJoint(hip,animation.heroMotion,'knee',side,!cast.knee&&!mobility.knee?phase:NaN,{y:-.39,rx:gait.knee*(1-action*.5)+cast.knee+mobility.knee});
       part.fixed(hip,'greave',m.soft,19,0,.12);
       part.fixed(knee,'ball','silver',20,0,.65);
       part.fixed(knee,'greave',m.plate,21,0,.5);
-      const foot=childJoint(knee,{y:-.34,z:.06,rx:gait.ankle});part.fixed(foot,'greave',m.trim,22,0,.72);
+      const foot=bakedJoint(knee,animation.heroMotion,'foot',side,animation.moving===1?gaitPhaseFor(t,gaitOptions,side):NaN,{y:-.34,z:.06,rx:gait.ankle});part.fixed(foot,'greave',m.trim,22,0,.72);
       if(budget.detail){part.fixed(shoulder,'facet','gold',(side===-1?23:24),.04,.75);part.fixed(knee,'facet','silver',25,0,.7);}
     }
   }
@@ -56,10 +60,10 @@ export function createCharacterRenderer({draw,part,getBudget}){
     const budget=getBudget();
     const scale=animation.victory?Math.max(.05,1-animation.victory):1,m=guardianMaterials(animation.phase||1);
     const action=animation.guardianPose||{arm:0,lean:0,knee:0,lift:0,stride:1,elbow:1};
-    const gaitAmount=animation.bossMoving*action.stride,gaitOptions={guardian:true,reducedMotion:animation.reducedMotion,gaitPhase:animation.gaitPhase};
+    const gaitAmount=animation.bossMoving*action.stride,gaitOptions={guardian:true,reducedMotion:animation.reducedMotion,gaitPhase:animation.gaitPhase,motion:animation.guardianMotion};
     const pose=locomotionPose(t,gaitAmount,-1,gaitOptions);
     const root=transform(actor.x,pose.bob+pose.breath+action.lift,actor.z,scale,scale,scale,actor.heading,action.lean);
-    const pulse=animation.reducedMotion?.65:.6+.25*Math.sin(t*2.2);
+    const pulse=animation.reducedMotion?.65:(animation.guardianMotion?.tracks.pulse?motionScalar(animation.guardianMotion.tracks.pulse,t*2.2/(2*Math.PI),scratch):.6+.25*Math.sin(t*2.2));
     draw('floor',transform(actor.x,.012,actor.z,1.65*scale,1,1.2*scale,actor.heading),'dark');
     part.fixed(root,'ball','slate',26);
     part.fixed(root,'guardianPlate',m.plate,27,0,.35);
@@ -75,7 +79,8 @@ export function createCharacterRenderer({draw,part,getBudget}){
     part.fixed(root,'guardianHorns','gold',36,0,.65);
     for(const side of [-1,1]){
       const gait=side===-1?pose:locomotionPose(t,gaitAmount,side,gaitOptions);
-      const arm=childJoint(root,{x:side*1.08,y:2.82,rx:action.arm+gait.arm,rz:side*.20});
+      const phase=gaitAmount===1?gaitPhaseFor(t,gaitOptions,side):NaN;
+      const arm=bakedJoint(root,animation.guardianMotion,'arm',side,!action.arm?phase:NaN,{x:side*1.08,y:2.82,rx:action.arm+gait.arm,rz:side*.20});
       const elbow=childJoint(arm,{y:-.64,rx:gait.elbow*action.elbow});
       part.fixed(arm,'shoulder',m.plate,37,0,.35);
       part.fixed(arm,'facet',m.core,(side===-1?38:39),.45);
@@ -83,8 +88,8 @@ export function createCharacterRenderer({draw,part,getBudget}){
       part.fixed(elbow,'ring','gold',41,.15,.6);
       part.fixed(elbow,'facet',m.plate,42);
       part.fixed(elbow,'facet',m.core,43,.6);
-      const leg=childJoint(root,{x:side*.48,y:1.6,rx:gait.hip});
-      const knee=childJoint(leg,{y:-.69,rx:gait.knee+action.knee});
+      const leg=bakedJoint(root,animation.guardianMotion,'hip',side,phase,{x:side*.48,y:1.6,rx:gait.hip});
+      const knee=bakedJoint(leg,animation.guardianMotion,'knee',side,!action.knee?phase:NaN,{y:-.69,rx:gait.knee+action.knee});
       part.fixed(leg,'facet',m.plate,44,0,.35);
       part.fixed(knee,'facet','slate',45);
       part.fixed(knee,'plinth',m.plate,46,0,.45);
@@ -92,7 +97,7 @@ export function createCharacterRenderer({draw,part,getBudget}){
     }
     if(budget.detail>1){part.fixed(root,'facet','gold',116,.06,.7);part.fixed(root,'facet','gold',117,.06,.7);}
     if(budget.detail>1){part.fixed(root,'engravedSeal',m.trim,51,.07,.68);for(const side of [-1,1])part.fixed(root,'templeFiligree',m.trim,(side===-1?52:53),.04,.65);}
-    renderGuardianPhase(root,{phase:animation.phase||1,part,t,detail:budget.detail,reducedMotion:animation.reducedMotion,phaseTransition:animation.phaseTransition});
+    renderGuardianPhase(root,{phase:animation.phase||1,part,t,detail:budget.detail,reducedMotion:animation.reducedMotion,phaseTransition:animation.phaseTransition,motion:animation.guardianMotion});
     if(protectedState){const effect=part.effect||part;for(const side of [-1,1])effect(root,'crystal','ice',side*1.23,3.6,-.12,.10,.29,.10,animation.reducedMotion?0:t*.35,0,side*.20,.55);}
   }
   return {hero,guardian};

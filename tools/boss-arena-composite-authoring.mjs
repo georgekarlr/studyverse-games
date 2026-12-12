@@ -1,3 +1,4 @@
+import {buildMotionLibrary} from './boss-arena-motion-authoring.mjs';
 // Offline only: capture the existing production character placements and
 // construct shared indexed rigid-skin geometry. No runtime vertex generation.
 import {createCharacterRenderer} from '../study-session-games/boss-arena-3d/src/arena-characters.js';
@@ -37,7 +38,7 @@ function makeBuilder(kind,geometry){
   if(!range){const offset=indices.length;records.forEach((p,i)=>append(ids[i],p.shape,p.local,level,''));range={offset,count:indices.length-offset};variantRanges.set(signature,range);}
   variants[key]={...range,shapes:records.map(p=>p.shape),locals:records.map(p=>p.local),slots:ids};},
  range(records,level,space){const offset=indices.length;for(const p of records)append(p.slot,p.shape,p.local??-1,level,space);return indices.length>offset?{offset,count:indices.length-offset}:null;},
- finish(extra={}){let json=JSON.stringify({kind,version:1,variants,...extra});while(json.length%4)json+=' ';const bytes=new Uint8Array(24+json.length+vertexCount*COMPOSITE_STRIDE+indices.length*2),v=new DataView(bytes.buffer);v.setUint32(0,0x50435653,true);v.setUint32(4,1,true);v.setUint32(8,json.length,true);v.setUint32(12,vertexCount,true);v.setUint32(16,indices.length,true);v.setUint32(20,bytes.length,true);bytes.set(ascii(json),24);let at=24+json.length;for(const a of vertexChunks){bytes.set(a,at);at+=a.length;}for(const i of indices){v.setUint16(at,i,true);at+=2;}if(bytes.length>8*1024*1024)throw Error('Composite exceeds asset budget: '+kind);return bytes;}};
+ finish(extra={}){let json=JSON.stringify({kind,version:1,variants,...extra,motion:buildMotionLibrary(kind)});while(json.length%4)json+=' ';const bytes=new Uint8Array(24+json.length+vertexCount*COMPOSITE_STRIDE+indices.length*2),v=new DataView(bytes.buffer);v.setUint32(0,0x50435653,true);v.setUint32(4,1,true);v.setUint32(8,json.length,true);v.setUint32(12,vertexCount,true);v.setUint32(16,indices.length,true);v.setUint32(20,bytes.length,true);bytes.set(ascii(json),24);let at=24+json.length;for(const a of vertexChunks){bytes.set(a,at);at+=a.length;}for(const i of indices){v.setUint16(at,i,true);at+=2;}if(bytes.length>8*1024*1024)throw Error('Composite exceeds asset budget: '+kind);return bytes;}};
 }
 function capture(run){const records=[],part=(parent,shape)=>records.push({shape,local:-1});part.fixed=(parent,shape,color,local)=>records.push({shape,local});part.effect=()=>{};part.effect.fixed=()=>{};part.castFocus=()=>{};beginMatrixFrame();try{run(part);}finally{endMatrixFrame();}return records;}
 const actor={x:0,z:0,heading:0},world={moving:0,bossMoving:0,gaitPhase:0,heroGaitPhase:0,reducedMotion:true,phase:1,awaken:0,effects:[],victory:0,phaseTransition:0};

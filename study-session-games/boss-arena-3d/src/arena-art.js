@@ -1,9 +1,11 @@
 // Rendering-only interpolation and detail budgets. No gameplay mutations.
 import {playerCastPose} from './arena-combo.js';
+import {sampleMotionTrack} from './arena-motion-assets.js';
+import {ANIMATION_DATA} from './arena-animation-data.js';
 import {guardianMobilityPose} from './arena-mobility-visuals.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Continuous presentation targets for the articulated guardian rig.
-function guardianPoseTarget(world){
+export function guardianPoseTarget(world){
  const action=world.guardianAction||{kind:'idle',progress:0};
  const p=clamp(Number.isFinite(action.progress)?action.progress:0,0,1),s=p*p*(3-2*p),rest=1-s;
  const pose=guardianMobilityPose(world);
@@ -20,11 +22,14 @@ function guardianPoseTarget(world){
 }
 // Position, heading and gait already share an interpolated presentation sample.
 // Avoid lagging that sample with a second exponential filter.
-export function createPoseBlend(){
- const cast={},out={};let lastIndex,lastProgress,lastReduced,valid=false;
+export function createPoseBlend(motion={}){
+ const cast={},out={},guardian={},castScratch=new Float32Array(12),guardianScratch=new Float32Array(6);
+ const heroMotion=motion.hero,guardianMotion=motion.guardian,castKeys=ANIMATION_DATA.comboKeys;
+ function sampleCast(index,progress,reduced){const track=heroMotion?.tracks['cast'+index];if(!track){playerCastPose(index,progress,{reducedMotion:reduced},cast);return;}sampleMotionTrack(track,progress,castScratch);for(let k=0;k<castKeys.length;k++)cast[castKeys[k]]=castScratch[k];if(reduced){cast.lift=0;cast.roll*=.5;}}
+ function sampleGuardian(world){const action=world.guardianAction||{kind:'idle',progress:0};const key=action.kind+(world.reducedMotion&&(action.kind==='dash_travel'||action.kind==='blink_travel')?'_reduced':'');const track=guardianMotion?.tracks[key];if(!track)return guardianPoseTarget(world);sampleMotionTrack(track,action.progress,guardianScratch);guardian.arm=guardianScratch[0];guardian.lean=guardianScratch[1];guardian.knee=guardianScratch[2];guardian.lift=guardianScratch[3];guardian.stride=guardianScratch[4];guardian.elbow=guardianScratch[5];return guardian;}let lastIndex,lastProgress,lastReduced,valid=false;
  return {reset(){valid=false;},update(world){
-  const index=world.swing?.index,progress=world.swing?.progress,reduced=world.reducedMotion;if(!valid||index!==lastIndex||progress!==lastProgress||reduced!==lastReduced){playerCastPose(index,progress,{reducedMotion:reduced},cast);lastIndex=index;lastProgress=progress;lastReduced=reduced;valid=true;}const next=cast;
-  return Object.assign(out,world,{moving:clamp(world.moving||0,0,1),bossMoving:clamp(world.bossMoving||0,0,1),castPose:next,guardianPose:guardianPoseTarget(world)});
+  const index=world.swing?.index,progress=world.swing?.progress,reduced=world.reducedMotion;if(!valid||index!==lastIndex||progress!==lastProgress||reduced!==lastReduced){sampleCast(index,progress,reduced);lastIndex=index;lastProgress=progress;lastReduced=reduced;valid=true;}const next=cast;
+  return Object.assign(out,world,{moving:clamp(world.moving||0,0,1),bossMoving:clamp(world.bossMoving||0,0,1),castPose:next,guardianPose:sampleGuardian(world),heroMotion,guardianMotion,effectMotion:motion.effects});
  }};
 }
 const VISUAL_BUDGETS=Object.freeze(Object.fromEntries(Object.entries({Medium:{detail:1,particles:8,scale:.75,pixels:1200000,materialStrength:0,lighting:1},High:{detail:2,particles:19,scale:1,pixels:2000000,materialStrength:.19,lighting:2},Ultra:{detail:2,particles:38,scale:1,pixels:2500000,materialStrength:.25,lighting:2}}).map(([name,value])=>[name,Object.freeze(value)])));

@@ -163,3 +163,31 @@ test('preallocated matrix and batch scratch remain reusable',async()=>{
  warmMatrixPool();beginMatrixFrame();for(let i=0;i<2048;i++)transform(i,0,0);assert.equal(matrixFrameGrowth(),0);endMatrixFrame();
  const r=createBatchRevision(18,64),a=new Float32Array(64*18),b=r.exchange(a,1);assert.notEqual(a,b);b[0]=1;assert.equal(r.exchange(b,1),a);
 });
+
+test('seven embedded animation libraries match offline authoring and source poses',async()=>{
+ const {COMPOSITE_FILES,decodeCompositeAsset}=await import('../study-session-games/boss-arena-3d/src/arena-composite-format.js');
+ const {buildMotionLibrary}=await import('../tools/boss-arena-motion-authoring.mjs');
+ const {decodeMotionLibrary,sampleMotionTrack}=await import('../study-session-games/boss-arena-3d/src/arena-motion-assets.js');
+ const {guardianPoseTarget,createPoseBlend}=await import('../study-session-games/boss-arena-3d/src/arena-art.js');
+ const {playerCastPose}=await import('../study-session-games/boss-arena-3d/src/arena-combo.js');
+ const {ANIMATION_DATA}=await import('../study-session-games/boss-arena-3d/src/arena-animation-data.js');
+ const libraries={},scratch=new Float32Array(12);
+ for(const [kind,name] of Object.entries(COMPOSITE_FILES)){
+  const raw=await bytes('assets/'+name),asset=decodeCompositeAsset(raw,kind);
+  if(kind==='environment'){assert.equal(asset.motion,null);continue;}
+  assert.deepEqual(asset.motion,decodeMotionLibrary(buildMotionLibrary(kind),kind));libraries[kind]=asset.motion;assert.ok(raw.byteLength<=4*1024*1024);
+ }
+ const blend=createPoseBlend(libraries);
+ for(const kind of ['idle','dash_warning','dash_travel','blink_warning','blink_travel','orb_warning','orb_release','smash_warning','smash_effect'])for(const reducedMotion of [false,true])for(let i=0;i<=100;i++){
+  const world={guardianAction:{kind,progress:i/100},reducedMotion};const expected=guardianPoseTarget(world),actual=blend.update(world).guardianPose;
+  for(const k of Object.keys(expected))near(actual[k],expected[k],.0002);
+ }
+ for(let i=0;i<5;i++)for(let k=0;k<=100;k++){
+  sampleMotionTrack(libraries.hero.tracks['cast'+i],k/100,scratch);const expected=playerCastPose(i,k/100);
+  ANIMATION_DATA.comboKeys.forEach((key,j)=>near(scratch[j],expected[key],.000001));
+ }
+ const bad=buildMotionLibrary('guardian');bad.tracks.idle.values[0]=Infinity;assert.throws(()=>decodeMotionLibrary(bad,'guardian'));
+ const raw=await bytes('assets/'+COMPOSITE_FILES.hero),view=new DataView(raw),j=view.getUint32(8,true),text=new TextDecoder().decode(new Uint8Array(raw,24,j)),start=text.indexOf('"motion":{"version":1');
+ assert.ok(start>=0);new Uint8Array(raw)[24+start+'"motion":{"version":'.length]=50;
+ const fallback=decodeCompositeAsset(raw,'hero');assert.equal(fallback.motion,null);assert.ok(fallback.vertices.length>0);
+});
