@@ -44,10 +44,10 @@ export function renderFamiliar(f,t,{part,reducedMotion=false,cameraYaw=0,detail=
   else for(const side of [-1,1])part.fixed(body,'crystal','purple',(side===-1?106:107),.55);
  }
  if(f.state!=='disperse'&&f.state!=='appear'){
-  const badge=transform(f.x,floating?2.16:1.76,f.z,1,1,1,cameraYaw);
+  const badge=transform(f.x,floating?2.16:1.76,f.z,1,1,1,cameraYaw),indicator=part.effect||part;
   const ratio=Math.max(0,Math.min(1,f.health/f.maximum));
-  part.fixed(badge,'plinth','dark',108);
-  if(ratio>0)part(badge,'plinth',stone||solar?'gold':'cyan',-.35*(1-ratio),.005,0,.35*ratio,.027,.055,0,0,0,.7);
-  if(warn)part.fixed(badge,'crystal','gold',109,1.1);
+  indicator.fixed(badge,'plinth','dark',108);
+  if(ratio>0)indicator(badge,'plinth',stone||solar?'gold':'cyan',-.35*(1-ratio),.005,0,.35*ratio,.027,.055,0,0,0,.7);
+  if(warn)indicator.fixed(badge,'crystal','gold',109,1.1);
  }
 }

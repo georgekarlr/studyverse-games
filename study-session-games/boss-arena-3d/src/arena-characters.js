@@ -42,7 +42,7 @@ export function createCharacterRenderer({draw,part,getBudget}){
       part.fixed(elbow,'ball',m.core,15,action>0?.9:.15);
       const hand=childJoint(elbow,{y:-.31,rx:-cast.elbow*.22});part.fixed(hand,'facet',m.helm,16,.02,.65);
       if(budget.detail)part.fixed(hand,'facet',m.trim,(side===-1?17:18),.02,.65);
-      if(swing&&casting)renderCastFocus(elbow,swing,cast,color,{part,detail:budget.detail,reducedMotion:animation.reducedMotion});
+      if(swing&&casting){const options={part:part.effect||part,detail:budget.detail,reducedMotion:animation.reducedMotion};if(part.castFocus)part.castFocus(elbow,swing,cast,color,options);else renderCastFocus(elbow,swing,cast,color,options);}
       const hip=childJoint(root,{x:side*.15,y:.82,rx:gait.hip*(1-action*.6)+side*cast.hip});
       const knee=childJoint(hip,{y:-.39,rx:gait.knee*(1-action*.5)+cast.knee+mobility.knee});
       part.fixed(hip,'greave',m.soft,19,0,.12);
@@ -93,7 +93,7 @@ export function createCharacterRenderer({draw,part,getBudget}){
     if(budget.detail>1){part.fixed(root,'facet','gold',116,.06,.7);part.fixed(root,'facet','gold',117,.06,.7);}
     if(budget.detail>1){part.fixed(root,'engravedSeal',m.trim,51,.07,.68);for(const side of [-1,1])part.fixed(root,'templeFiligree',m.trim,(side===-1?52:53),.04,.65);}
     renderGuardianPhase(root,{phase:animation.phase||1,part,t,detail:budget.detail,reducedMotion:animation.reducedMotion,phaseTransition:animation.phaseTransition});
-    if(protectedState){for(const side of [-1,1])part(root,'crystal','ice',side*1.23,3.6,-.12,.10,.29,.10,animation.reducedMotion?0:t*.35,0,side*.20,.55);}
+    if(protectedState){const effect=part.effect||part;for(const side of [-1,1])effect(root,'crystal','ice',side*1.23,3.6,-.12,.10,.29,.10,animation.reducedMotion?0:t*.35,0,side*.20,.55);}
   }
   return {hero,guardian};
 }
