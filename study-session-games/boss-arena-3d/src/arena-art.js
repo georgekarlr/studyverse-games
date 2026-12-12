@@ -21,9 +21,9 @@ function guardianPoseTarget(world){
 // Position, heading and gait already share an interpolated presentation sample.
 // Avoid lagging that sample with a second exponential filter.
 export function createPoseBlend(){
- const cast={},out={};
- return {reset(){},update(world){
-  const next=playerCastPose(world.swing?.index,world.swing?.progress,{reducedMotion:world.reducedMotion},cast);
+ const cast={},out={};let lastIndex,lastProgress,lastReduced,valid=false;
+ return {reset(){valid=false;},update(world){
+  const index=world.swing?.index,progress=world.swing?.progress,reduced=world.reducedMotion;if(!valid||index!==lastIndex||progress!==lastProgress||reduced!==lastReduced){playerCastPose(index,progress,{reducedMotion:reduced},cast);lastIndex=index;lastProgress=progress;lastReduced=reduced;valid=true;}const next=cast;
   return Object.assign(out,world,{moving:clamp(world.moving||0,0,1),bossMoving:clamp(world.bossMoving||0,0,1),castPose:next,guardianPose:guardianPoseTarget(world)});
  }};
 }

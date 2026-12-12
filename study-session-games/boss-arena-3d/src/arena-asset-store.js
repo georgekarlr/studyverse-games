@@ -9,7 +9,7 @@ async function read(path,limit,signal){
 export async function loadArenaAssets(signal,onProgress=()=>{}){
  const base=decodeMeshLibrary(await read('assets/celestial-base.glb',512*1024,signal),BASE_NAMES);onProgress(1,5);
  const high=decodeMeshLibrary(await read('assets/celestial-rigid-detail.glb',512*1024,signal),DETAIL_NAMES);onProgress(2,5);
- const material=await read('assets/celestial-material-array.bin',256*1024,signal);if(material.byteLength!==256*256*4)throw Error('Invalid arena material data.');onProgress(3,5);
+ const material=await read('assets/celestial-material-array.bin',320*1024,signal);if(material.byteLength!==256*256*5)throw Error('Invalid arena material data.');onProgress(3,5);
  const art=await read('assets/celestial-ui.svg',64*1024,signal),svg=new TextDecoder('utf-8',{fatal:true}).decode(art);
  if(!svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')||!svg.endsWith('</svg>')||!svg.includes('viewBox="0 0 24 360"')||/<(?:script|foreignObject|image|use|style|a)\b|\son[a-z]+\s*=|\bhref\s*=|<!/i.test(svg))throw Error('Invalid arena interface artwork.');
  onProgress(4,5);

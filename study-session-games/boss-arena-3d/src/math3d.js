@@ -13,20 +13,18 @@ export function multiply(a,b){
   return out;
 }
 export function transform(x,y,z,sx=1,sy=1,sz=1,ry=0,rx=0,rz=0){
-  const cy=Math.cos(ry),s=Math.sin(ry),cx=Math.cos(rx),t=Math.sin(rx),cz=Math.cos(rz),u=Math.sin(rz);
+  if(!ry&&!rx&&!rz){const out=take();out.fill(0);out[0]=sx;out[5]=sy;out[10]=sz;out[12]=x;out[13]=y;out[14]=z;out[15]=1;return out;}
+  const cy=ry?Math.cos(ry):1,s=ry?Math.sin(ry):0,cx=rx?Math.cos(rx):1,t=rx?Math.sin(rx):0,cz=rz?Math.cos(rz):1,u=rz?Math.sin(rz):0;
   // T * Ry * Rx * Rz * S, expanded to avoid four matrices and three products.
   const out=take();
   out[0]=(cy*cz+s*t*u)*sx;out[1]=cx*u*sx;out[2]=(-s*cz+cy*t*u)*sx;out[3]=0;
   out[4]=(-cy*u+s*t*cz)*sy;out[5]=cx*cz*sy;out[6]=(s*u+cy*t*cz)*sy;out[7]=0;
   out[8]=s*cx*sz;out[9]=-t*sz;out[10]=cy*cx*sz;out[11]=0;out[12]=x;out[13]=y;out[14]=z;out[15]=1;return out;
 }
-function unit(v){const n=Math.hypot(...v)||1;return v.map(x=>x/n);}
-function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
-function dot(a,b){return a.reduce((sum,v,i)=>sum+v*b[i],0);}
+// Allocation-free view/projection calculation within the frame pool.
 export function viewProjection(eye,target,aspect){
-  const z=unit(eye.map((e,i)=>e-target[i])),x=unit(cross([0,1,0],z)),y=cross(z,x);
-  const view=new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]);
-  const f=1/Math.tan(Math.PI/6),near=.1,far=100;
-  const projection=new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0]);
-  return multiply(projection,view);
+ const ex=eye[0],ey=eye[1],ez=eye[2],dx=ex-target[0],dy=ey-target[1],dz=ez-target[2],n=Math.hypot(dx,dy,dz)||1,zx=dx/n,zy=dy/n,zz=dz/n;
+ const h=Math.hypot(zz,zx)||1,xx=zz/h,xz=-zx/h,yx=zy*xz,yy=zz*xx-zx*xz,yz=-zy*xx;
+ const v=take();v[0]=xx;v[1]=yx;v[2]=zx;v[3]=0;v[4]=0;v[5]=yy;v[6]=zy;v[7]=0;v[8]=xz;v[9]=yz;v[10]=zz;v[11]=0;v[12]=-(xx*ex+xz*ez);v[13]=-(yx*ex+yy*ey+yz*ez);v[14]=-(zx*ex+zy*ey+zz*ez);v[15]=1;
+ const p=take();p.fill(0);const f=1/Math.tan(Math.PI/6),near=.1,far=100;p[0]=f/aspect;p[5]=f;p[10]=(far+near)/(near-far);p[11]=-1;p[14]=2*far*near/(near-far);return multiply(p,v);
 }

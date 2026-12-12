@@ -6,9 +6,10 @@ import {readFile} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const {chromium}=await import(process.env.BOSS_PLAYWRIGHT?pathToFileURL(process.env.BOSS_PLAYWRIGHT).href:'playwright');
+const baseline=process.env.BOSS_BASELINE_ROOT;
 const root=fileURLToPath(new URL('../study-session-games/boss-arena-3d/',import.meta.url));
 const sdk=`export function reportGraphicsDiagnostic(x){window.reports.push(x)};export function createLifecycle(){const a=[];return {add:f=>a.push(f),onEvent:(n,e,f,o)=>{n.addEventListener(e,f,o);a.push(()=>n.removeEventListener(e,f,o))},dispose(){for(const f of a.reverse())f();a.length=0}}};export function attachContextLossHandler(canvas,h){const lost=e=>{e.preventDefault();h.onLost()},restored=()=>{try{h.onRebuildResources();h.onRestored()}catch(e){h.onRestoreFailed(e)}};canvas.addEventListener('webglcontextlost',lost);canvas.addEventListener('webglcontextrestored',restored);return {dispose(){canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',restored)}}}`;
-const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://127.0.0.1').pathname;if(path==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><meta charset="utf-8"><script type="importmap">{"imports":{"studyverse/sdk":"/sdk.js"}}</script><div id="root" style="width:360px;height:640px;position:relative"></div>');return;}if(path==='/sdk.js'){res.setHeader('Content-Type','text/javascript');res.end(sdk);return;}const file=resolve(root,'.'+decodeURIComponent(path));if(!file.startsWith(root.endsWith(sep)?root:root+sep))throw Error('outside fixture');let data=await readFile(file),ext=extname(file);if(ext==='.js'){res.setHeader('Content-Type','text/javascript');data=data.toString().replace(/import\s+['"]([^'"]+\.css)['"];?/g,(_,p)=>'document.head.append(Object.assign(document.createElement("link"),{rel:"stylesheet",href:new URL('+JSON.stringify(p)+',import.meta.url).href}));');}else res.setHeader('Content-Type',ext==='.css'?'text/css':ext==='.svg'?'image/svg+xml':'application/octet-stream');res.end(data);}catch{res.statusCode=404;res.end();}});
+const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://127.0.0.1').pathname;if(path==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><meta charset="utf-8"><script type="importmap">{"imports":{"studyverse/sdk":"/sdk.js"}}</script><div id="root" style="width:360px;height:640px;position:relative"></div>');return;}if(path==='/sdk.js'){res.setHeader('Content-Type','text/javascript');res.end(sdk);return;}const isBaseline=path.startsWith('/baseline/'),folder=isBaseline?baseline:root;if(!folder)throw Error('baseline unavailable');const file=resolve(folder,'.'+decodeURIComponent(isBaseline?path.slice(9):path));if(!file.startsWith(folder.endsWith(sep)?folder:folder+sep))throw Error('outside fixture');let data=await readFile(file),ext=extname(file);if(ext==='.js'){res.setHeader('Content-Type','text/javascript');data=data.toString().replace(/import\s+['"]([^'"]+\.css)['"];?/g,(_,p)=>'document.head.append(Object.assign(document.createElement("link"),{rel:"stylesheet",href:new URL('+JSON.stringify(p)+',import.meta.url).href}));');}else res.setHeader('Content-Type',ext==='.css'?'text/css':ext==='.svg'?'image/svg+xml':'application/octet-stream');res.end(data);}catch{res.statusCode=404;res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 let browser;
 try{
@@ -40,4 +41,30 @@ try{
   }finally{off();for(const [k,v] of Object.entries(originals))proto[k]=v;}
  });
  assert.deepEqual(errors,[]);assert.equal(result.gpuErrors,0);console.log('Boss Arena Chromium smoke:',JSON.stringify(result));
+ if(baseline){
+  const benchmark=await page.evaluate(async()=>{
+   const proto=WebGL2RenderingContext.prototype;
+   async function run(prefix){
+    window.StudyVerseAssets={has:()=>true,readArrayBuffer:async p=>(await fetch(prefix+'/'+p)).arrayBuffer()};
+    const {loadArenaAssets}=await import(prefix+'/src/arena-asset-store.js'),{createScene}=await import(prefix+'/src/scene.js'),{createArenaCamera}=await import(prefix+'/src/arena-camera.js');
+    const assets=await loadArenaAssets(new AbortController().signal),camera=createArenaCamera().view(),canvas=document.createElement('canvas');canvas.style.cssText='width:240px;height:320px';document.body.append(canvas);
+    const counts={calls:0,bytes:0,draws:0,triangles:0},oldUpload=proto.bufferSubData,oldDraw=proto.drawElementsInstanced;
+    proto.bufferSubData=function(target,offset,src,start=0,length=src.length-start){counts.calls++;counts.bytes+=length*src.BYTES_PER_ELEMENT;return oldUpload.apply(this,arguments);};
+    proto.drawElementsInstanced=function(mode,count,type,offset,instances){counts.draws++;counts.triangles+=count*instances/3;return oldDraw.apply(this,arguments);};
+    let scene;try{scene=createScene(canvas,assets,m=>{throw Error(m)});const timings=[],p={x:0,z:3.8,heading:0},b={x:0,z:-1.8,heading:0},settings={quality:'High',eligible:false,phase:'arena',resolutionScale:1};
+     const world={player:p,boss:b,t:0,camera,reducedMotion:true,moving:0,bossMoving:0,gaitPhase:0,heroGaitPhase:0,guardianAction:{kind:'idle',progress:0},guardianAegis:{active:true,flash:0,progress:1},phase:2,summons:[],effects:[],victory:0};
+     for(let i=0;i<15;i++)scene.render(world,settings);
+     Object.assign(counts,{calls:0,bytes:0,draws:0,triangles:0});
+     for(let i=0;i<120;i++){const s=performance.now();scene.render(world,settings);timings.push(performance.now()-s);}
+     const idle={...counts};Object.assign(counts,{calls:0,bytes:0,draws:0,triangles:0});
+     for(let i=0;i<240;i++){world.t=i/60;world.reducedMotion=false;world.moving=1;world.bossMoving=.65;world.heroGaitPhase=i*.04%1;world.gaitPhase=i*.02%1;p.x=Math.sin(i*.021)*3;p.z=3+Math.cos(i*.021);b.x=Math.cos(i*.014)*1.5;b.z=-1.8+Math.sin(i*.014);p.heading=i*.013;b.heading=i*.009;world.guardianAegis.active=i%120<72;const s=performance.now();scene.render(world,settings);timings.push(performance.now()-s);}
+     const gl=canvas.getContext('webgl2');if(gl.getError()!==gl.NO_ERROR)throw Error('benchmark GL error');timings.sort((a,b)=>a-b);return {idle,moving:{...counts},p95SubmissionMs:timings[Math.ceil(timings.length*.95)-1],stats:scene.performance()};
+    }finally{scene?.dispose();assets.dispose();canvas.remove();proto.bufferSubData=oldUpload;proto.drawElementsInstanced=oldDraw;}
+   }
+   return {before:await run('/baseline'),after:await run('')};
+  });
+  assert.equal(benchmark.after.idle.calls,0,'unchanged scene still uploads instances');
+  assert.ok(benchmark.after.moving.bytes<benchmark.before.moving.bytes,'moving upload bytes did not improve');
+  console.log('Boss Arena before/after benchmark:',JSON.stringify(benchmark));
+ }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

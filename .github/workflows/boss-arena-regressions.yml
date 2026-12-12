@@ -27,12 +27,14 @@ jobs:
           node-version: '22'
       - run: node --test tests/boss-arena-performance.test.mjs
       - run: node tools/generate-boss-arena-assets.mjs
-      - run: git diff --exit-code -- study-session-games/boss-arena-3d/assets study-session-games/boss-arena-3d/src/arena-scene-data.js study-session-games/boss-arena-3d/src/arena-animation-data.js
+      - run: git diff --exit-code -- study-session-games/boss-arena-3d/assets study-session-games/boss-arena-3d/src/arena-scene-data.js study-session-games/boss-arena-3d/src/arena-animation-data.js study-session-games/boss-arena-3d/src/arena-rigid-local-data.js
 
   browser:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -45,4 +47,7 @@ jobs:
           if [ -z "$BOSS_CHROME" ]; then
             "$RUNNER_TEMP/boss-browser/node_modules/.bin/playwright" install --with-deps chromium
           fi
+          mkdir -p "$RUNNER_TEMP/boss-baseline"
+          git archive fb114d3c523a7820b79924a55618cafa793d2005 study-session-games/boss-arena-3d | tar -x -C "$RUNNER_TEMP/boss-baseline"
+          export BOSS_BASELINE_ROOT="$RUNNER_TEMP/boss-baseline/study-session-games/boss-arena-3d"
           node tests/boss-arena-browser-smoke.mjs

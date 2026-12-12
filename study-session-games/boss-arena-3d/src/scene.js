@@ -16,6 +16,8 @@ import {createMaterialDetail} from './arena-material-atlas.js';
 import {createActorLod} from './arena-mesh-lod.js';
 import {createArenaViewport} from './arena-viewport.js';
 import {renderShieldVisuals} from './arena-shield-visuals.js';
+import {RIGID_LOCAL_ROWS} from './arena-rigid-local-data.js';
+const RIGID_LOCAL=RIGID_LOCAL_ROWS.map(row=>new Float32Array(row));
 const VERTEX=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
@@ -41,25 +43,24 @@ in vec3 world,n,local;
 flat in vec4 colorGlow,params;
 uniform vec3 eye;
 uniform highp sampler2DArray detailMap;
-uniform float detailStrength,lightingQuality;
+uniform float detailStrength,lightingQuality,gridReady;
 uniform vec4 contactActors;
 out vec4 frag;
 void main(){
  vec3 N=normalize(n),L=vec3(-.387,.774,.503),V=normalize(eye-world);
- vec3 color=colorGlow.rgb;float glow=colorGlow.a,metal=params.x,ground=params.y,opacity=params.z;
+ vec3 color=colorGlow.rgb;float glow=colorGlow.a,metal=params.x,ground=params.y;
  float diff=max(0.,dot(N,L)),facing=max(0.,dot(N,V)),rim=1.-facing;rim=rim*rim*rim;
  float spec=lightingQuality>0.?pow(max(0.,dot(N,normalize(L+V))),mix(9.,58.,metal)):0.;
  // No per-pixel procedural trig on the opaque surface. Optional mipmapped grain
  // on high tiers retains the original four material classes.
  vec3 base=color;
- if(detailStrength>0.&&opacity>=1.){vec2 uv=ground>.5?world.xz*.46:vec2(local.x+local.z*.57,local.y-local.z*.43)*.75;float layer=ground>.5?0.:metal>.55?1.:glow>.3?2.:3.;base*=1.+(texture(detailMap,vec3(uv,layer)).r-.5)*detailStrength;}
- if(ground>.5){vec2 grid=abs(fract(world.xz*.65-.5)-.5)/max(fwidth(world.xz*.65),vec2(.001));float seam=1.-min(min(grid.x,grid.y),1.);base*=1.-seam*.26;}
+ if(detailStrength>0.){vec2 uv=ground>.5?world.xz*.46:vec2(local.x+local.z*.57,local.y-local.z*.43)*.75;float layer=ground>.5?0.:metal>.55?1.:glow>.3?2.:3.;base*=1.+(texture(detailMap,vec3(uv,layer)).r-.5)*detailStrength;}
+ if(ground>.5){float seam=texture(detailMap,vec3(world.xz*.65,4.)).r;if(gridReady<.5){vec2 grid=abs(fract(world.xz*.65-.5)-.5)/max(fwidth(world.xz*.65),vec2(.001));seam=1.-min(min(grid.x,grid.y),1.);}base*=1.-seam*.26;}
  float bounce=lightingQuality>0.?max(0.,dot(N,vec3(.61,.38,-.70))):0.;
  vec3 lit=base*(.35+.69*diff)+base*vec3(.20,.28,.45)*bounce+vec3(.40,.61,1.)*rim*.16+vec3(1.,.87,.64)*spec*(.09+metal*.58)+color*glow;
  if(ground>.5&&lightingQuality>0.){float hero=1.-smoothstep(.20,.95,length(world.xz-contactActors.xy));float guardian=1.-smoothstep(.5,2.0,length(world.xz-contactActors.zw));lit*=1.-max(hero*.24,guardian*.35);}
- if(opacity<1.&&lightingQuality>1.){vec3 q=normalize(local);float bands=1.-smoothstep(.025,.12,abs(sin(q.y*12.)));lit+=color*bands*.12;}
  float fog=smoothstep(28.,85.,length(eye-world));
- frag=vec4(mix(lit,vec3(.045,.075,.13),fog*.65),opacity<1.?opacity*(.22+.78*rim):1.);
+ frag=vec4(mix(lit,vec3(.045,.075,.13),fog*.65),1.);
 }`;
 const palette={stone:[.28,.32,.36],slate:[.13,.18,.23],gold:[.72,.49,.22],silver:[.65,.71,.76],blue:[.085,.23,.43],cloth:[.07,.10,.24],cyan:[.15,.75,1],purple:[.60,.18,.92],dark:[.045,.065,.11],green:[.09,.28,.23],marble:[.35,.39,.48],ice:[.54,.86,1],violet:[.78,.48,.98],ivory:[1,.88,.58],deepGold:[.34,.23,.10],indigo:[.085,.15,.36]};
 function program(gl,vertex=VERTEX,fragment=FRAGMENT){
@@ -74,7 +75,7 @@ function createRenderer(canvas,assets){
   const viewport=gl.getParameter(gl.MAX_VIEWPORT_DIMS),renderbuffer=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),limits={width:Math.min(viewport[0],renderbuffer),height:Math.min(viewport[1],renderbuffer)};
   let instances=null,viewportSize=null;
   try{
-  viewportSize=createArenaViewport(canvas);const p=scope.program(program(gl)),uniforms=Object.fromEntries(['vp','eye','lightingQuality','contactActors'].map(k=>[k,gl.getUniformLocation(p,k)]));
+  viewportSize=createArenaViewport(canvas);const p=scope.program(program(gl)),uniforms=Object.fromEntries(['vp','eye','lightingQuality','contactActors','gridReady'].map(k=>[k,gl.getUniformLocation(p,k)]));
   assertGpuUpload(gl,'Arena shader setup');
   const detailMap=createMaterialDetail(gl,scope);detailMap.upload(assets.material);
   const geometry={...assets.base,...Object.fromEntries(Object.entries(assets.high).map(([name,m])=>['high_'+name,m]))};
@@ -86,6 +87,7 @@ function createRenderer(canvas,assets){
   let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(),framing=createCameraFraming();let budget=getVisualBudget(quality);
   function draw(shape,base,color,glow=0,metal=.2,ground=0,opacity=1){const level=actorLod,name=instances.resolve(shape,level),r=(radii.get(name)||2)*Math.hypot(base[0],base[1],base[2],base[4],base[5],base[6],base[8],base[9],base[10]);if(!frustum.visibleSphere(base[12],base[13],base[14],r)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground,opacity);}
   function part(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){draw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
+  part.fixed=(parent,shape,color,index,glow=0,metal=.2)=>draw(shape,index===50?parent:multiply(parent,RIGID_LOCAL[index]),color,glow,metal);
   // Group static scenery into stable sectors or complete obstruction groups.
   // Visibility changes update instance lists, never duplicate vertex geometry.
   const groups=new Map(),occluded=new WeakMap();
@@ -115,7 +117,7 @@ function createRenderer(canvas,assets){
     const placement=cameraPlacement(camera,anchor,boss,size.width<size.height,framing);eye=placement.eye;const target=placement.target;
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);frustum.update(vp);
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);
-    gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);
+    gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform1f(uniforms.gridReady,detailMap.ready()?1:0);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);
     const viewEye={x:eye[0],z:eye[2]};
     for(const group of groups.values()){
      if(!frustum.visible(group.bounds)){metrics.cull(group.props.length);continue;}
