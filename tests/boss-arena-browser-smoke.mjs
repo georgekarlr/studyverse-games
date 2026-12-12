@@ -19,9 +19,9 @@ try{
   window.reports=[];let audio=0;window.AudioContext=window.webkitAudioContext=window.Audio=function(){audio++;throw Error('unexpected audio creation');};
   window.StudyVerseAssets={has:()=>true,readArrayBuffer:async p=>{const r=await fetch('/'+p);if(!r.ok)throw Error('asset unavailable');return r.arrayBuffer();}};
   const check=(v,m)=>{if(!v)throw Error(m)},wait=ms=>new Promise(r=>setTimeout(r,ms));
-  const proto=WebGL2RenderingContext.prototype,counters={createQuery:0,getQueryParameter:0},originals={};for(const k of Object.keys(counters)){originals[k]=proto[k];proto[k]=function(...a){counters[k]++;return originals[k].apply(this,a)};}
+  const proto=WebGL2RenderingContext.prototype,counters={createQuery:0,getQueryParameter:0,clear:0},originals={};for(const k of Object.keys(counters)){originals[k]=proto[k];proto[k]=function(...a){counters[k]++;return originals[k].apply(this,a)};}
   const {renderSession}=await import('/src/main.js'),container=document.querySelector('#root'),state={checkMode:'after_answering',encounter:{mode:'completion',eligible:false,paused:false,canAdvance:true},revision:1,total:3,answeredCount:0,item:{type:'multiple_choice'}};
-  const off=renderSession({container,subscribe(fn){fn(state);return ()=>{}},requestExit(){return true},submit(){return true},next(){return true},requestFinish(){return true}});
+  let receiveState;const off=renderSession({container,subscribe(fn){receiveState=fn;fn(state);return ()=>{}},requestExit(){return true},submit(){return true},next(){return true},requestFinish(){return true}});
   try{
    for(let i=0;i<200&&container.querySelector('.ba-loading');i++)await wait(30);
    check(!container.querySelector('.ba-loading'),'loading unfinished');check(!container.textContent.includes('Arena unavailable'),'arena failed to load');
@@ -34,10 +34,24 @@ try{
    const report=container.textContent;check(report.includes('callback gap')&&report.includes('simulation backlog'),'telemetry missing');
    const long=report.match(/(\d+) frames ≥50 ms/);check(long&&Number(long[1])>=1,'injected stall not detected');
    const q=container.querySelector('select[aria-label="Graphics quality"]'),toggle=[...container.querySelectorAll('label')].find(x=>x.textContent.includes('GPU timing diagnostics'))?.querySelector('input');check(q.value==='High'&&![...q.options].some(o=>o.value==='Low')&&toggle&&!toggle.checked,'unexpected default');
-   q.value='Medium';q.dispatchEvent(new Event('change'));[...container.querySelectorAll('button')].find(b=>b.textContent==='Resume').click();await wait(350);
-   menu.click();[...container.querySelectorAll('.ba-menu-tab')].find(x=>x.textContent==='Display').click();const high=container.querySelector('select[aria-label="Graphics quality"]');high.value='High';high.dispatchEvent(new Event('change'));[...container.querySelectorAll('button')].find(b=>b.textContent==='Resume').click();await wait(350);
+   const overlay=container.querySelector('.ba-overlay'),root=container.querySelector('.ba-root'),initialWidth=canvas.width,initialHeight=canvas.height,initialClear=counters.clear;
+   const checkbox=name=>[...container.querySelectorAll('label')].find(x=>x.textContent.includes(name))?.querySelector('input');
+   const setToggle=(input,value)=>{input.checked=value;input.dispatchEvent(new Event('change'));};
+   const hud=checkbox('Detailed HUD'),reduced=checkbox('Reduced motion');check(hud&&reduced,'display switches missing');
+   q.value='Ultra';q.dispatchEvent(new Event('change'));setToggle(toggle,true);setToggle(hud,true);setToggle(reduced,true);
+   q.value='Medium';q.dispatchEvent(new Event('change'));setToggle(toggle,false);
+   [...container.querySelectorAll('.ba-menu-tab')].find(x=>x.textContent==='Controls').click();const slider=container.querySelector('input[aria-label="Skill circle size"]');check(slider,'controller slider unavailable');slider.value='120';slider.dispatchEvent(new Event('input'));
+   await wait(450);check(counters.clear===initialClear,'rendering behind settings');check(canvas.width===initialWidth&&canvas.height===initialHeight,'canvas resized during editing');check(!root.classList.contains('ba-detailed-hud')&&!root.classList.contains('ba-reduced-motion'),'HUD or motion applied before resume');check(root.style.getPropertyValue('--skill-scale')==='1','controller applied before resume');
+   // Exercise host pause while a resume is pending: no prepare or simulation until unpaused.
+   receiveState({...state,encounter:{...state.encounter,paused:true}});const resume=[...container.querySelectorAll('button')].find(b=>b.textContent==='Resume');resume.click();await wait(100);check(!overlay.hidden&&counters.clear===initialClear,'prepared while host paused');receiveState(state);
+   let preparationDraws=0;const countedClear=proto.clear;proto.clear=function(...args){if(!overlay.hidden)preparationDraws++;return countedClear.apply(this,args);};
+   for(let i=0;i<200&&!overlay.hidden;i++)await wait(20);proto.clear=countedClear;check(overlay.hidden,'resume did not finish');check(preparationDraws===1,'expected one paused preparation draw, got '+preparationDraws);check(root.classList.contains('ba-detailed-hud')&&root.classList.contains('ba-reduced-motion'),'display settings not applied');check(root.style.getPropertyValue('--skill-scale')==='1.2','controller setting not applied');check(canvas.width<initialWidth&&canvas.height<initialHeight,'Medium final resolution not applied');await wait(250);
+   menu.click();[...container.querySelectorAll('.ba-menu-tab')].find(x=>x.textContent==='Display').click();const high=container.querySelector('select[aria-label="Graphics quality"]');check(high.value==='Medium','draft not committed');check(container.textContent.includes('Last settings preparation:'),'preparation diagnostic missing');high.value='High';high.dispatchEvent(new Event('change'));setToggle(checkbox('Reduced motion'),false);setToggle(checkbox('Detailed HUD'),false);[...container.querySelectorAll('button')].find(b=>b.textContent==='Resume').click();
+   for(let i=0;i<200&&!overlay.hidden;i++)await wait(20);check(overlay.hidden,'second resume did not finish');await wait(350);check(canvas.width===initialWidth&&canvas.height===initialHeight,'High resolution not restored');
+   // No-change resume must not resize the canvas; the menu retains telemetry.
+   menu.click();[...container.querySelectorAll('.ba-menu-tab')].find(x=>x.textContent==='Display').click();const beforeNoChange=[canvas.width,canvas.height];[...container.querySelectorAll('button')].find(b=>b.textContent==='Resume').click();for(let i=0;i<200&&!overlay.hidden;i++)await wait(20);check(overlay.hidden&&canvas.width===beforeNoChange[0]&&canvas.height===beforeNoChange[1],'no-change resume resized canvas');await wait(100);
    check(!container.textContent.includes('Arena unavailable'),'quality resume failed');check(gl.getError()===gl.NO_ERROR,'WebGL error');check(audio===0,'audio created');check(counters.createQuery===0&&counters.getQueryParameter===0,'default GPU timing active');
-   return {audioCreations:audio,defaultGpuQueries:counters.createQuery,antialias:gl.getContextAttributes().antialias,mediumAndHighResume:true,detectedLongFrames:Number(long[1]),gpuErrors:window.reports.filter(x=>x.severity==='error').length};
+   return {audioCreations:audio,defaultGpuQueries:counters.createQuery,antialias:gl.getContextAttributes().antialias,mediumAndHighResume:true,frozenMenu:true,pausedPreparationDraws:preparationDraws,hostPauseRespected:true,controllerDraft:true,detectedLongFrames:Number(long[1]),gpuErrors:window.reports.filter(x=>x.severity==='error').length};
   }finally{off();for(const [k,v] of Object.entries(originals))proto[k]=v;}
  });
  assert.deepEqual(errors,[]);assert.equal(result.gpuErrors,0);console.log('Boss Arena Chromium smoke:',JSON.stringify(result));

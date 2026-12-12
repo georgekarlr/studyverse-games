@@ -15,6 +15,7 @@ export function createSettingsTransition(){
    else if(phase==='settle'){phase='finish';}
    else if(phase==='finish'){phase='closed';original=draft=null;finish();}
   },
+  invalidatePreparation(){if(phase==='settle'||phase==='finish')phase='prepare';},
   cancel(){phase='closed';original=draft=null;}
  };
 }

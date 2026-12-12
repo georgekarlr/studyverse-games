@@ -52,3 +52,27 @@ test('baked rigid transforms and floor grid regenerate exactly',async()=>{assert
 test('closed mesh winding validated; open geometry remains two-sided',async()=>{const {meshWinding,positiveOrientation}=await import('../study-session-games/boss-arena-3d/src/arena-mesh-winding.js'),base=decodeMeshLibrary(await bytes('assets/celestial-base.glb'),BASE_NAMES);assert.equal(meshWinding('ball',base.ball),-1);assert.equal(meshWinding('helmet',base.helmet),1);assert.equal(meshWinding('floor',base.floor),0);assert.equal(meshWinding('energyArc',base.energyArc),0);assert.equal(meshWinding('heroChestTrim',base.heroChestTrim),-1);assert.equal(positiveOrientation(transform(0,0,0,-1,1,1)),false);});
 test('unchanged upload detection and dirty-record range',async()=>{const {sameInstanceData,changedInstanceRange}=await import('../study-session-games/boss-arena-3d/src/arena-upload-cache.js'),a=new Float32Array(100),b=a.slice();assert.equal(sameInstanceData(a,4,b,4),true);b[40]=1;assert.deepEqual(changedInstanceRange(a,4,b,4),{first:2,count:1});assert.equal(sameInstanceData(a,4,b,4),false);assert.deepEqual(changedInstanceRange(a,4,b,5),{first:2,count:3});assert.deepEqual(changedInstanceRange(a,4,a,2),{first:2,count:0});});
 test('cached camera matrix matches known reference projection',async()=>{const {viewProjection}=await import('../study-session-games/boss-arena-3d/src/math3d.js');const v=viewProjection([0,0,5],[0,0,0],1);near(v[0],Math.sqrt(3));near(v[5],Math.sqrt(3));near(v[11],-1);near(v[15],5);});
+
+test('settings transaction batches edits and prepares exactly once before resuming',async()=>{
+ const {createSettingsTransition}=await import('../study-session-games/boss-arena-3d/src/arena-settings-transition.js'),s=createSettingsTransition(),calls=[];
+ s.begin({quality:'High',gpuTiming:false,detailedHud:false});s.edit({quality:'Ultra'});s.edit({quality:'Medium',detailedHud:true});s.edit({gpuTiming:true});s.edit({gpuTiming:false});
+ const hooks={ready:true,apply:(v,k)=>calls.push(['apply',v,k]),prepare:()=>calls.push(['prepare']),finish:()=>calls.push(['finish'])};
+ s.advance(hooks);assert.deepEqual(calls,[]);assert.equal(s.request(),true);assert.equal(s.request(),false);assert.equal(s.edit({quality:'High'}),false);
+ s.advance({...hooks,ready:false});assert.deepEqual(calls,[]);s.advance(hooks);assert.deepEqual(calls,[['apply',{quality:'Medium',gpuTiming:false,detailedHud:true},['quality','detailedHud']]]);s.advance(hooks);assert.equal(s.phase(),'settle');s.advance(hooks);assert.equal(s.phase(),'finish');s.advance(hooks);assert.deepEqual(calls.map(x=>x[0]),['apply','prepare','finish']);assert.equal(s.phase(),'closed');
+});
+test('settings preparation restarts after a graphics interruption and cancels safely',async()=>{
+ const {createSettingsTransition}=await import('../study-session-games/boss-arena-3d/src/arena-settings-transition.js'),s=createSettingsTransition(),calls=[];const h={ready:true,apply:()=>calls.push('apply'),prepare:()=>calls.push('prepare'),finish:()=>calls.push('finish')};
+ s.begin({quality:'High'});s.request();s.advance(h);s.advance(h);s.invalidatePreparation();assert.equal(s.phase(),'prepare');s.advance({...h,ready:false});s.advance(h);s.advance(h);s.advance(h);assert.deepEqual(calls,['apply','prepare','prepare','finish']);
+ s.begin({quality:'High'});s.edit({quality:'Medium'});s.cancel();s.advance(h);assert.equal(s.phase(),'closed');assert.equal(s.view(),null);
+});
+test('controller draft clamps preferences without writing live DOM',async()=>{
+ const {createControlSettings,createControlDraft}=await import('../study-session-games/boss-arena-3d/src/arena-control-settings.js');let writes=0;
+ const root={style:{setProperty(){writes++;}},classList:{toggle(){writes++;}}};const applied=createControlSettings(root),before=writes,draft=createControlDraft(applied.view());
+ draft.set({size:120,sensitivity:200});draft.set({opacity:75});assert.equal(writes,before);assert.equal(applied.view().size,100);assert.equal(draft.view().sensitivity,140);applied.set(draft.view());assert.ok(writes>before);assert.equal(applied.view().size,120);const after=writes;applied.set(draft.view());assert.equal(writes,after);
+});
+test('Auto quality requires sustained pressure and spaces backing-size changes',()=>{
+ const a=createAdaptiveQuality();const start=a.resolutionScale();for(let i=0;i<13;i++)a.observe(.05,true,.02,25,1/60);assert.equal(a.resolutionScale(),start);
+ for(let i=0;i<14;i++)a.observe(.05,true,.02,25,1/60);assert.ok(a.resolutionScale()<start);const lower=a.resolutionScale();
+ for(let i=0;i<20;i++)a.observe(.05,true,.02,25,1/60);assert.equal(a.resolutionScale(),lower);
+ a.observe(0,false);assert.equal(a.resolutionScale(),lower);
+});
