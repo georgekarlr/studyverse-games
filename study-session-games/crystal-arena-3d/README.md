@@ -1,0 +1,29 @@
+# Crystal Arena 3D — Study Session Edition
+
+Independent Study Session copy of the asset-first Crystal Arena. The original Standard Study game is unchanged.
+
+## How to play
+
+Move with WASD, arrows or the joystick. Approach a passive lettered golem and use Attack (R) five times to collect its crystal. You carry one at a time. Use Interact (F) near a holder to deposit, retrieve, or swap. Tap/click a nearby world label to select a target manually. Dash (Shift) and Blink (1/E) retain their original movement and cooldowns. Tap the small carried-crystal letter square and confirm Return to reform only its original golem. No full-width return panel.
+
+| Question | Goal |
+|---|---|
+| Multiple Choice | Fill the single answer holder with your choice |
+| Multiple Select | Place one or more selected crystals |
+| Matching | Place each source crystal into its destination holder; use Question for the identity reference |
+| Ordering | Place crystals in numbered order |
+| Flashcard | Fill four energy holders, activate central crystal, reveal and review |
+| Fill in the Blank | Fill four energy holders, activate, enter blank answers |
+| Short Answer | Fill four energy holders, activate, enter response |
+
+Interact with the central Energy Crystal when ready. For physical-answer modes it sends your placed response; for the three energy modes it opens the study input modal. In immediate-check sessions, StudyVerse supplies the official feedback, then Continue advances. In review-at-end, correctness is not shown during play. Completion and Mastery follow the host's repetition rules. Interact with the golden Energy Crystal to Finish & Review. The session game does not grade responses. The Question button opens a reference (or unlock instructions); previous-question navigation is not available inside the arena. Use host controls for exit and mandatory session navigation.
+
+Waves and tower hazards retain original timing and send the avatar to START on unprotected contact. Choice modes reset placed crystals; Matching, Ordering and energy modes preserve placed crystals. A carried crystal returns to its golem. Already accepted responses are not changed. The arena adapts between questions while preserving valid player position, orientation, camera preferences and mobility cooldowns. Local gameplay pauses while study dialogs are open; the host timer remains authoritative.
+
+Settings preserve camera mode/distance, reduced motion, UI size, reading text size, contrast, sound and graphics presets. All models and pose assets are offline; the session renderer uses native WebGL 2 with resident resources. Required resources are validated before launch. The host must support Study Session games and the applicable session configuration. Continuous modes require immediate checking.
+
+## Development
+
+The source copy was taken from the working Standard Study baseline. The session manifest uses the public StudyVerse renderSession contract. The runtime uses public question and response data only; gameplay ownership is local. The new holder, central crystal and collectible are complete indexed assets generated offline by tools/generate-session-assets.mjs. Do not generate geometry during play. See repository docs/crystal-arena-session-implementation-plan.md for the design and acceptance criteria.
+
+Run session regression tests with Node's test runner (ES module mode where needed). Actual host compiler, real WebGL and device performance require separate validation.

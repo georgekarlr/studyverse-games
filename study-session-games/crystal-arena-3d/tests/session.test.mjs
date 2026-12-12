@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createQuestionMode} from '../src/questions/mode-registry.js';
+import {createSessionLayout,validPlayerPosition} from '../src/gameplay/session-layout.js';
+import {createCrystalSystem} from '../src/gameplay/crystal-system.js';
+import {createArenaState} from '../src/arena-state.js';
+import {createSessionRequests,canFinish,canAdvance} from '../src/session/progression.js';
+import {buildSessionAssets} from '../tools/session-assets-core.mjs';
+import {decodeObject} from '../src/rendering/composite-format.js';
+import {OBJECTS} from '../src/rendering/asset-manifest.js';
+const types=['multiple_choice','multiple_select','matching','ordering','flashcard','fill_blank','short_answer'];
+const fixture=(type,n=4)=>{const choices=Array.from({length:n},(_,i)=>({id:'item-'+i,text:'Choice '+i,label:'Label '+i}));return {item_type:type,content:{question:'Question',prompt:'Prompt',options:choices,left:choices,right:choices,choices,front:'Front',back:'Back',blanks:[{placeholder:'Answer'}]}};};
+const stateFor=(type,n)=>{const mode=createQuestionMode(fixture(type,n));return {mode,state:createArenaState(mode)};};
+function collect(crystals,id){for(let i=0;i<5;i++){const p=crystals.view().find(x=>x.id===id);const r=crystals.strike(p,id);assert.equal(r.kind,i===4?'pickup':'hit');crystals.tick(.5,p);}}
+test('layout capacity for 2–100 items in all physical question modes',()=>{
+ for(const type of types.slice(0,4))for(let n=2;n<=100;n++){const m=createQuestionMode(fixture(type,n)),l=createSessionLayout(m);assert.equal(l.spawns.length,n);assert.equal(l.holders.length,m.holders.length);assert(l.radius<=20);for(const h of l.holders)assert(Math.hypot(h.x,h.z)<l.waveRadius);}
+});
+test('all seven modes and canonical placement serialization',()=>{
+ for(const type of types){const {mode,state}=stateFor(type,4),c=state.crystals;assert(!mode.ready(c));const count=mode.needed;for(let i=0;i<count;i++){const id=mode.options[i].id;collect(c,id);assert.equal(c.carried().id,id);assert(c.place(mode.holders[i].id));}assert(mode.ready(c));assert.equal(c.selected().length,count);
+ const answer=mode.serialize(c);if(mode.modal)assert.equal(answer,null);else assert.equal(answer.kind,{multiple_choice:'single_choice',multiple_select:'multiple_select',matching:'matching_pairs',ordering:'sequence_order'}[type]);
+ }
+});
+test('single ownership, swap, return, recovery and restore',()=>{
+ const {mode,state}=stateFor('multiple_choice',2),c=state.crystals,h=mode.holders[0].id,a=mode.options[0].id,b=mode.options[1].id;collect(c,a);assert(c.place(h));collect(c,b);assert(c.place(h));assert.equal(c.carried().id,a);assert.equal(c.occupant(h).id,b);assert(c.returnCarried());assert.equal(c.carried(),null);assert.equal(c.view().find(x=>x.id===a).owner,'world');assert.equal(mode.serialize(c).choiceId,b);assert.equal(c.resetDeposits(),1);assert.equal(c.selected().length,0);assert(mode.restore({kind:'single_choice',choiceId:a},c));assert.equal(c.occupant(h).id,a);
+ const m=stateFor('matching',2),cc=m.state.crystals;collect(cc,m.mode.options[0].id);cc.place(m.mode.holders[0].id);collect(cc,m.mode.options[1].id);assert.equal(cc.resetDeposits(false),1);assert.equal(cc.selected().length,1);assert(!cc.carried());
+});
+test('full hands block final pickup, not already placed progress',()=>{
+ const {mode,state}=stateFor('multiple_select',2),c=state.crystals;collect(c,mode.options[0].id);const id=mode.options[1].id;for(let i=0;i<5;i++){const p=c.view().find(x=>x.id===id);const r=c.strike(p,id);if(i===4)assert.equal(r.kind,'hands_full');c.tick(.5,p);}assert.equal(c.view().find(x=>x.id===id).hitsLeft,1);assert.equal(c.carried().id,mode.options[0].id);
+});
+test('persistent player and cooldowns on layout change',()=>{
+ const {state}=stateFor('multiple_select',100);state.player.x=17;state.player.z=0;assert(state.useSkill('blink'));const cd=state.cooldowns();state.replace(createQuestionMode(fixture('flashcard')));assert.deepEqual(state.cooldowns(),cd);assert(Math.hypot(state.player.x,state.player.z)<=state.layout.radius-.4);const p=validPlayerPosition(state.player,state.layout);assert.deepEqual(p,{x:state.player.x,z:state.player.z});
+});
+test('host-authoritative eligibility and revision-bound acknowledgment',()=>{
+ let current={index:0,total:2,revision:1,item:fixture('multiple_choice'),answer:null,checkMode:'review_at_end',remainingSeconds:null},calls=[],acks=[];
+ const ctx={getState:()=>current,submit:(a,r)=>{calls.push(['submit',r,a]);return true;},next:r=>{calls.push(['next',r]);return true;},requestFinish:r=>{calls.push(['finish',r]);return true;},requestExit:()=>true};
+ const requests=createSessionRequests(ctx,{onPending(){},onFailure(){assert.fail('unexpected failure');},onState:(s,b,ack)=>acks.push(ack),timeout:1000});requests.receive(current);const answer={kind:'single_choice',choiceId:'item-0'};assert(requests.issue('submit',answer));assert(!requests.issue('submit',answer));requests.receive({...current,remainingSeconds:10});assert.equal(requests.pending(),'submit');current={...current,revision:2,answer};requests.receive(current);assert.equal(acks.at(-1),'submit');assert(canAdvance(current));assert(!canFinish(current));assert(requests.issue('next'));current={...current,index:1,revision:3,answer:null};requests.receive(current);assert.equal(acks.at(-1),'next');assert(!canFinish(current));current={...current,revision:4,answer};requests.receive(current);assert(canFinish(current));assert(requests.issue('finish'));current={...current,revision:5};requests.receive(current);assert.equal(acks.at(-1),'finish');assert.equal(calls.length,3);requests.dispose();
+ for(const mode of ['completion','mastery']){const s={...current,encounter:{mode,eligible:false,canAdvance:true}};assert(canAdvance(s));assert(!canFinish(s));assert(canFinish({...s,encounter:{mode,eligible:true,canAdvance:false}}));}
+});
+test('authored assets decode and match committed bytes',()=>{
+ for(const a of buildSessionAssets()){assert.deepEqual(a.desc,OBJECTS[a.name]);const decoded=decodeObject(a.buffer,a.desc);assert(decoded.vertices.length>0);assert.deepEqual(new Uint8Array(a.buffer),new Uint8Array(readFileSync(new URL('../'+a.path,import.meta.url))));}
+});
