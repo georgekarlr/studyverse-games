@@ -6,4 +6,5 @@ export const CAST_COMBO=Object.freeze([
  {name:'Orbit',duration:.26,pitch:-1.7,color:'violet',side:-1},
  {name:'Radiance',duration:.30,pitch:-2.35,color:'gold',side:1}
 ].map(Object.freeze));
-export const CAST_BUFFER=.18,CAST_RESET=.75;
+export const CAST_BUFFER=.18;
+export const CAST_RESET=.75;

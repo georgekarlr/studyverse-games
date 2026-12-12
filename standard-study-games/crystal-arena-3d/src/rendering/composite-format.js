@@ -1,5 +1,15 @@
 // One complete indexed object and its required offline actor-local palettes.
-export const VERTEX_FLOATS=10,PART_FLOATS=32,PART_TEXELS=8;
+// The host module compiler exposes one named variable per export declaration.
+export const VERTEX_FLOATS=10;
+export const PART_FLOATS=32;
+export const PART_TEXELS=8;
+// Reject invalid imported format contracts and texture dimensions before calling WebGL.
+export function paletteTextureLayout(slots,capacity,maxSize){
+ if(!Number.isSafeInteger(slots)||slots<1||slots>128||!Number.isSafeInteger(capacity)||capacity<1||!Number.isSafeInteger(maxSize)||maxSize<1)return null;
+ const width=slots*PART_TEXELS,floats=capacity*slots*PART_FLOATS;
+ if(width>maxSize||capacity>maxSize||!Number.isSafeInteger(floats)||floats!==width*capacity*4)return null;
+ return {width,height:capacity,floats};
+}
 export function decodeObject(buffer,desc){
  const check=ok=>{if(!ok)throw Error('Invalid complete object asset.');};
  const offset=desc.offset;

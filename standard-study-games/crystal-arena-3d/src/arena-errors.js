@@ -18,12 +18,14 @@ const MESSAGES=Object.freeze({
  shader_link:'The native 3D shader program could not link on this device.',
  shadow:'The GPU could not prepare the shadow framebuffer.',
  allocation:'The GPU could not create a required graphics resource.',
+ graphics_contract:'The graphics module contract is incomplete. Re-import and save the complete game.',
+ palette_dimensions:'The required animation palette dimensions are unsupported or invalid. Re-import the complete game or use a compatible WebGL 2 device.',
  controls:'The arena controls could not initialize. Re-import the complete game.',
  render:'The native 3D renderer encountered an unexpected error.',
  cancelled:'Arena preparation was cancelled.',
  startup:'The arena could not initialize. Reopen the game.'
 });
-const STAGES=Object.freeze({shader:'Shader setup',shadow:'Shadow texture setup',material:'Material texture setup',mesh:'Mesh upload',instance:'Instance upload',frame:'Scene rendering',setup:'Graphics setup'});
+const STAGES=Object.freeze({shader:'Shader setup',shadow:'Shadow texture setup',material:'Material texture setup',mesh:'Mesh upload',vertex_upload:'Vertex buffer upload',index_upload:'Index buffer upload',vertex_layout:'Vertex layout setup',instance_setup:'Instance buffer setup',palette_setup:'Animation palette allocation',palette_upload:'Animation palette upload',instance:'Instance upload',frame:'Scene rendering',setup:'Graphics setup'});
 const GL_ERRORS=Object.freeze({1280:'Invalid graphics enum',1281:'Invalid graphics value',1282:'Invalid graphics operation',1285:'Graphics memory allocation failed',1286:'Invalid framebuffer operation',37442:'Graphics context lost'});
 export class ArenaStartupError extends Error{
  constructor(code,detail=null){super(MESSAGES[code]||MESSAGES.startup);this.name='ArenaStartupError';this.code=code;this.detail=detail;}
