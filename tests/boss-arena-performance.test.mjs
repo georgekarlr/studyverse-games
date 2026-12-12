@@ -81,3 +81,20 @@ test('visibility cache invalidates every exact input change and sphere bound agr
 test('rolling renderer stage metrics retain worst separate costs',()=>{const t=createFrameTelemetry();t.record(16,4,0,1,1,16,0,{visibilityMs:.25,assemblyMs:2,submissionMs:1});t.record(33,8,0,1,1,33,0,{visibilityMs:.5,assemblyMs:1,submissionMs:4});const v=t.view();near(v.worstVisibility,.5);near(v.worstAssembly,2);near(v.worstSubmission,4);});
 
 test('fixed diagonal affine path matches the original matrix product',async()=>{const {multiplyFixed}=await import('../study-session-games/boss-arena-3d/src/math3d.js'),{RIGID_LOCAL_ROWS}=await import('../study-session-games/boss-arena-3d/src/arena-rigid-local-data.js');const parent=transform(1,2,3,1.2,.8,1.1,.45,-.2,.1);for(const row of RIGID_LOCAL_ROWS){const local=new Float32Array(row),diag=local[1]===0&&local[2]===0&&local[4]===0&&local[6]===0&&local[8]===0&&local[9]===0;const actual=multiplyFixed(parent,local,diag),expected=multiply(parent,local);for(let i=0;i<16;i++)near(actual[i],expected[i],1e-6);}});
+
+test('transparent shell GLB regenerates exactly, with a portable PNG matching its R8 mask',async()=>{
+ const {buildShieldGlb}=await import('../tools/boss-arena-shield-authoring.mjs'),{decodeShieldAsset}=await import('../study-session-games/boss-arena-3d/src/arena-shield-asset.js'),{inflateSync}=await import('node:zlib');
+ const buffer=await bytes('assets/celestial-shield.glb'),shell=decodeShieldAsset(buffer);assert.deepEqual(new Uint8Array(buffer),buildShieldGlb());assert.equal(shell.indices.length/3,240);assert.equal(shell.vertices.length/8,152);assert.equal(shell.mask.length,256*256);
+ const h=new DataView(buffer),j=h.getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,j))),view=doc.bufferViews[2],png=new Uint8Array(buffer,28+j+view.byteOffset,view.byteLength),pv=new DataView(png.buffer,png.byteOffset,png.byteLength);
+ let offset=8,alpha=null;const chunks=[];while(offset<png.length){const len=pv.getUint32(offset),kind=String.fromCharCode(...png.subarray(offset+4,offset+8)),data=png.subarray(offset+8,offset+8+len);if(kind==='tRNS')alpha=data;if(kind==='IDAT')chunks.push(data);offset+=12+len;}
+ const pixels=inflateSync(Buffer.concat(chunks));assert.equal(pixels.length,257*256);assert.ok(alpha);for(let y=0;y<256;y++)for(let x=0;x<256;x++)assert.equal(shell.mask[y*256+x],alpha[pixels[y*257+x+1]]);
+ assert.ok(shell.mask.some(x=>x===0)&&shell.mask.some(x=>x>=64));const corrupt=buffer.slice(0);new DataView(corrupt).setUint16(28+j+doc.bufferViews[1].byteOffset,65535,true);assert.throws(()=>decodeShieldAsset(corrupt));assert.throws(()=>decodeShieldAsset(buffer.slice(0,32)));
+});
+test('shield plan reuses one shell per protected actor, sorts, and falls back conservatively',async()=>{
+ const {createShieldPlan}=await import('../study-session-games/boss-arena-3d/src/arena-shield-visuals.js'),s=createShieldPlan(),p={player:{x:0,z:3.8},boss:{x:0,z:-1.8},guardianAegis:{active:true,flash:.5},barrier:1,blockedFlash:0,showGuardian:true,t:1,reducedMotion:false,quality:'High',available:true,eye:[0,6,12],width:360,height:640};
+ let v=s.select(p);assert.equal(v.shells.length,2);assert.equal(v.arcs.length,0);assert.equal(v.shells[0].color,'violet');assert.equal(v.shells[1].color,'cyan');assert.ok(v.shells[0].distance>=v.shells[1].distance);
+ assert.equal(s.select({...p,quality:'Ultra'}).shells.length,2);
+ for(const q of [{quality:'Medium'},{available:false},{resolutionScale:.65}]){v=s.select({...p,...q});assert.equal(v.shells.length,0);assert.equal(v.arcs.length,2);}
+ v=s.select({...p,eye:[0,1.27,3.8]});assert.ok(v.arcs.some(x=>x.color==='cyan'));
+ v=s.select({...p,showGuardian:false,barrier:0});assert.equal(v.shells.length+v.arcs.length,0);
+});

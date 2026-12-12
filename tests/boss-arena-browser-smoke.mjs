@@ -65,7 +65,8 @@ try{
    async function run(prefix){
     window.StudyVerseAssets={has:()=>true,readArrayBuffer:async p=>(await fetch(prefix+'/'+p)).arrayBuffer()};
     const {loadArenaAssets}=await import(prefix+'/src/arena-asset-store.js'),{createScene}=await import(prefix+'/src/scene.js'),{createArenaCamera}=await import(prefix+'/src/arena-camera.js');
-    const assets=await loadArenaAssets(new AbortController().signal),camera=createArenaCamera().view(),canvas=document.createElement('canvas');canvas.style.cssText='width:240px;height:320px';document.body.append(canvas);
+    const assets=await loadArenaAssets(new AbortController().signal),camera=createArenaCamera().view(),canvas=document.createElement('canvas');
+    if('shield' in assets)assets.shield=null; // identical opaque visual workload for Phase 6 regressioncanvas.style.cssText='width:240px;height:320px';document.body.append(canvas);
     const counts={calls:0,bytes:0,draws:0,triangles:0},oldUpload=proto.bufferSubData,oldDraw=proto.drawElementsInstanced;
     proto.bufferSubData=function(target,offset,src,start=0,length=src.length-start){counts.calls++;counts.bytes+=length*src.BYTES_PER_ELEMENT;return oldUpload.apply(this,arguments);};
     proto.drawElementsInstanced=function(mode,count,type,offset,instances){counts.draws++;counts.triangles+=count*instances/3;return oldDraw.apply(this,arguments);};
@@ -87,4 +88,31 @@ try{
   assert.ok(benchmark.after.moving.bytes<benchmark.before.moving.bytes,'moving upload bytes did not improve');
   console.log('Boss Arena before/after benchmark:',JSON.stringify(benchmark));
  }
+
+ const shieldCheck=await page.evaluate(async()=>{
+  const check=(v,m)=>{if(!v)throw Error(m)},proto=WebGL2RenderingContext.prototype;
+  window.StudyVerseAssets={has:()=>true,readArrayBuffer:async p=>(await fetch('/'+p)).arrayBuffer()};
+  const {loadArenaAssets}=await import('/src/arena-asset-store.js'),{createScene}=await import('/src/scene.js'),{createArenaCamera}=await import('/src/arena-camera.js');
+  const assets=await loadArenaAssets(new AbortController().signal);check(assets.shield,'shield asset not decoded');
+  const canvas=document.createElement('canvas');canvas.style.cssText='width:360px;height:640px';document.body.append(canvas);
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'}),oldDraw=proto.drawElements,oldUpload=proto.bufferData,oldTex=proto.texImage2D;
+  let draws=0,uploads=0,textureUploads=0;
+  proto.drawElements=function(...args){if(this===gl){check(this.isEnabled(this.BLEND)&&this.isEnabled(this.DEPTH_TEST)&&!this.getParameter(this.DEPTH_WRITEMASK)&&this.isEnabled(this.CULL_FACE)&&this.getParameter(this.FRONT_FACE)===this.CCW,'incorrect transparent pass state');draws++;}return oldDraw.apply(this,args);};
+  proto.bufferData=function(...args){if(this===gl)uploads++;return oldUpload.apply(this,args);};proto.texImage2D=function(...args){if(this===gl)textureUploads++;return oldTex.apply(this,args);};
+  const camera=createArenaCamera().view(),player={x:0,z:3.8,heading:0},boss={x:0,z:-1.8,heading:0},world={player,boss,t:0,camera,reducedMotion:true,moving:0,bossMoving:0,gaitPhase:0,heroGaitPhase:0,guardianAction:{kind:'idle',progress:0},guardianAegis:{active:true,flash:0,progress:1},barrier:1,blockedFlash:0,phase:2,summons:[],effects:[],victory:0},settings={quality:'High',eligible:false,phase:'arena',resolutionScale:1};let scene,fallbackScene;
+  try{scene=createScene(canvas,assets,m=>{throw Error(m)});scene.render(world,settings);const first=scene.performance();check(first.shieldAvailable&&first.shieldShells===2&&first.shieldFallbacks===0&&draws===2,'expected two transparent shields: '+JSON.stringify(first));
+   check(!gl.isEnabled(gl.BLEND)&&gl.getParameter(gl.DEPTH_WRITEMASK),'opaque GL state not restored');uploads=textureUploads=draws=0;
+   const samples=[];for(let i=0;i<120;i++){world.t=i/60;const start=performance.now();scene.render(world,settings);samples.push(performance.now()-start);}check(draws===240&&uploads===0&&textureUploads===0,'shield resources recreated during gameplay');
+   samples.sort((a,b)=>a-b);const shellP95=samples[Math.ceil(samples.length*.95)-1],steadyAllocations=uploads,steadyTextures=textureUploads;
+   world.guardianAegis.active=false;world.barrier=0;draws=0;scene.render(world,settings);check(scene.performance().shieldShells===0&&draws===0,'inactive shells still drawn');
+   world.guardianAegis.active=true;world.barrier=1;settings.quality='Medium';scene.render(world,settings);check(scene.performance().shieldFallbacks===2&&draws===0,'Medium fallback not applied');
+   settings.quality='High';settings.resolutionScale=.65;scene.render(world,settings);check(scene.performance().shieldFallbacks===2,'constrained Auto fallback failed');
+   settings.resolutionScale=1;settings.quality='Ultra';scene.render(world,settings);check(scene.performance().shieldShells===2&&draws===2,'Ultra failed to restore shell');
+   check(gl.getError()===gl.NO_ERROR,'shield GL error');scene.dispose();scene=null;
+   // Missing optional art retains the existing playable renderer.
+   fallbackScene=createScene(canvas,{...assets,shield:null},m=>{throw Error(m)});fallbackScene.render(world,settings);check(!fallbackScene.performance().shieldAvailable&&fallbackScene.performance().shieldFallbacks===2,'missing asset fallback failed');check(gl.getError()===gl.NO_ERROR,'fallback GL error');
+   return {trianglesPerShell:assets.shield.indices.length/3,activeShells:first.shieldShells,steadyDraws:240,steadyBufferAllocations:steadyAllocations,steadyTextureUploads:steadyTextures,shellCpuP95Ms:shellP95,opaqueStateRestored:true,inactiveDraws:0,mediumFallback:true,constrainedFallback:true,ultraRestore:true,missingAssetFallback:true,gpuErrors:0};
+  }finally{fallbackScene?.dispose();scene?.dispose();assets.dispose();canvas.remove();proto.drawElements=oldDraw;proto.bufferData=oldUpload;proto.texImage2D=oldTex;}
+ });
+ console.log('Boss Arena transparent shield:',JSON.stringify(shieldCheck));
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
