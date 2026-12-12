@@ -1,5 +1,5 @@
 // Current interleaved GLB format. No runtime geometry authoring or legacy decoder.
-export const BASE_NAMES=Object.freeze(["helmet","chest","shoulder","greave","guardianCrown","guardianPlate","plinth","crystal","templeShaft","heroFauld","guardianMask","armorRib","ball","facet","spike","ring","floor","low_ball","low_ring","energyArc","engravedSeal","templeFiligree","crystalMount","heroEyes","heroHeadTrim","guardianEyes","guardianHorns","familiarEyes","wispEyes"]);
+export const BASE_NAMES=Object.freeze(["helmet","chest","shoulder","greave","guardianCrown","guardianPlate","plinth","crystal","templeShaft","heroFauld","guardianMask","armorRib","ball","facet","spike","ring","floor","low_ball","low_ring","energyArc","engravedSeal","templeFiligree","crystalMount","heroEyes","heroHeadTrim","guardianEyes","guardianHorns","familiarEyes","wispEyes","heroTempleLights","heroChestTrim","heroChestEtch","guardianChestTrim","guardianPhaseTrim","mantleTrim","mantleTailTrim"]);
 export const DETAIL_NAMES=Object.freeze(["helmet","chest","shoulder","greave","guardianCrown","guardianPlate","crystal"]);
 function check(ok){if(!ok)throw Error('Invalid arena model library.');}
 export function decodeMeshLibrary(buffer,names,maxBytes=512*1024){

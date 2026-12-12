@@ -1,6 +1,6 @@
 // Offline authoring only; never imported by the game. Rebuild the five canonical assets and generated scene/animation data.
 import {writeFile} from 'node:fs/promises';
-import {consolidateMeshes,hudSvg,generatedScene,generatedAnimation} from './boss-arena-presentation-authoring.mjs';
+import {consolidateMeshes,hudSvg,generatedScene,generatedAnimation,generatedRigidLocal,gridLayer} from './boss-arena-presentation-authoring.mjs';
 const profiles={
   "helmet": [
     [
@@ -367,12 +367,12 @@ function encodeGlb(meshes){let offset=0;const views=[],accessors=[],chunks=[],mo
 
 function buildAtlas(){let body='',defs='';for(let i=0;i<icons.length;i++){const id=icons[i],e=emblems[id];let item='';if(e){defs+=`<linearGradient id="g${i}" x2=".75" y2="1"><stop stop-color="#fff"/><stop offset=".26" stop-color="${e.color}"/><stop offset=".72" stop-color="${e.dark}"/><stop offset="1" stop-color="${e.color}"/></linearGradient>`;item=e.paths.map((d,j)=>`<path d="${d}" fill="${j?'#101c2b':`url(#g${i})`}" stroke="${j?e.color:'#141f30'}" stroke-width=".8" stroke-linejoin="round"/>`).join('')+e.lines.map(d=>`<path d="${d}" fill="none" stroke="${e.color}" stroke-width=".85" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}else item=shapes[id].map(d=>`<path d="${d}" fill="none" stroke="#e3edf3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`).join('');body+=`<g transform="translate(0 ${i*24})">${item}</g>`}for(const [i,id] of ['stick','thumb','orb','primary'].entries()){const colors=[['#23384a','#0c1522'],['#becbd1','#213249'],['#43566a','#0d1725'],['#6f9cb4','#101d30']][i];defs+=`<radialGradient id="${id}" cx=".35" cy=".25"><stop stop-color="${colors[0]}"/><stop offset="1" stop-color="${colors[1]}"/></radialGradient>`;body+=`<g transform="translate(0 ${(11+i)*24})"><circle cx="12" cy="12" r="11.4" fill="url(#${id})" stroke="#a9946e" stroke-width=".7"/><circle cx="12" cy="12" r="10.4" fill="none" stroke="#192534" stroke-width=".65"/><circle cx="12" cy="12" r="9.8" fill="none" stroke="#d0b98c" stroke-opacity=".24" stroke-width=".35"/></g>`}return `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="1440" viewBox="0 0 24 360"><defs>${defs}</defs>${body}</svg>`}
 function materialArray(){
- const size=256,map=new Uint8Array(size*size*4);
+ const size=256,map=new Uint8Array(size*size*5);
  for(let l=0;l<4;l++)for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const u=x/size*2*Math.PI,v=y/size*2*Math.PI;
   const terms=[35*Math.sin(u*5+Math.sin(v*3))*Math.cos(v*7)+22*Math.cos(u*2-v*3),28*Math.cos(u*12+v*2)+14*Math.sin(v*24),38*Math.sin(u*3+v*4)*Math.sin(u*7-v*2),24*Math.cos(u*16)*Math.cos(v*16)+12*Math.sin(u*3-v*7)];
   map[l*size*size+y*size+x]=Math.round(Math.max(0,Math.min(255,128+terms[l]+9*Math.cos(u*11+v*9))));
- }return map;
+ }map.set(gridLayer(),size*size*4);return map;
 }
 
 const folder=new URL('../study-session-games/boss-arena-3d/assets/',import.meta.url);
@@ -381,3 +381,5 @@ for(const [name,bytes] of Object.entries({'celestial-base.glb':encodeGlb({...bas
 
 await writeFile(new URL('../src/arena-scene-data.js',folder),generatedScene());
 await writeFile(new URL('../src/arena-animation-data.js',folder),generatedAnimation());
+
+await writeFile(new URL('../src/arena-rigid-local-data.js',folder),generatedRigidLocal());

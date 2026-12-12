@@ -29,14 +29,14 @@ export function renderCastFocus(parent,swing,cast,color,{part,detail=0,reducedMo
 export function renderHeroMantle(root,{part,detail,cast,sway,ascended,reducedMotion}){
  const color=ascended?'deepGold':'indigo',trim=ascended?'ivory':'silver';
  const drape=childJoint(root,{y:1.43,z:-.22,rx:-.14-(reducedMotion?0:sway*.20+cast.lean*.33),rz:reducedMotion?0:cast.roll*.36});
- part(drape,'chest',color,0,-.24,-.04,.33,.32,.065,0,0,0,0,.12);
+ part.fixed(drape,'chest',color,80,0,.12);
  const hem=childJoint(drape,{y:-.48,z:-.02,rx:-.13-(reducedMotion?0:sway*.12+cast.energy*.18)});
- part(hem,'guardianPlate',color,0,-.16,0,.29,.23,.058,0,0,0,0,.1);
+ part.fixed(hem,'guardianPlate',color,81,0,.1);
  if(detail>0){
-  for(const side of [-1,1])part(drape,'facet',trim,side*.26,-.19,-.07,.036,.28,.025,0,0,side*.10,.03,.65);
-  part(hem,'crystal',ascended?'gold':'ice',0,-.10,-.07,.048,.13,.035,0,0,0,.32,.4);
-  const tail=childJoint(hem,{y:-.29,rx:reducedMotion?-.08:-.15-sway*.12,rz:reducedMotion?0:cast.roll*.16});part(tail,'guardianPlate',color,0,-.12,-.015,.24,.18,.045,0,0,0,0,.12);
-  if(detail>1)for(const side of [-1,1])part(tail,'facet',trim,side*.17,-.13,-.054,.024,.13,.018,0,0,side*.12,.05,.6);
+  part.fixed(drape,'mantleTrim',trim,50,.03,.65);
+  part.fixed(hem,'crystal',ascended?'gold':'ice',82,.32,.4);
+  const tail=childJoint(hem,{y:-.29,rx:reducedMotion?-.08:-.15-sway*.12,rz:reducedMotion?0:cast.roll*.16});part.fixed(tail,'guardianPlate',color,83,0,.12);
+  if(detail>1)part.fixed(tail,'mantleTailTrim',trim,50,.05,.6);
  }
 }
 export function decorateTemplePillar(prop,{x,z,h,a,index}){
