@@ -90,7 +90,7 @@ export function createCharacterRenderer({draw,part,getBudget}){
       part.fixed(knee,'plinth',m.plate,46,0,.45);
       if(budget.detail){part.fixed(arm,'facet','gold',(side===-1?47:48),.08,.65);part.fixed(leg,'facet','purple',49,.45);}
     }
-    if(budget.detail>1)part.fixed(root,'guardianChestTrim','gold',50,.06,.7);
+    if(budget.detail>1){part.fixed(root,'facet','gold',116,.06,.7);part.fixed(root,'facet','gold',117,.06,.7);}
     if(budget.detail>1){part.fixed(root,'engravedSeal',m.trim,51,.07,.68);for(const side of [-1,1])part.fixed(root,'templeFiligree',m.trim,(side===-1?52:53),.04,.65);}
     renderGuardianPhase(root,{phase:animation.phase||1,part,t,detail:budget.detail,reducedMotion:animation.reducedMotion,phaseTransition:animation.phaseTransition});
     if(protectedState){for(const side of [-1,1])part(root,'crystal','ice',side*1.23,3.6,-.12,.10,.29,.10,animation.reducedMotion?0:t*.35,0,side*.20,.55);}

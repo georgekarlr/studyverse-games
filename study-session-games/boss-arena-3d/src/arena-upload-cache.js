@@ -1,3 +1,7 @@
-// Exact packed record comparison; GPU storage is not rewritten when unchanged.
+// The common changing case exits at the first different packed float.
+// Only exact equality reuses the last submitted GPU slot.
 export function sameInstanceData(previous,count,data,nextCount,stride=20){if(!previous||count!==nextCount)return false;const n=count*stride;if(previous.length<n||data.length<n)return false;for(let i=0;i<n;i++)if(previous[i]!==data[i])return false;return true;}
-export function changedInstanceRange(previous,previousCount,data,count,stride=20){let first=0,last=count-1;const common=Math.min(previousCount,count);if(previous){while(first<common){let same=true;for(let k=0;k<stride;k++)if(previous[first*stride+k]!==data[first*stride+k]){same=false;break;}if(!same)break;first++;}while(last>=first&&last<common){let same=true;for(let k=0;k<stride;k++)if(previous[last*stride+k]!==data[last*stride+k]){same=false;break;}if(!same)break;last--;}}return {first,count:Math.max(0,last-first+1)};}
+export function createBatchRevision(stride=20){
+ let copy=null,count=-1,revision=0;
+ return {observe(data,nextCount){if(sameInstanceData(copy,count,data,nextCount,stride))return false;const n=nextCount*stride;if(!copy||copy.length<n)copy=new Float32Array(data.length);if(n===data.length)copy.set(data);else copy.set(data.subarray(0,n));count=nextCount;revision++;return true;},revision:()=>revision};
+}

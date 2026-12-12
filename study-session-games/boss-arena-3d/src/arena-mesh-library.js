@@ -1,5 +1,5 @@
 // Current interleaved GLB format. No runtime geometry authoring or legacy decoder.
-export const BASE_NAMES=Object.freeze(["helmet","chest","shoulder","greave","guardianCrown","guardianPlate","plinth","crystal","templeShaft","heroFauld","guardianMask","armorRib","ball","facet","spike","ring","floor","low_ball","low_ring","energyArc","engravedSeal","templeFiligree","crystalMount","heroEyes","heroHeadTrim","guardianEyes","guardianHorns","familiarEyes","wispEyes","heroTempleLights","heroChestTrim","heroChestEtch","guardianChestTrim","guardianPhaseTrim","mantleTrim","mantleTailTrim"]);
+export const BASE_NAMES=Object.freeze(["helmet","chest","shoulder","greave","guardianCrown","guardianPlate","plinth","crystal","templeShaft","heroFauld","guardianMask","armorRib","ball","facet","spike","ring","floor","low_ball","low_ring","energyArc","engravedSeal","templeFiligree","crystalMount","heroEyes","heroHeadTrim","guardianEyes","guardianHorns","familiarEyes","wispEyes"]);
 export const DETAIL_NAMES=Object.freeze(["helmet","chest","shoulder","greave","guardianCrown","guardianPlate","crystal"]);
 function check(ok){if(!ok)throw Error('Invalid arena model library.');}
 export function decodeMeshLibrary(buffer,names,maxBytes=512*1024){
@@ -21,10 +21,7 @@ export function decodeMeshLibrary(buffer,names,maxBytes=512*1024){
   check(pv.buffer===0&&iv.buffer===0&&pv.target===34962&&iv.target===34963&&pv.byteStride===24&&iv.byteStride===undefined&&pv.byteLength===a.count*24&&iv.byteLength===c.count*2);
   for(const x of [pv,iv])check(Number.isSafeInteger(x.byteOffset)&&x.byteOffset>=0&&x.byteOffset%4===0&&x.byteOffset+x.byteLength<=binSize);
   const vertices=new Float32Array(buffer,start+pv.byteOffset,a.count*6),indices=new Uint16Array(buffer,start+iv.byteOffset,c.count);
-  // The two consolidated guardian chest ornaments are authored in root space.
-  // Keep the original limit for every other mesh and only extend their Y bound.
-  const tall=m.name==='guardianChestTrim'||m.name==='guardianPhaseTrim';
-  for(let i=0;i<vertices.length;i+=6){for(let k=0;k<3;k++)check(Number.isFinite(vertices[i+k])&&Math.abs(vertices[i+k])<=(tall&&k===1?3.2:2));const len=Math.hypot(vertices[i+3],vertices[i+4],vertices[i+5]);check(Number.isFinite(len)&&Math.abs(len-1)<.002);}
+  for(let i=0;i<vertices.length;i+=6){for(let k=0;k<3;k++)check(Number.isFinite(vertices[i+k])&&Math.abs(vertices[i+k])<=2);const len=Math.hypot(vertices[i+3],vertices[i+4],vertices[i+5]);check(Number.isFinite(len)&&Math.abs(len-1)<.002);}
   for(const i of indices)check(i<a.count);out[m.name]={vertices,indices};
  }
  const ranges=doc.bufferViews.map(x=>[x.byteOffset,x.byteOffset+x.byteLength]).sort((a,b)=>a[0]-b[0]);for(let i=1;i<ranges.length;i++)check(ranges[i][0]>=ranges[i-1][1]);return out;

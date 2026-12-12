@@ -48,6 +48,6 @@ jobs:
             "$RUNNER_TEMP/boss-browser/node_modules/.bin/playwright" install --with-deps chromium
           fi
           mkdir -p "$RUNNER_TEMP/boss-baseline"
-          git archive fb114d3c523a7820b79924a55618cafa793d2005 study-session-games/boss-arena-3d | tar -x -C "$RUNNER_TEMP/boss-baseline"
+          git archive 7100805d46f2691701b4eabc52abaa63ebaa3bbd study-session-games/boss-arena-3d | tar -x -C "$RUNNER_TEMP/boss-baseline"
           export BOSS_BASELINE_ROOT="$RUNNER_TEMP/boss-baseline/study-session-games/boss-arena-3d"
           node tests/boss-arena-browser-smoke.mjs

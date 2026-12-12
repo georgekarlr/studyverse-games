@@ -1,4 +1,4 @@
-const closed=new Set(['helmet','chest','shoulder','greave','guardianCrown','guardianPlate','plinth','crystal','templeShaft','heroFauld','guardianMask','armorRib','ball','facet','ring','low_ball','low_ring','heroEyes','heroHeadTrim','guardianEyes','familiarEyes','wispEyes','heroTempleLights','heroChestTrim','heroChestEtch','guardianChestTrim','guardianPhaseTrim','mantleTrim','mantleTailTrim']);
+const closed=new Set(['helmet','chest','shoulder','greave','guardianCrown','guardianPlate','plinth','crystal','templeShaft','heroFauld','guardianMask','armorRib','ball','facet','ring','low_ball','low_ring','heroEyes','heroHeadTrim','guardianEyes','familiarEyes','wispEyes']);
 // Never cull ambiguous/open meshes. Confirm actual triangles agree with
 // authored normals before choosing the front-face convention.
 export function meshWinding(name,{vertices:v,indices:idx}){

@@ -13,7 +13,7 @@ export function renderHeroDetails(root,{part,detail,ascended,t,reducedMotion,cas
  for(const side of [-1,1]){
   if(detail>0){part.fixed(head,'greave',m.plate,(side===-1?56:57),.02,.72);}
  }
- if(detail>0)part.fixed(head,'heroTempleLights',m.core,50,.35,.5);
+ if(detail>0){part.fixed(head,'facet',m.core,110,.35,.5);part.fixed(head,'facet',m.core,111,.35,.5);}
  part.fixed(head,'facet',m.trim,58,.08,.8);
  if(detail>0){
   for(const side of [-1,1]){
@@ -21,8 +21,8 @@ export function renderHeroDetails(root,{part,detail,ascended,t,reducedMotion,cas
    if(detail>1){part.fixed(root,'greave',m.trim,(side===-1?61:62),.06,.70);}
   }
  }
- if(detail>0)part.fixed(root,'heroChestTrim',m.trim,50,.04,.75);
- if(detail>1)part.fixed(root,'heroChestEtch',m.core,50,.40,.55);
+ if(detail>0){part.fixed(root,'facet',m.trim,112,.04,.75);part.fixed(root,'facet',m.trim,113,.04,.75);}
+ if(detail>1){part.fixed(root,'facet',m.core,114,.40,.55);part.fixed(root,'facet',m.core,115,.40,.55);}
  if(detail>1){part.fixed(head,'engravedSeal',m.trim,63,.04,.7);for(const side of [-1,1])part.fixed(root,'templeFiligree',m.trim,(side===-1?64:65),.03,.7);}
  if(ascended){
   for(const side of [-1,1]){
@@ -43,7 +43,7 @@ export function renderGuardianPhase(root,{phase,part,t,detail,reducedMotion,phas
   part(root,'crystal',m.core,Math.cos(a)*r,3.50+(reducedMotion?0:Math.sin(a*2)*.16),Math.sin(a)*r,.13,.34,.13,a,0,0,.49,.55);
  }
  if(detail>0)for(const side of [-1,1]){part(root,'guardianPlate',m.overlay,side*.90,2.75,-.31,.29,.51,.19,0,0,side*(.23+.12*unfold),.06,.68);}
- if(detail>0)part.fixed(root,'guardianPhaseTrim',m.core,50,.48,.55);
+ if(detail>0){part.fixed(root,'facet',m.core,118,.48,.55);part.fixed(root,'facet',m.core,119,.48,.55);}
  if(phase>=3){
   part(root,'energyArc','gold',0,4.19,-.09,.79,.79,.79,0,Math.PI/2,angle,.55,.35);
   if(detail>0)for(const side of [-1,1])part.fixed(root,'guardianPlate','gold',(side===-1?66:67),.13,.65);

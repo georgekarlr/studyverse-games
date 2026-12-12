@@ -65,20 +65,21 @@ try{
     const counts={calls:0,bytes:0,draws:0,triangles:0},oldUpload=proto.bufferSubData,oldDraw=proto.drawElementsInstanced;
     proto.bufferSubData=function(target,offset,src,start=0,length=src.length-start){counts.calls++;counts.bytes+=length*src.BYTES_PER_ELEMENT;return oldUpload.apply(this,arguments);};
     proto.drawElementsInstanced=function(mode,count,type,offset,instances){counts.draws++;counts.triangles+=count*instances/3;return oldDraw.apply(this,arguments);};
-    let scene;try{scene=createScene(canvas,assets,m=>{throw Error(m)});const timings=[],p={x:0,z:3.8,heading:0},b={x:0,z:-1.8,heading:0},settings={quality:'High',eligible:false,phase:'arena',resolutionScale:1};
+    let scene;try{scene=createScene(canvas,assets,m=>{throw Error(m)});const timings=[],idleTimings=[],movingTimings=[],p={x:0,z:3.8,heading:0},b={x:0,z:-1.8,heading:0},settings={quality:'High',eligible:false,phase:'arena',resolutionScale:1};
      const world={player:p,boss:b,t:0,camera,reducedMotion:true,moving:0,bossMoving:0,gaitPhase:0,heroGaitPhase:0,guardianAction:{kind:'idle',progress:0},guardianAegis:{active:true,flash:0,progress:1},phase:2,summons:[],effects:[],victory:0};
-     for(let i=0;i<15;i++)scene.render(world,settings);
+     for(let i=0;i<60;i++)scene.render(world,settings);
      Object.assign(counts,{calls:0,bytes:0,draws:0,triangles:0});
-     for(let i=0;i<120;i++){const s=performance.now();scene.render(world,settings);timings.push(performance.now()-s);}
+     for(let i=0;i<120;i++){const s=performance.now();scene.render(world,settings);const elapsed=performance.now()-s;timings.push(elapsed);idleTimings.push(elapsed);}
      const idle={...counts};Object.assign(counts,{calls:0,bytes:0,draws:0,triangles:0});
-     for(let i=0;i<240;i++){world.t=i/60;world.reducedMotion=false;world.moving=1;world.bossMoving=.65;world.heroGaitPhase=i*.04%1;world.gaitPhase=i*.02%1;p.x=Math.sin(i*.021)*3;p.z=3+Math.cos(i*.021);b.x=Math.cos(i*.014)*1.5;b.z=-1.8+Math.sin(i*.014);p.heading=i*.013;b.heading=i*.009;world.guardianAegis.active=i%120<72;const s=performance.now();scene.render(world,settings);timings.push(performance.now()-s);}
-     const gl=canvas.getContext('webgl2');if(gl.getError()!==gl.NO_ERROR)throw Error('benchmark GL error');timings.sort((a,b)=>a-b);return {idle,moving:{...counts},p95SubmissionMs:timings[Math.ceil(timings.length*.95)-1],stats:scene.performance()};
+     for(let i=0;i<240;i++){world.t=i/60;world.reducedMotion=false;world.moving=1;world.bossMoving=.65;world.heroGaitPhase=i*.04%1;world.gaitPhase=i*.02%1;p.x=Math.sin(i*.021)*3;p.z=3+Math.cos(i*.021);b.x=Math.cos(i*.014)*1.5;b.z=-1.8+Math.sin(i*.014);p.heading=i*.013;b.heading=i*.009;world.guardianAegis.active=i%120<72;const s=performance.now();scene.render(world,settings);const elapsed=performance.now()-s;timings.push(elapsed);movingTimings.push(elapsed);}
+     const gl=canvas.getContext('webgl2');if(gl.getError()!==gl.NO_ERROR)throw Error('benchmark GL error');const p95=a=>{a.sort((x,y)=>x-y);return a[Math.ceil(a.length*.95)-1]};return {idle,moving:{...counts},p95SubmissionMs:p95(timings),idleP95Ms:p95(idleTimings),movingP95Ms:p95(movingTimings),stats:scene.performance()};
     }finally{scene?.dispose();assets.dispose();canvas.remove();proto.bufferSubData=oldUpload;proto.drawElementsInstanced=oldDraw;}
    }
-   return {before:await run('/baseline'),after:await run('')};
+   const before=await run('/baseline'),after=await run(''),afterRepeat=await run(''),beforeRepeat=await run('/baseline');return {before,after,beforeRepeat,afterRepeat};
   });
   assert.equal(benchmark.after.idle.calls,0,'unchanged scene still uploads instances');
-  assert.ok(benchmark.after.moving.bytes<benchmark.before.moving.bytes,'moving upload bytes did not improve');
+  assert.ok(benchmark.after.moving.draws<benchmark.before.moving.draws,'moving draw count did not improve');
+  assert.equal(benchmark.after.moving.triangles,benchmark.before.moving.triangles,'unexpected geometry workload change');
   console.log('Boss Arena before/after benchmark:',JSON.stringify(benchmark));
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
