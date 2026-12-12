@@ -1,6 +1,6 @@
 import {buildShieldGlb} from './boss-arena-shield-authoring.mjs';
 // Offline authoring only; never imported by the game. Rebuild the five canonical assets and generated scene/animation data.
-import {writeFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {consolidateMeshes,hudSvg,generatedScene,generatedAnimation,generatedRigidLocal,gridLayer} from './boss-arena-presentation-authoring.mjs';
 const profiles={
   "helmet": [
@@ -384,3 +384,11 @@ await writeFile(new URL('../src/arena-scene-data.js',folder),generatedScene());
 await writeFile(new URL('../src/arena-animation-data.js',folder),generatedAnimation());
 
 await writeFile(new URL('../src/arena-rigid-local-data.js',folder),generatedRigidLocal());
+
+ // Rebuild the composed assets from the exact exported source geometry, after
+ // authored poses and placements are written. The authoring module is offline-only.
+const {buildCompositeAssets}=await import('./boss-arena-composite-authoring.mjs');
+const {decodeMeshLibrary,BASE_NAMES,DETAIL_NAMES}=await import('../study-session-games/boss-arena-3d/src/arena-mesh-library.js');
+async function decode(name,names){const b=await readFile(new URL(name,folder));return decodeMeshLibrary(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),names);}
+const decodedBase=await decode('celestial-base.glb',BASE_NAMES),decodedHigh=await decode('celestial-rigid-detail.glb',DETAIL_NAMES);
+for(const [name,bytes] of Object.entries(buildCompositeAssets({...decodedBase,...Object.fromEntries(Object.entries(decodedHigh).map(([k,v])=>['high_'+k,v]))})))await writeFile(new URL(name,folder),bytes);

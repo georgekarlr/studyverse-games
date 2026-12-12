@@ -5,8 +5,11 @@ import {createCameraAnchor} from './arena-ux.js';
 import {cameraPlacement,createCameraFraming} from './arena-camera.js';
 import {createPoseBlend,getVisualBudget,renderSize} from './arena-art.js';
 import {renderFamiliar} from './arena-familiar-models.js';
-import {createArenaEnvironment} from './arena-environment.js';
+import {groupArenaEnvironment} from './arena-environment.js';
 import {createCharacterRenderer} from './arena-characters.js';
+import {renderCastFocus} from './arena-celestial-visuals.js';
+import {createCompositeRenderer} from './arena-composite-renderer.js';
+import {actorVariant,castVariant,familiarAsset} from './arena-composite-format.js';
 import {renderRadiance} from './arena-radiance.js';
 import {createInstanceBatches} from './arena-instance-batches.js';
 import {createGpuScope,assertGpuUpload} from './arena-gpu-scope.js';
@@ -92,16 +95,18 @@ function createRenderer(canvas,assets){
   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
   let eye=[0,4,9],vp,quality='High',lastTime=0,resizeCount=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(),framing=createCameraFraming();let budget=getVisualBudget(quality);
   function draw(shape,base,color,glow=0,metal=.2,ground=0){const level=actorLod,name=instances.resolve(shape,level),r=transformedSphereRadius(base,radii.get(name)||2);if(!frustum.visibleSphere(base[12],base[13],base[14],r)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground);}
-  function part(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){draw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
-  part.fixed=(parent,shape,color,index,glow=0,metal=.2)=>draw(shape,index===50?parent:multiplyFixed(parent,RIGID_LOCAL[index],RIGID_DIAGONAL[index]),color,glow,metal);
-  // Group static scenery into stable sectors or complete obstruction groups.
-  // Visibility changes update instance lists, never duplicate vertex geometry.
-  const groups=new Map(),occluded=new WeakMap(),visibilityKey=createRenderKey(11),visibleGroups=[];let hiddenProps=0;
-  createArenaEnvironment().forEach((prop,index)=>{
-   const c={...prop,index},x=c.m[12],z=c.m[14],sector=Math.hypot(x,z)<2?'center':Math.floor((Math.atan2(z,x)+Math.PI)*2/Math.PI);
-   const key=c.obstruction||sector;let g=groups.get(key);if(!g){g={obstruction:c.obstruction,props:[]};groups.set(key,g);}g.props.push(c);
-  });
-  const boundsCache=new Map();for(const g of groups.values())g.bounds=sceneryBounds(g.props,geometry,boundsCache);instances.prepareStatic([...groups.values()]);
+  const composite=createCompositeRenderer(gl,scope,assets.composites,program,FRAGMENT,metrics,draw);
+  function visualDraw(shape,base,color,glow=0,metal=.2,ground=0){if(!composite?.record(shape,base,color,-1,glow,metal,ground))draw(shape,base,color,glow,metal,ground);}
+  function legacyPart(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){draw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
+  legacyPart.fixed=(parent,shape,color,index,glow=0,metal=.2)=>draw(shape,index===50?parent:multiplyFixed(parent,RIGID_LOCAL[index],RIGID_DIAGONAL[index]),color,glow,metal);
+  function part(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){visualDraw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
+  part.fixed=(parent,shape,color,index,glow=0,metal=.2)=>{if(!composite?.record(shape,parent,color,index,glow,metal))legacyPart.fixed(parent,shape,color,index,glow,metal);};
+  part.effect=legacyPart;
+  function compose(kind,key,run,visible=true){if(composite)composite.capture(kind,key,run,visible);else run();}
+  part.castFocus=(parent,swing,cast,color,options)=>compose('effects','cast:'+castVariant(actorLod,options.detail,options.reducedMotion),()=>renderCastFocus(parent,swing,cast,color,{...options,part}));
+  const groups=groupArenaEnvironment(),occluded=new WeakMap(),visibilityKey=createRenderKey(11),visibleGroups=[];let hiddenProps=0;
+  const boundsCache=new Map();for(const g of groups)g.bounds=sceneryBounds(g.props,geometry,boundsCache);
+  const composedEnvironment=composite?.configureEnvironment(groups.length);if(!composedEnvironment)instances.prepareStatic(groups);
   const {hero,guardian}=createCharacterRenderer({draw,part,getBudget:()=>actorBudget||budget});
   function captureOpaque(renderGroup,level='base'){
    actorLod=level;actorBudget=level==='low'?{...budget,detail:0}:null;
@@ -113,7 +118,7 @@ function createRenderer(canvas,assets){
   function render(world,settings){
     quality=settings.quality;budget=getVisualBudget(quality);
     const size=viewportSize.read(),{w,h}=renderSize(size.width,size.height,size.dpr,quality,settings.resolutionScale,limits);
-    let visibilityMs=0,assemblyMs=0,submissionMs=0,shieldShells=0,shieldFallbacks=0;metrics.begin();instances.begin();beginMatrixFrame();try{
+    let visibilityMs=0,assemblyMs=0,submissionMs=0,shieldShells=0,shieldFallbacks=0;metrics.begin();instances.begin();composite?.begin();beginMatrixFrame();try{
     syncDetail(quality==='High'||quality==='Ultra');detailMap.setEnabled(quality==='High'||quality==='Ultra');
     const visualDt=Number.isFinite(world.presentationDt)?world.presentationDt:world.t-lastTime;world=poses.update(world,visualDt);
     // One logical resize per selected target; do not assign unchanged dimensions.
@@ -127,29 +132,29 @@ function createRenderer(canvas,assets){
     gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform1f(uniforms.gridReady,detailMap.ready()?1:0);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);
     const visibilityStarted=performance.now();const viewEye={x:eye[0],z:eye[2]},sameVisibility=visibilityKey.matches(eye[0],eye[1],eye[2],target.x,target.z,player.x,player.z,boss.x,boss.z,w/h,camera.mode==='guardian'?1:0);
     if(!sameVisibility){visibleGroups.length=0;hiddenProps=0;
-    for(const group of groups.values()){
+    for(const group of groups){
      if(!frustum.visible(group.bounds)){hiddenProps+=group.props.length;continue;}
      const o=group.obstruction;
      if(o){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);if(hide){hiddenProps+=group.props.length;continue;}}
      visibleGroups.push(group);
-    }}metrics.cull(hiddenProps);instances.setStaticGroups(visibleGroups,budget.detail);
+    }}metrics.cull(hiddenProps);if(composedEnvironment)composite.setEnvironment(visibleGroups,budget.detail);else instances.setStaticGroups(visibleGroups,budget.detail);
     visibilityMs=performance.now()-visibilityStarted;const assemblyStarted=performance.now();
     activeKeys.clear();activeKeys.add('hero');activeKeys.add('guardian');for(const f of world.summons||[])activeKeys.add(f.id??f);lod.begin(activeKeys);
     const guardianLod=lod.choose('guardian',boss,eye,h,quality,4.2),heroLod=lod.choose('hero',player,eye,h,quality,2.2);
-    captureOpaque(()=>guardian(boss,t,!settings.eligible,world),guardianLod);
-    captureOpaque(()=>hero(player,t,world),heroLod);
+    captureOpaque(()=>compose('guardian',actorVariant(guardianLod,guardianLod==='low'?0:budget.detail,Math.max(1,Math.min(3,world.phase||1))),()=>guardian(boss,t,!settings.eligible,world),frustum.visibleSphere(boss.x,2.2,boss.z,4.5)),guardianLod);
+    captureOpaque(()=>compose('hero',actorVariant(heroLod,heroLod==='low'?0:budget.detail,world.awaken>0?1:0),()=>hero(player,t,world),frustum.visibleSphere(player.x,1.2,player.z,3.2)),heroLod);
     const ga=world.guardianAction,magicColor=world.phase===3?'gold':world.phase===2?'violet':[1,.38,.08],magicAccent=world.phase===3?'ivory':world.phase===2?'ice':[1,.85,.30];
     const aegis=world.guardianAegis,showAegis=Boolean(aegis)&&settings.phase!=='victory';
     captureOpaque(()=>{
     if(ga?.kind==='orb_warning'){draw('ball',transform(boss.x+Math.sin(boss.heading)*1.05,2.6,boss.z+Math.cos(boss.heading)*1.05,.22+ga.progress*.22,.32,.22+ga.progress*.22),magicColor,1.25);
       if(ga.target)draw('facet',transform(ga.target.x,1.9,ga.target.z,.12,.22,.12),ga.locked?[1,.32,.08]:[1,.75,.24],1.1);
     }
-    for(const p of world.projectiles||[]){draw('ball',transform(p.x,1.15,p.z,.38,.38,.38),magicColor,1.25);draw('ball',transform(p.x,1.15,p.z,.19,.19,.19),magicAccent,1.4);}
+    const projectiles=world.projectiles||[];for(const projectile of projectiles){const run=()=>{visualDraw('ball',transform(projectile.x,1.15,projectile.z,.38,.38,.38),magicColor,1.25);visualDraw('ball',transform(projectile.x,1.15,projectile.z,.19,.19,.19),magicAccent,1.4);};if(projectiles.length===1)compose('effects','orb',run,frustum.visibleSphere(projectile.x,1.15,projectile.z,1));else run();}
     if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const brightness=ga.kind==='smash_warning'?.6+ga.progress:1.5*(1-ga.progress);for(const side of [-1,1])draw('facet',transform(boss.x+side*1.1*Math.cos(boss.heading),2.55,boss.z-side*1.1*Math.sin(boss.heading),.24,.32,.24),magicColor,brightness);}
     // Charging crystals remain above the guardian, never on the floor.
-    if(showAegis&&!aegis.active){const count=world.reducedMotion?2:3;for(let i=0;i<count;i++){const a=i*2*Math.PI/count+(world.reducedMotion?0:t*.65),r=1.05-.32*aegis.progress;draw('crystal',transform(boss.x+Math.cos(a)*r,4.25,boss.z+Math.sin(a)*r,.10,.17+.14*aegis.progress,.10,a),'ivory',.20+.45*aegis.progress);}}
+    if(showAegis&&!aegis.active){const count=world.reducedMotion?2:3;compose('effects','recharge:'+count,()=>{for(let i=0;i<count;i++){const a=i*2*Math.PI/count+(world.reducedMotion?0:t*.65),r=1.05-.32*aegis.progress;visualDraw('crystal',transform(boss.x+Math.cos(a)*r,4.25,boss.z+Math.sin(a)*r,.10,.17+.14*aegis.progress,.10,a),'ivory',.20+.45*aegis.progress);}},frustum.visibleSphere(boss.x,4.25,boss.z,1.5));}
     });
-    for(const f of world.summons||[]){const level=lod.choose(f.id??f,f,eye,h,quality,1.8);captureOpaque(()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:level==='low'?0:budget.detail}),level);}
+    for(const f of world.summons||[]){const level=lod.choose(f.id??f,f,eye,h,quality,1.8);captureOpaque(()=>compose(familiarAsset(f),actorVariant(level,level==='low'?0:budget.detail),()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:level==='low'?0:budget.detail}),frustum.visibleSphere(f.x,1.2,f.z,2.6)),level);}
     captureOpaque(()=>{
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),w.id==='convergence'?'gold':'purple',1.2);}
     renderRadiance({world,draw,detail:budget.detail});
@@ -157,9 +162,9 @@ function createRenderer(canvas,assets){
     if(!world.reducedMotion)renderParticles(t,budget.particles);
     const shield=shieldPlan.select({player,boss,guardianAegis:aegis,barrier:world.barrier,blockedFlash:world.blockedFlash,showGuardian:showAegis,t,reducedMotion:world.reducedMotion,quality,resolutionScale:settings.resolutionScale,available:Boolean(shieldRenderer),eye,width:w,height:h});
     shieldShells=shield.shells.length;shieldFallbacks=shield.arcs.length;renderOpaqueShieldArcs(shield.arcs,draw,transform);
-    assemblyMs=performance.now()-assemblyStarted;const submissionStarted=performance.now();instances.renderOpaque();shieldRenderer?.render(shield.shells,vp,eye,instances.restoreWinding);submissionMs=performance.now()-submissionStarted;
+    assemblyMs=performance.now()-assemblyStarted;const submissionStarted=performance.now();instances.renderOpaque();composite?.render({vp,eye,player,boss,budget,detailMap,restoreWinding:instances.restoreWinding});shieldRenderer?.render(shield.shells,vp,eye,instances.restoreWinding);submissionMs=performance.now()-submissionStarted;
 
-    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,assemblyMs,submissionMs,...instances.stats(),shieldShells,shieldFallbacks,shieldAvailable:Boolean(shieldRenderer),shieldMeshBytes:shieldRenderer?.meshBytes??0,materialBytes:detailMap.residentBytes()+(shieldRenderer?.textureBytes??0),detailEnabled:Boolean(resident)});}
+    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,assemblyMs,submissionMs,...instances.stats(),...composite?.stats(),shieldShells,shieldFallbacks,shieldAvailable:Boolean(shieldRenderer),shieldMeshBytes:shieldRenderer?.meshBytes??0,materialBytes:detailMap.residentBytes()+(shieldRenderer?.textureBytes??0),detailEnabled:Boolean(resident)});}
   }
   let closed=false;
   return {render,setGpuTiming:metrics.setEnabled,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;viewportSize?.dispose();metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};
@@ -180,6 +185,6 @@ export function createScene(canvas,assets,onLost,onContext=()=>{}){
   if(lost||disposed||!renderer)return;
   renderer.render(world,settings);
   const now=performance.now(),stats=renderer.performance();
-  if(stats&&now-lastReport>=1000){lastReport=now;reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics:{reportedGpuBytes:Math.max(0,stats.instanceBytes+stats.meshBytes+stats.materialBytes+(stats.shieldMeshBytes??0))}});}
+  if(stats&&now-lastReport>=1000){lastReport=now;reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics:{reportedGpuBytes:Math.max(0,stats.instanceBytes+stats.meshBytes+stats.materialBytes+(stats.shieldMeshBytes??0)+(stats.compositeGeometryBytes??0)+(stats.compositePaletteBytes??0))}});}
  },dispose(){if(disposed)return;disposed=true;recovery.dispose();renderer?.dispose({lost});renderer=null;}};
 }
