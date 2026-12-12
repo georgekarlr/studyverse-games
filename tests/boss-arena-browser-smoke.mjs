@@ -27,12 +27,16 @@ try{
    check(!container.querySelector('.ba-loading'),'loading unfinished');check(!container.textContent.includes('Arena unavailable'),'arena failed to load');
    const canvas=container.querySelector('canvas'),gl=canvas.getContext('webgl2');check(gl&&!gl.getContextAttributes().antialias,'MSAA not disabled');
    const menu=container.querySelector('[data-control="menu"]');check(menu&&!menu.disabled,'menu unavailable');
-   canvas.focus();canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'w',code:'KeyW',bubbles:true}));await wait(400);
-   const at=performance.now();while(performance.now()-at<150){}await wait(400);canvas.dispatchEvent(new KeyboardEvent('keyup',{key:'w',code:'KeyW',bubbles:true}));
+   async function waitForDraws(n){const target=counters.clear+n;for(let i=0;i<300&&counters.clear<target;i++)await wait(20);check(counters.clear>=target,'render callbacks did not advance');}
+   canvas.focus();canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'w',code:'KeyW',bubbles:true}));await waitForDraws(4);
+   // Run the block inside a browser animation callback, then require actual
+   // game draws on subsequent callbacks before reading the rolling report.
+   await new Promise(resolve=>requestAnimationFrame(()=>{const at=performance.now();while(performance.now()-at<180){}resolve();}));await waitForDraws(4);
+   canvas.dispatchEvent(new KeyboardEvent('keyup',{key:'w',code:'KeyW',bubbles:true}));
    menu.click();check(![...container.querySelectorAll('.ba-menu-tab')].some(x=>x.textContent==='Sound'),'sound settings remain');
    const display=[...container.querySelectorAll('.ba-menu-tab')].find(x=>x.textContent==='Display');display.click();
    const report=container.textContent;check(report.includes('callback gap')&&report.includes('simulation backlog'),'telemetry missing');
-   const long=report.match(/(\d+) frames ≥50 ms/);check(long&&Number(long[1])>=1,'injected stall not detected');
+   const long=report.match(/(\d+) frames ≥50 ms/);check(long&&Number(long[1])>=1,'injected stall not detected: '+report.slice(report.indexOf('Recent active frames'),report.indexOf('Recent active frames')+300));
    const q=container.querySelector('select[aria-label="Graphics quality"]'),toggle=[...container.querySelectorAll('label')].find(x=>x.textContent.includes('GPU timing diagnostics'))?.querySelector('input');check(q.value==='High'&&![...q.options].some(o=>o.value==='Low')&&toggle&&!toggle.checked,'unexpected default');
    const overlay=container.querySelector('.ba-overlay'),root=container.querySelector('.ba-root'),initialWidth=canvas.width,initialHeight=canvas.height,initialClear=counters.clear;
    const checkbox=name=>[...container.querySelectorAll('label')].find(x=>x.textContent.includes(name))?.querySelector('input');
