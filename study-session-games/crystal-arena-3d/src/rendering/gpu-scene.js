@@ -155,7 +155,8 @@ function backend(gl,assets,staticCommands,layout){
  return {draw,dispose,updateLayout(commands,next){staticCommands=commands;light=lightMatrix(next.radius);staticKey='';shadowFrame=-Infinity;}};
  }catch(e){dispose();throw e;}
 }
-export async function createGpuScene({canvas,labels,layout,assets,signal,onAvailability,camera=createArenaCamera(),quality=createGraphicsQuality()}){
+export async function createGpuScene({canvas,labels,layout,assets,signal,onAvailability,camera,quality}){
+ camera=camera||createArenaCamera();quality=quality||createGraphicsQuality();
  let gl;try{gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true,powerPreference:'high-performance'});}catch{}if(!gl){reportGraphicsDiagnostic({code:'capability_unsupported',stage:'init',severity:'error',rendererKind:'webgl2',rendererSupport:'unsupported'});fail('webgl');}
  if(gl.isContextLost())fail('context');if(signal.aborted)fail('cancelled');
  let staticCommands=createTemple(layout);const nodes=new Map(),coreLabelKey=Symbol('core-label'),startLabelKey=Symbol('start-label'),towerLabelKey=Symbol('tower-label'),crystalPresentation=createCrystalPresentation(assets.meshes),presentation=createAssetPresentation(assets.meshes);let engine=null,closed=false,reported=false,unavailable=false,lastReport=-Infinity;

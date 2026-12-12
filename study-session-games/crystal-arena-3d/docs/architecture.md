@@ -14,3 +14,5 @@ node --experimental-default-type=module --test study-session-games/crystal-arena
 ```
 
 The tests verify data and simulation invariants. The actual StudyVerse module compiler, mobile touch/visual presentation, real WebGL 2 startup/context restore, full session execution and device performance must be tested in the application. Mock/structural tests are not a substitute.
+
+Verification hardening: pending requests are superseded by host navigation, stale modal submissions are rejected against the displayed revision, and final-state hazard indicators are disabled. Host compiler defaults are assigned in the function body to avoid named import rewriting limitations.

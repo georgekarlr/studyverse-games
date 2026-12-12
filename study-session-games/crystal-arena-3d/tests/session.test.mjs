@@ -40,3 +40,9 @@ test('host-authoritative eligibility and revision-bound acknowledgment',()=>{
 test('authored assets decode and match committed bytes',()=>{
  for(const a of buildSessionAssets()){assert.deepEqual(a.desc,OBJECTS[a.name]);const decoded=decodeObject(a.buffer,a.desc);assert(decoded.vertices.length>0);assert.deepEqual(new Uint8Array(a.buffer),new Uint8Array(readFileSync(new URL('../'+a.path,import.meta.url))));}
 });
+
+test('navigation supersedes a pending response and stale modal revisions cannot submit',()=>{
+ let current={index:0,total:2,revision:3,item:fixture('multiple_choice'),answer:null,editing:false,remainingSeconds:null},calls=0,failures=0;
+ const ctx={getState:()=>current,submit:()=>{calls++;return true;},next:()=>true,requestFinish:()=>true,requestExit:()=>true};
+ const requests=createSessionRequests(ctx,{onPending(){},onState(){},onFailure(){failures++;},timeout:1000});requests.receive(current);const old=current;assert(requests.issue('submit',{kind:'single_choice',choiceId:'item-0'},old));current={...current,index:1,revision:4};requests.receive(current);assert.equal(requests.pending(),null);assert(!requests.issue('submit',{kind:'single_choice',choiceId:'item-0'},old));assert.equal(calls,1);assert.equal(failures,0);assert(requests.issue('submit',{kind:'single_choice',choiceId:'item-0'},current));requests.dispose();
+});

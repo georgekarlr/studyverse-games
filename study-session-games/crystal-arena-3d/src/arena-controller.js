@@ -5,7 +5,7 @@ export function createArenaController({state,draw,onFrame,onDisconnect,root}){
  function resetClock(){last=null;accumulator=0;previous=current=null;}
  function loop(now){
   frame=0;if(closed)return;if(!root.isConnected){onDisconnect();return;}
-  const active=(state.active()||state.phase()==='complete'&&!state.view().paused)&&!document.hidden;
+  const active=(state.active()||state.phase()==='complete'&&!state.paused)&&!document.hidden;
   if(active){const raw=last===null?0:Math.max(0,(now-last)/1000),delta=Math.min(.1,raw);discarded+=Math.max(0,raw-delta)*1000;last=now;accumulator+=delta;while(accumulator>=step){previous=current||state.view();state.step(step);current=state.view();accumulator-=step;}}
   else resetClock();
   const key=[state.phase(),state.active(),state.crystals.revision(),state.revision(),state.player.x,state.player.z,root.clientWidth,root.clientHeight,window.devicePixelRatio].join('|');
