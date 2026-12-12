@@ -10,6 +10,8 @@ Use the Study Session game IDE with the Vanilla framework. Import the complete `
 
 Move with WASD, arrows or the joystick. Approach a passive lettered golem and use Attack (R) five times to collect its crystal. You carry one at a time. Use Interact (F) near a holder to deposit, retrieve, or swap. Tap/click a nearby world label to select a target manually. Dash (Shift) and Blink (1/E) retain their original movement and cooldowns. Tap the small carried-crystal letter square and confirm Return to reform only its original golem. No full-width return panel.
 
+The touch joystick stays at the bottom left. The four circular action buttons have fixed, separate positions at the bottom right: Dash and Blink on the upper row, Attack and Interact on the lower row. The same arrangement is used for Compact, Standard and Large control sizes; short screens use compact controls. The question, information, settings and carried-crystal controls wrap as needed, and session progress stays beneath them. The status message and interaction hint have their own space. Keyboard bindings and gameplay rules are unchanged.
+
 | Question | Goal |
 |---|---|
 | Multiple Choice | Fill the single answer holder with your choice |

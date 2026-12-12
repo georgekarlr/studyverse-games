@@ -57,3 +57,17 @@ test('session import folder contains only supported runtime source and registere
  function check(dir,allowed){for(const entry of readdirSync(dir,{withFileTypes:true})){const child=new URL(entry.name+(entry.isDirectory()?'/':''),dir);if(entry.isDirectory())check(child,allowed);else assert(allowed.test(entry.name),'Unsupported import extension: '+entry.name);}}
  check(new URL('src/',root),/\.(js|css|json)$/i);check(new URL('assets/',root),/\.(bin|svg)$/i);
 });
+
+
+test('session actions use four exclusive grid areas and the responsive layout is loaded last',()=>{
+ const root=new URL('../study-session-games/crystal-arena-3d/',import.meta.url);
+ const css=readFileSync(new URL('src/styles/controls-layout.css',root),'utf8');
+ const hud=readFileSync(new URL('src/styles/hud.css',root),'utf8');
+ const main=readFileSync(new URL('src/main.js',root),'utf8');
+ const markup=readFileSync(new URL('src/ui/session-markup.js',root),'utf8');
+ assert(css.includes('grid-template-areas:"dash blink" "attack interact"'));
+ for(const action of ['dash','blink','attack','interact']){assert(css.includes('[data-ui='+action+']{grid-area:'+action+'}'));}
+ assert(!hud.includes('grid-column:1 / -1'));
+ assert(main.indexOf('./styles/controls-layout.css')>main.indexOf('./styles/hud.css'));
+ assert(markup.includes('ca-top-hud')&&markup.includes('ca-study-stack')&&markup.includes('ca-bottom-hud'));
+});

@@ -1,5 +1,6 @@
 import './styles/base.css';
 import './styles/hud.css';
+import './styles/controls-layout.css';
 import {reportGraphicsDiagnostic} from 'studyverse/sdk';
 import {safeArenaMessage} from './arena-errors.js';
 import {createArenaState} from './arena-state.js';
