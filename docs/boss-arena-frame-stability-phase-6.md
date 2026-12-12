@@ -8,7 +8,8 @@ Preserve High default, no Low/audio, packaged assets, paused settings transition
 | --- | --- | --- |
 | Seven rigid ornaments | Separate consolidated mesh types | Existing facet batches, baked per-side local transforms |
 | Changed data | Last-slot comparison plus dirty-range scan/copy for rotating slot | Single exact CPU revision with ownership-swapped scratch buffers; changed records uploaded together |
-| Immutable groups | Per-batch copies and repeated dirty comparisons | Group identity revision; upload full visible list only when membership changes |
+| Immutable groups | Per-frame group reconstruction and dirty comparisons | Group identity revision; rebuild only when membership or tier changes |
+| Opaque instances | 80 bytes including unused opacity and padding | 72 bytes with identical used values |
 | Draw state | Interleaved winding changes | Group opaque draws by validated winding; retain two-sided fallback |
 | Stats | Traverse all resident buffers each frame | Incremental resource totals |
 | Scenery | Re-evaluate visibility every frame | Exact camera/actor input key, invalidates on any change |

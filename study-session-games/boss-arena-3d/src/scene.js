@@ -28,10 +28,11 @@ layout(location=2) in vec4 inst0;
 layout(location=3) in vec4 inst1;
 layout(location=4) in vec4 inst2;
 layout(location=5) in vec4 instColor;
-layout(location=6) in vec4 instParams;
+layout(location=6) in vec2 instParams;
 uniform mat4 vp;
 out vec3 world,n,local;
-flat out vec4 colorGlow,params;
+flat out vec4 colorGlow;
+flat out vec2 params;
 void main(){
  vec3 a=inst0.xyz,b=inst1.xyz,c=inst2.xyz;
  world=a*pos.x+b*pos.y+c*pos.z+vec3(inst0.w,inst1.w,inst2.w);
@@ -42,7 +43,8 @@ void main(){
 const FRAGMENT=`#version 300 es
 precision highp float;
 in vec3 world,n,local;
-flat in vec4 colorGlow,params;
+flat in vec4 colorGlow;
+flat in vec2 params;
 uniform vec3 eye;
 uniform highp sampler2DArray detailMap;
 uniform float detailStrength,lightingQuality,gridReady;
@@ -87,7 +89,7 @@ function createRenderer(canvas,assets){
   function syncDetail(wanted){resident=wanted;}
   gl.enable(gl.DEPTH_TEST);
   let eye=[0,4,9],vp,quality='High',lastTime=0,resizeCount=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(),framing=createCameraFraming();let budget=getVisualBudget(quality);
-  function draw(shape,base,color,glow=0,metal=.2,ground=0,opacity=1){const level=actorLod,name=instances.resolve(shape,level),r=transformedSphereRadius(base,radii.get(name)||2);if(!frustum.visibleSphere(base[12],base[13],base[14],r)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground,opacity);}
+  function draw(shape,base,color,glow=0,metal=.2,ground=0){const level=actorLod,name=instances.resolve(shape,level),r=transformedSphereRadius(base,radii.get(name)||2);if(!frustum.visibleSphere(base[12],base[13],base[14],r)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground);}
   function part(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){draw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
   part.fixed=(parent,shape,color,index,glow=0,metal=.2)=>draw(shape,index===50?parent:multiplyFixed(parent,RIGID_LOCAL[index],RIGID_DIAGONAL[index]),color,glow,metal);
   // Group static scenery into stable sectors or complete obstruction groups.
@@ -128,7 +130,7 @@ function createRenderer(canvas,assets){
      const o=group.obstruction;
      if(o){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);if(hide){hiddenProps+=group.props.length;continue;}}
      visibleGroups.push(group);
-    }}metrics.cull(hiddenProps);for(const group of visibleGroups)instances.includeStatic(group,budget.detail,false);
+    }}metrics.cull(hiddenProps);instances.setStaticGroups(visibleGroups,budget.detail);
     visibilityMs=performance.now()-visibilityStarted;const assemblyStarted=performance.now();
     activeKeys.clear();activeKeys.add('hero');activeKeys.add('guardian');for(const f of world.summons||[])activeKeys.add(f.id??f);lod.begin(activeKeys);
     const guardianLod=lod.choose('guardian',boss,eye,h,quality,4.2),heroLod=lod.choose('hero',player,eye,h,quality,2.2);

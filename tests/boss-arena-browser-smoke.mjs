@@ -80,6 +80,7 @@ try{
   assert.equal(benchmark.after.idle.calls,0,'unchanged scene still uploads instances');
   assert.ok(benchmark.after.moving.draws<benchmark.before.moving.draws,'moving draw count did not improve');
   assert.equal(benchmark.after.moving.triangles,benchmark.before.moving.triangles,'unexpected geometry workload change');
+  assert.ok(benchmark.after.moving.bytes<benchmark.before.moving.bytes,'moving upload bytes did not improve');
   console.log('Boss Arena before/after benchmark:',JSON.stringify(benchmark));
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
