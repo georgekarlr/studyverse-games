@@ -21,7 +21,7 @@
 .ba-root .ba-controls{position:absolute;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));display:flex;align-items:flex-end;justify-content:space-between;gap:8px;pointer-events:none}
 .ba-left-dock{display:grid;justify-items:start;gap:7px;min-width:0;pointer-events:none}
 .ba-root .ba-left-dock .ba-settings{position:static;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:4px;max-width:100%;pointer-events:none}
-.ba-root .ba-stick{width:clamp(82px,17cqw,128px);border:1px solid #9ab8d8a0;background:radial-gradient(circle,#263f5a82 0%,#0b182785 65%,#0b1827b5 100%);box-shadow:inset 0 0 0 6px #ffffff08,0 3px 12px #02061755;pointer-events:auto}
+.ba-root .ba-stick{border:1px solid #9ab8d8a0;background:radial-gradient(circle,#263f5a82 0%,#0b182785 65%,#0b1827b5 100%);box-shadow:inset 0 0 0 6px #ffffff08,0 3px 12px #02061755;pointer-events:auto}
 .ba-root .ba-thumb{border:1px solid #b5cdefb0;background:radial-gradient(circle at 35% 25%,#a0c8ecbb,#365677c9);box-shadow:0 2px 7px #0007}
 .ba-ux-dock{display:grid;justify-items:end;gap:6px;min-width:0;pointer-events:none;flex:none}
 .ba-root .ba-ux-dock .ba-actions{display:flex;justify-content:flex-end;gap:5px;pointer-events:none;width:auto}
@@ -73,11 +73,10 @@
 .ba-info-guide{display:grid;gap:10px;font-size:13px;color:#dce7f6}.ba-info-section{display:grid;gap:7px;padding:10px 12px;background:#0e1c30;border:1px solid #89a7ca38;border-radius:10px}.ba-info-section h3{margin:0;font-size:14px;color:#f5f7ff}.ba-info-section p{margin:0;line-height:1.45}.ba-info-legend{display:flex;align-items:center;gap:8px}.ba-info-swatch{width:26px;height:5px;border-radius:6px;background:#70cfa1;flex:none}.ba-info-swatch.guardian{background:#d08eea}.ba-info-swatch.completion{background:#f5d486}.ba-info-skill{display:grid;grid-template-columns:38px minmax(0,1fr);gap:9px;align-items:center;padding:5px 0}.ba-info-icon{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#a7d6f7;background:#203651;border:1px solid #789bb9}.ba-info-icon .ba-icon{width:22px;height:22px}.ba-info-skill strong{display:block;margin-bottom:2px}
 @container arena (max-width:480px){
  .ba-root .ba-controls{gap:5px;left:6px;right:6px;bottom:max(8px,env(safe-area-inset-bottom,0px))}
- .ba-left-dock{width:92px}.ba-root .ba-left-dock .ba-settings{display:grid;grid-template-columns:repeat(2,44px);gap:4px}
+ .ba-root .ba-left-dock .ba-settings{display:grid;grid-template-columns:repeat(2,44px);gap:4px}
  .ba-root .ba-ux-hud{left:7px;right:7px}
 }
 @container arena (min-width:481px) and (max-height:470px){
- .ba-root .ba-stick{width:84px}
  .ba-root .ba-left-dock .ba-settings{flex-wrap:nowrap}
  .ba-root .ba-skill-bar{--skill-base:clamp(50px,14cqh,66px);--primary-size:clamp(58px,17cqh,76px)}
 }
@@ -239,15 +238,27 @@
 .ba-root .ba-hud-right .ba-settings button{width:44px;height:44px;border-radius:9px;pointer-events:auto;background:#172536ed;border-color:#a9956f}
 .ba-root .ba-event-cue,.ba-root.ba-detailed-hud .ba-event-cue{position:static;transform:none;max-width:100%;width:auto;padding:4px 6px;margin:0;border-radius:6px;font-size:10px;line-height:1.25;text-align:left;background:#152536ee;overflow-wrap:anywhere;pointer-events:none}
 .ba-root.ba-detailed-hud .ba-hud-right{width:clamp(138px,36cqw,205px)}
-.ba-root .ba-stick{width:clamp(78px,17cqw,112px)}
 .ba-root .ba-skill-bar{--skill-base:clamp(44px,7.6cqw,64px);--primary-size:clamp(58px,9cqw,78px);--orb-gap:4px}
 .ba-root .ba-overlay{background:#07101ac9;backdrop-filter:none;-webkit-backdrop-filter:none}
 .ba-root .ba-panel.ba-world-panel{background:#142332;max-width:520px;border-radius:12px}
 .ba-root .ba-keyboard-hint{display:none}
 @container arena (max-width:340px){.ba-root .ba-hud-right{width:138px}.ba-root .ba-hud-left{width:100px}.ba-root .ba-hud-right .ba-settings{gap:2px}.ba-root .ba-event-cue{font-size:9px}}
-@container arena (max-height:360px){.ba-root .ba-stick{width:78px}.ba-root .ba-skill-bar{--skill-base:44px;--primary-size:58px}}
+@container arena (max-height:360px){.ba-root .ba-skill-bar{--skill-base:44px;--primary-size:58px}}
 
 /* The menu now lives outside the lower controller dock. Preserve host safe areas. */
 .ba-root .ba-controls{left:calc(max(env(safe-area-inset-left,0px),var(--studyverse-safe-left,0px)) + 6px);right:calc(max(env(safe-area-inset-right,0px),var(--studyverse-safe-right,0px)) + 6px);bottom:calc(max(env(safe-area-inset-bottom,0px),var(--studyverse-safe-bottom,0px)) + 6px)}
 .ba-root .ba-hud-right .ba-settings{flex-wrap:wrap}
 .ba-root .ba-hud-right .ba-settings button:disabled{pointer-events:none}
+
+/* Movement dock owns its responsive size; keep the existing action dock reserved.
+   Container-relative dimensions also cover the embedded StudyVerse viewport. */
+.ba-root .ba-left-dock{
+ --ba-joystick-size:clamp(96px,24cqw,148px);
+ flex:0 1 auto;
+ width:min(var(--ba-joystick-size),max(44px,calc((100cqh - max(env(safe-area-inset-top,0px),var(--studyverse-safe-top,0px)) - max(env(safe-area-inset-bottom,0px),var(--studyverse-safe-bottom,0px)))*.4 - min(var(--joystick-lift,0px),5cqh))));
+ grid-template-columns:minmax(0,1fr);
+ min-width:0;
+}
+.ba-root .ba-stick{width:100%;min-width:0;max-width:100%;height:auto;aspect-ratio:1}
+@container arena (max-height:470px){.ba-root .ba-left-dock{--ba-joystick-size:100px}}
+@container arena (max-height:360px){.ba-root .ba-left-dock{--ba-joystick-size:94px}}

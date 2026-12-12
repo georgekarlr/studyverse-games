@@ -191,3 +191,14 @@ test('seven embedded animation libraries match offline authoring and source pose
  assert.ok(start>=0);new Uint8Array(raw)[24+start+'"motion":{"version":'.length]=50;
  const fallback=decodeCompositeAsset(raw,'hero');assert.equal(fallback.motion,null);assert.ok(fallback.vertices.length>0);
 });
+
+
+test('movement dock scales independently of skill buttons and reserves space for the action dock',async()=>{
+ const css=await readFile(new URL('src/arena-ux.css',game),'utf8');
+ assert.ok(css.includes('--ba-joystick-size:clamp(96px,24cqw,148px)'));
+ assert.ok(css.includes('--ba-joystick-size:100px')&&css.includes('--ba-joystick-size:94px'));
+ assert.ok(css.includes('flex:0 1 auto;')&&css.includes('grid-template-columns:minmax(0,1fr)'));
+ assert.ok(css.includes('.ba-root .ba-stick{width:100%;min-width:0;max-width:100%;height:auto;aspect-ratio:1}'));
+ assert.ok(!css.includes('.ba-root .ba-stick{width:78px}')&&!css.includes('.ba-left-dock{width:92px}'));
+ for(const size of [94,96,100,148]){near(joystickResponse(size*.34,0,size,size).x,1);near(joystickResponse(size*.02,0,size,size).x,0);}
+});
