@@ -9,20 +9,22 @@ async function read(path,limit,signal){
  if(signal.aborted||!(bytes instanceof ArrayBuffer)||!bytes.byteLength||bytes.byteLength>limit||(meta&&bytes.byteLength!==meta.byteLength))throw Error('Arena resource read failed.');return bytes;
 }
 export async function loadArenaAssets(signal,onProgress=()=>{}){
- const base=decodeMeshLibrary(await read('assets/celestial-base.glb',512*1024,signal),BASE_NAMES);onProgress(1,14);
- const high=decodeMeshLibrary(await read('assets/celestial-rigid-detail.glb',512*1024,signal),DETAIL_NAMES);onProgress(2,14);
- const material=await read('assets/celestial-material-array.bin',320*1024,signal);if(material.byteLength!==256*256*5)throw Error('Invalid arena material data.');onProgress(3,14);
+ const base=decodeMeshLibrary(await read('assets/celestial-base.glb',512*1024,signal),BASE_NAMES);onProgress(1,15);
+ const high=decodeMeshLibrary(await read('assets/celestial-rigid-detail.glb',512*1024,signal),DETAIL_NAMES);onProgress(2,15);
+ const material=await read('assets/celestial-material-array.bin',320*1024,signal);if(material.byteLength!==256*256*5)throw Error('Invalid arena material data.');onProgress(3,15);
  const art=await read('assets/celestial-ui.svg',64*1024,signal),svg=new TextDecoder('utf-8',{fatal:true}).decode(art);
  if(!svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')||!svg.endsWith('</svg>')||!svg.includes('viewBox="0 0 24 360"')||/<(?:script|foreignObject|image|use|style|a)\b|\son[a-z]+\s*=|\bhref\s*=|<!/i.test(svg))throw Error('Invalid arena interface artwork.');
- onProgress(4,14);
+ onProgress(4,15);
  const hud=await read('assets/celestial-hud.svg',64*1024,signal),hudSvg=new TextDecoder('utf-8',{fatal:true}).decode(hud);
  if(!hudSvg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')||!hudSvg.endsWith('</svg>')||!hudSvg.includes('viewBox="0 0 24 264"')||/<(?:script|foreignObject|image|use|style|a)\b|\son[a-z]+\s*=|\bhref\s*=|<!/i.test(hudSvg))throw Error('Invalid arena HUD artwork.');
- onProgress(5,14);let shield=null;
+ onProgress(5,15);let shield=null;
  // Optional cosmetic asset: missing/invalid packages retain opaque cues.
- try{shield=decodeShieldAsset(await read('assets/celestial-shield.glb',192*1024,signal));}catch{if(signal.aborted)throw Error('Arena loading canceled.');}
- onProgress(6,14);const composites=Object.create(null);
- for(let i=0;i<COMPOSITE_KEYS.length;i++){const kind=COMPOSITE_KEYS[i];try{composites[kind]=decodeCompositeAsset(await read('assets/'+COMPOSITE_FILES[kind],8*1024*1024,signal),kind);}catch{if(signal.aborted)throw Error('Arena loading canceled.');}onProgress(7+i,14);}
+ let shieldGeometry=null;try{shieldGeometry=await read('assets/celestial-shield.glb',16*1024,signal);}catch{if(signal.aborted)throw Error('Arena loading canceled.');}
+ onProgress(6,15);
+ try{if(shieldGeometry)shield=decodeShieldAsset(shieldGeometry,await read('assets/celestial-shield-mask.bin',256*256,signal));}catch{if(signal.aborted)throw Error('Arena loading canceled.');}
+ onProgress(7,15);const composites=Object.create(null);
+ for(let i=0;i<COMPOSITE_KEYS.length;i++){const kind=COMPOSITE_KEYS[i];try{composites[kind]=decodeCompositeAsset(await read('assets/'+COMPOSITE_FILES[kind],8*1024*1024,signal),kind);}catch{if(signal.aborted)throw Error('Arena loading canceled.');}onProgress(8+i,15);}
  if(signal.aborted)throw Error('Arena loading canceled.');
- const uiUrl=URL.createObjectURL(new Blob([art],{type:'image/svg+xml'})),hudUrl=URL.createObjectURL(new Blob([hud],{type:'image/svg+xml'}));onProgress(14,14);
+ const uiUrl=URL.createObjectURL(new Blob([art],{type:'image/svg+xml'})),hudUrl=URL.createObjectURL(new Blob([hud],{type:'image/svg+xml'}));onProgress(15,15);
  let disposed=false;return {base,high,shield,composites,material:{bytes:new Uint8Array(material),size:256},uiUrl,hudUrl,dispose(){if(disposed)return;disposed=true;URL.revokeObjectURL(uiUrl);URL.revokeObjectURL(hudUrl);}};
 }
