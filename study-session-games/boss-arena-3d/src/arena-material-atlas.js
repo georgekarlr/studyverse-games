@@ -16,7 +16,7 @@ export function createMaterialDetail(gl,scope){
   if(texture)return;
   try{
    texture=scope.texture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);
-   uploadPixels(1,new Uint8Array([128,128,128,128,0]));
+   // A real material payload is uploaded before rendering.
    gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
    gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
    gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);
@@ -25,21 +25,17 @@ export function createMaterialDetail(gl,scope){
   }catch(error){release();throw error;}
  }
  function upload(){
-  if(!enabled||!data)return;ensure();
+  if(!data||data.size!==256||data.bytes.byteLength!==256*256*5)throw Error('Required arena material data is missing.');ensure();
   const {bytes,size}=data,all=bytes;
   try{
    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);
    uploadPixels(size,all);gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
    gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
    assertGpuUpload(gl,'Arena material mipmaps');ready=true;
-  }catch{
-   // Optional material detail may fail; keep the existing shader's neutral
-   // complete sampler, not an incomplete texture or alternate renderer.
-   release();if(!gl.isContextLost())ensure();
-  }
+  }catch(error){release();throw error;}
  }
  ensure();
  return {upload(next){data=next;upload();},setEnabled(wanted){enabled=Boolean(wanted);},
- ready:()=>ready,residentBytes:()=>ready&&data?Math.ceil(data.size*data.size*5*4/3):5,
- bind(program,strength){let u=uniforms.get(program);if(!u){u={map:gl.getUniformLocation(program,'detailMap'),strength:gl.getUniformLocation(program,'detailStrength')};uniforms.set(program,u);}gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.uniform1i(u.map,0);gl.uniform1f(u.strength,ready&&enabled?strength:0);}};
+ ready:()=>ready,residentBytes:()=>data?Math.ceil(data.size*data.size*5*4/3):0,
+ bind(program,strength){let u=uniforms.get(program);if(!u){u={map:gl.getUniformLocation(program,'detailMap'),strength:gl.getUniformLocation(program,'detailStrength')};uniforms.set(program,u);}gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.uniform1i(u.map,0);if(!ready)throw Error('Required material texture is not ready.');gl.uniform1f(u.strength,enabled?strength:0);}};
 }

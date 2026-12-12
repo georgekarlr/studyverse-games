@@ -14,7 +14,7 @@ function pack(out,i,m,rgb,glow,metal,ground){
  out[o+16]=metal;out[o+17]=ground;
 }
 export function createInstanceBatches(gl,scope,geometry,palette,metrics){
- const meshes=new Map(),dynamic=new Map(),staticVisible=new Map(),staticPrepared=new WeakMap(),failedHigh=new Set();let frame=0,highUploads=0,uploadBytes=0,uploadCalls=0,skippedUploads=0,lastWinding=0,meshBytes=0,instanceBytes=0,detailCount=0,instanceGrowth=0,warming=false;
+ const meshes=new Map(),dynamic=new Map(),staticVisible=new Map(),staticPrepared=new WeakMap();let frame=0,highUploads=0,uploadBytes=0,uploadCalls=0,skippedUploads=0,lastWinding=0,meshBytes=0,instanceBytes=0,detailCount=0,instanceGrowth=0,warming=false;
  const color=c=>palette[c]||c;
  const queues=[[],[],[]];
  function enqueue(m,b,twoSided){if(b.count)queues[(twoSided?0:m.winding)+1].push(m,b);}
@@ -59,19 +59,14 @@ export function createInstanceBatches(gl,scope,geometry,palette,metrics){
   dynamic.set(name,{data:new Float32Array(count*STRIDE),count:0,revision:createBatchRevision(STRIDE,count),mesh:m,slot:-1,last:null});
  }
  function warmBase(){warming=true;try{for(const name of Object.keys(geometry))if(!name.startsWith('high_'))warm(name);
-  for(const name of Object.keys(geometry))if(name.startsWith('high_')){try{warm(name);}catch(error){if(gl.isContextLost())throw error;const m=meshes.get(name);if(m)release(name,m);failedHigh.add(name);}}
+  for(const name of Object.keys(geometry))if(name.startsWith('high_'))warm(name);
  }finally{warming=false;}}
  function issue(m,b,twoSided=false){if(!b.count)return;const winding=twoSided?0:m.winding;if(winding!==lastWinding){if(winding){gl.enable(gl.CULL_FACE);gl.frontFace(winding>0?gl.CCW:gl.CW);}else gl.disable(gl.CULL_FACE);lastWinding=winding;}gl.bindVertexArray(b.vao);gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,b.count);metrics.draw(m.count,b.count);}
  function release(name,m){for(const b of m.batches.values()){instanceBytes-=b.capacity*STRIDE*4;scope.release(b.vao);scope.release(b.buffer);}meshBytes-=m.bytes;if(name.startsWith('high_'))detailCount--;scope.release(m.vbo);scope.release(m.ibo);meshes.delete(name);}
  function resolve(shape,level){
   if(level==='base')return shape;const variant=level+'_'+shape;
   if(!geometry[variant])return shape;
-  if(level==='low')return variant;
-  if(failedHigh.has(variant))return shape;
-  if(meshes.has(variant))return variant;
-  if(highUploads>=2)return shape;
-  highUploads++;
-  try{acquire(variant);return variant;}catch(error){if(gl.isContextLost())throw error;failedHigh.add(variant);return shape;}
+  acquire(variant);return variant;
  }
  function begin(){for(const q of queues)q.length=0;frame++;highUploads=0;uploadBytes=uploadCalls=skippedUploads=instanceGrowth=0;for(const d of dynamic.values()){d.count=0;d.twoSided=false;}}
  function add(shape,base,c,glow=0,metal=.2,ground=0){
@@ -118,6 +113,6 @@ export function createInstanceBatches(gl,scope,geometry,palette,metrics){
  function end(){gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);}
  return {warmBase,prepareStatic,begin,resolve,add,setStaticGroups,renderOpaque,end,restoreWinding(){if(lastWinding){gl.enable(gl.CULL_FACE);gl.frontFace(lastWinding>0?gl.CCW:gl.CW);}else gl.disable(gl.CULL_FACE);},releaseDetail(){
   for(const [name,m] of meshes)if(name.startsWith('high_'))release(name,m);
-  for(const name of dynamic.keys())if(name.startsWith('high_'))dynamic.delete(name);failedHigh.clear();
+  for(const name of dynamic.keys())if(name.startsWith('high_'))dynamic.delete(name);
  },stats(){return {meshBytes,instanceBytes,residentMeshes:meshes.size,detailResident:detailCount>0,uploadBytes,uploadCalls,skippedUploads,instanceGrowth};},dispose(){meshes.clear();dynamic.clear();staticVisible.clear();failedHigh.clear();}};
 }

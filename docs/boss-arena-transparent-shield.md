@@ -1,5 +1,7 @@
 # Transparent shield — implementation and verification
 
+> Historical design record. The current production requirements supersede the optional/fallback behavior described below. Transparent shield assets and shaders are now mandatory at every graphics tier, with no opaque substitute. See [current architecture](boss-arena-asset-driven-animation.md) and [graphics guide](boss-arena-graphics.md).
+
 ## Goals and decisions
 One shared asset, cyan hero barrier and violet guardian Aegis, real transparency rather than the current opaque arcs. Preserve 3s active/2s recharge, hero protection, charge, cooldowns, HUD, study authority, High default, silent play and settings freeze. Retain old arcs only as a low-cost fallback. Do not integrate the separate character/environment prototypes as part of this change.
 

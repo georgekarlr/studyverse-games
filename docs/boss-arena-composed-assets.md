@@ -1,5 +1,7 @@
 # Complete asset-first composition — Phase 7–11
 
+> Historical design record. The current production requirements supersede the optional/fallback behavior described below. Complete required actor-local palette playback replaces the prior procedural body and shared-mesh fallback paths. See [current architecture](boss-arena-asset-driven-animation.md) and [graphics guide](boss-arena-graphics.md).
+
 ## Goals and decisions
 Convert all suitable character, scenery and effect compositions to reusable packaged assets, preserving current armor, phase silhouettes, animation timing, shield appearance, camera obstruction, gameplay authority, offline compatibility, silent mode and High default. Use the existing production meshes rather than replacing them with the earlier prototype GLBs. One active body primitive per actor, one asset per type; independently moving effects and UI indicators stay separate. Direct stage-1 update. Adapt the existing menu and guide design, not a new UI.
 

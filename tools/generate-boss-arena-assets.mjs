@@ -378,7 +378,7 @@ function materialArray(){
 
 const folder=new URL('../study-session-games/boss-arena-3d/assets/',import.meta.url);
 const base=baseMeshes(),sharedMaterial=materialArray();
-for(const [name,bytes] of Object.entries({'celestial-base.glb':encodeGlb({...base,...consolidateMeshes(base)}),'celestial-rigid-detail.glb':encodeGlb(highMeshes()),'celestial-material-array.bin':sharedMaterial,'celestial-ui.svg':buildAtlas(),'celestial-hud.svg':hudSvg(),'celestial-shield.glb':buildShieldGlb(),'celestial-shield-mask.bin':buildShieldMask()}))await writeFile(new URL(name,folder),bytes);
+for(const [name,bytes] of Object.entries({'celestial-base.glb':encodeGlb({...base,...consolidateMeshes(base)}),'celestial-rigid-detail.glb':encodeGlb(highMeshes()),'celestial-ui.svg':buildAtlas(),'celestial-hud.svg':hudSvg(),'celestial-shield.glb':buildShieldGlb(),'celestial-shield-mask.bin':buildShieldMask()}))await writeFile(new URL(name,folder),bytes);
 
 await writeFile(new URL('../src/arena-scene-data.js',folder),generatedScene());
 await writeFile(new URL('../src/arena-animation-data.js',folder),generatedAnimation());
@@ -388,7 +388,10 @@ await writeFile(new URL('../src/arena-rigid-local-data.js',folder),generatedRigi
  // Rebuild the composed assets from the exact exported source geometry, after
  // authored poses and placements are written. The authoring module is offline-only.
 const {buildCompositeAssets}=await import('./boss-arena-composite-authoring.mjs');
+const {appendBodyPalette}=await import('./boss-arena-body-palette-authoring.mjs');
+const {splitBodyPalette}=await import('./boss-arena-body-palette-core.mjs');
+const bodyKinds={'celestial-hero-body.bin':'hero','celestial-guardian-body.bin':'guardian','celestial-crystal-minion.bin':'crystal','celestial-astral-wisp.bin':'astral','celestial-stone-familiar.bin':'stone','celestial-solar-wisp.bin':'solar'};
 const {decodeMeshLibrary,BASE_NAMES,DETAIL_NAMES}=await import('../study-session-games/boss-arena-3d/src/arena-mesh-library.js');
 async function decode(name,names){const b=await readFile(new URL(name,folder));return decodeMeshLibrary(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),names);}
 const decodedBase=await decode('celestial-base.glb',BASE_NAMES),decodedHigh=await decode('celestial-rigid-detail.glb',DETAIL_NAMES);
-for(const [name,bytes] of Object.entries(buildCompositeAssets({...decodedBase,...Object.fromEntries(Object.entries(decodedHigh).map(([k,v])=>['high_'+k,v]))},sharedMaterial)))await writeFile(new URL(name,folder),bytes);
+for(const [name,bytes] of Object.entries(buildCompositeAssets({...decodedBase,...Object.fromEntries(Object.entries(decodedHigh).map(([k,v])=>['high_'+k,v]))},sharedMaterial))){const kind=bodyKinds[name];if(kind){const {asset,pages}=splitBodyPalette(appendBodyPalette(bytes,kind),kind);await writeFile(new URL(name,folder),asset);for(const page of pages)await writeFile(new URL(page.name,folder),page.data);}else await writeFile(new URL(name,folder),bytes);}
