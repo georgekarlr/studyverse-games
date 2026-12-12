@@ -1,0 +1,55 @@
+name: Crystal Arena Session regression checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'study-session-games/crystal-arena-3d/**'
+      - 'tests/crystal-arena-session*'
+      - 'tools/*crystal-arena-session*'
+      - '.github/workflows/crystal-arena-session-regressions.yml'
+  pull_request:
+    paths:
+      - 'study-session-games/crystal-arena-3d/**'
+      - 'tests/crystal-arena-session*'
+      - 'tools/*crystal-arena-session*'
+      - '.github/workflows/crystal-arena-session-regressions.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run session and package regressions
+        run: node --experimental-default-type=module --test tests/crystal-arena-session.test.mjs
+      - name: Verify reproducible session assets
+        run: |
+          node --experimental-default-type=module tools/generate-crystal-arena-session-assets.mjs
+          git diff --exit-code -- study-session-games/crystal-arena-3d/assets
+
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser test dependency
+        run: npm install --prefix "$RUNNER_TEMP/crystal-browser" --no-package-lock playwright@1.56.1
+      - name: Verify responsive touch controls in Chromium
+        env:
+          CRYSTAL_PLAYWRIGHT: ${{ runner.temp }}/crystal-browser/node_modules/playwright/index.mjs
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$CHROME_BIN" ]; then
+            "$RUNNER_TEMP/crystal-browser/node_modules/.bin/playwright" install --with-deps chromium
+          fi
+          node tests/crystal-arena-session-controls.browser.mjs
