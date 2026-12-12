@@ -10,7 +10,7 @@ const browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{e
 let cases=0;
 try{
  const page=await browser.newPage();
- for(const [width,height] of [[320,568],[360,640],[390,844],[480,800],[568,320],[667,375],[844,390],[1024,768],[1366,768]])for(const size of ['compact','standard','large'])for(const carry of [false,true]){
+ for(const [width,height] of [[320,568],[360,640],[390,844],[480,800],[568,320],[667,375],[844,390],[768,1024],[1024,768],[1366,768],[1920,1080]])for(const size of ['compact','standard','large'])for(const carry of [false,true]){
   await page.setViewportSize({width,height});
   await page.setContent('<style>'+css+'</style>'+html);
   const result=await page.evaluate(({size,carry})=>{
@@ -27,7 +27,10 @@ try{
   const tag=width+'x'+height+' '+size+' carry='+carry;
   for(const a of result.controls){assert(a.w>=44&&a.h>=44,tag+' undersized '+a.s);assert(a.x>=0&&a.y>=0&&a.right<=result.w+.01&&a.bottom<=result.h+.01,tag+' out of bounds '+a.s);assert(a.hit,tag+' blocked '+a.s);}
   for(let i=0;i<result.controls.length;i++)for(let j=i+1;j<result.controls.length;j++){const a=result.controls[i],b=result.controls[j];assert(Math.min(a.right,b.right)-Math.max(a.x,b.x)<=.01||Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)<=.01,tag+' overlap '+a.s+' '+b.s);}
-  const [,dash,blink,attack,interact]=result.controls;
+  const [joystick,dash,blink,attack,interact]=result.controls;
+  const expected=height<=420?{compact:92,standard:100,large:108}[size]:{compact:Math.min(116,Math.max(88,width*.22)),standard:Math.min(148,Math.max(96,width*.24)),large:Math.min(168,Math.max(110,width*.28))}[size];
+  const safeLimit=Math.min(expected,(width-16)*.45,(height-16)*.4);
+  assert(Math.abs(joystick.w-safeLimit)<1&&Math.abs(joystick.w-joystick.h)<1,tag+' enlarged circular joystick: '+joystick.w+' × '+joystick.h+' expected '+safeLimit);
   assert(dash.x<blink.x&&attack.x<interact.x&&dash.y<attack.y&&blink.y<interact.y,tag+' action order');cases++;
  }
  console.log('Crystal Arena Session control layout: '+cases+' viewport/preference cases passed');
