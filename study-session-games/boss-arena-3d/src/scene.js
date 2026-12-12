@@ -84,7 +84,7 @@ function createRenderer(canvas,assets){
   const lod=createActorLod(),activeKeys=new Set();let resident=false,actorLod='base',actorBudget=null;
   function syncDetail(wanted){resident=wanted;}
   gl.enable(gl.DEPTH_TEST);
-  let eye=[0,4,9],vp,quality='High',lastTime=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(),framing=createCameraFraming();let budget=getVisualBudget(quality);
+  let eye=[0,4,9],vp,quality='High',lastTime=0,resizeCount=0;const cameraAnchor=createCameraAnchor(),poses=createPoseBlend(),framing=createCameraFraming();let budget=getVisualBudget(quality);
   function draw(shape,base,color,glow=0,metal=.2,ground=0,opacity=1){const level=actorLod,name=instances.resolve(shape,level),r=(radii.get(name)||2)*Math.hypot(base[0],base[1],base[2],base[4],base[5],base[6],base[8],base[9],base[10]);if(!frustum.visibleSphere(base[12],base[13],base[14],r)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground,opacity);}
   function part(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){draw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
   part.fixed=(parent,shape,color,index,glow=0,metal=.2)=>draw(shape,index===50?parent:multiply(parent,RIGID_LOCAL[index]),color,glow,metal);
@@ -110,7 +110,8 @@ function createRenderer(canvas,assets){
     metrics.begin();instances.begin();beginMatrixFrame();try{
     syncDetail(quality==='High'||quality==='Ultra');detailMap.setEnabled(quality==='High'||quality==='Ultra');
     const visualDt=Number.isFinite(world.presentationDt)?world.presentationDt:world.t-lastTime;world=poses.update(world,visualDt);
-    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    // One logical resize per selected target; do not assign unchanged dimensions.
+    if(canvas.width!==w||canvas.height!==h){if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;resizeCount++;}
     const {player,boss,t,camera}=world;
     const elapsed=visualDt,anchor=camera.mode==='follow'?player:cameraAnchor.update(player,elapsed,world.reducedMotion);lastTime=t;
     framing.prepare(elapsed,world.reducedMotion);
@@ -149,7 +150,7 @@ function createRenderer(canvas,assets){
     captureOpaque(()=>renderShieldVisuals({player,boss,guardianAegis:aegis,barrier:world.barrier,blockedFlash:world.blockedFlash,showGuardian:showAegis,t,reducedMotion:world.reducedMotion,draw,transform}));
     instances.renderOpaque();
 
-    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,...instances.stats(),materialBytes:detailMap.residentBytes(),detailEnabled:Boolean(resident)});}
+    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,...instances.stats(),materialBytes:detailMap.residentBytes(),detailEnabled:Boolean(resident)});}
   }
   let closed=false;
   return {render,setGpuTiming:metrics.setEnabled,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;viewportSize?.dispose();metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};

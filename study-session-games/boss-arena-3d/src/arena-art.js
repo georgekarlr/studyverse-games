@@ -38,20 +38,20 @@ export function renderSize(width,height,dpr,quality,resolutionScale=1,limits=nul
 
 // Fast pressure relief; slower recovery. Fresh render samples only, no paused time.
 export function createAdaptiveQuality(){
- const levels=['Medium','High'];let index=1,scale=.9,seconds=0,frames=0,cost=0,costCount=0,gpu=0,gpuCount=0,stable=0;
+ const levels=['Medium','High'];let index=1,scale=.9,seconds=0,frames=0,cost=0,costCount=0,gpu=0,gpuCount=0,stable=0,pressure=0,sinceChange=Infinity;
  function clear(){seconds=frames=cost=costCount=gpu=gpuCount=0;}
  return {observe(dt,active,submissionSeconds=null,gpuMs=null,targetSeconds=1/60){
-  if(!active||!Number.isFinite(dt)||dt<=0){clear();stable=0;return levels[index];}
-  seconds+=Math.min(dt,.25);frames++;
+  if(!active||!Number.isFinite(dt)||dt<=0){clear();stable=pressure=0;return levels[index];}
+  seconds+=Math.min(dt,.25);sinceChange+=Math.min(dt,.25);frames++;
   if(Number.isFinite(submissionSeconds)&&submissionSeconds>=0){cost+=submissionSeconds;costCount++;}
   if(Number.isFinite(gpuMs)&&gpuMs>=0){gpu+=gpuMs;gpuCount++;}
   if(seconds>=.65){
    const mean=seconds/frames,cpu=costCount?cost/costCount:0,g=gpuCount?gpu/gpuCount:0;
    const slow=mean>Math.max(.022,targetSeconds*1.25)||cpu>.014||g>17.5,fast=mean<Math.max(.0188,targetSeconds*1.12)&&cpu<.009&&g<11&&costCount>0;
-   if(slow){stable=0;if(scale>.66)scale=Math.max(.65,scale-.10);else if(index>0){index--;scale=.9;}}
-   else if(fast){stable+=seconds;if(stable>=3.5){if(scale<.99)scale=Math.min(1,scale+.05);else if(index<levels.length-1){index++;scale=.9;}stable=0;}}
-   else stable=0;clear();
+   if(slow){stable=0;pressure++;if(pressure>=2&&sinceChange>=1.5){let changed=false;if(scale>.66){scale=Math.max(.65,scale-.10);changed=true;}else if(index>0){index--;scale=.9;changed=true;}if(changed){sinceChange=0;pressure=0;}}}
+   else if(fast){pressure=0;stable+=seconds;if(stable>=5&&sinceChange>=5){let changed=false;if(scale<.99){scale=Math.min(1,scale+.05);changed=true;}else if(index<levels.length-1){index++;scale=.9;changed=true;}if(changed)sinceChange=0;stable=0;}}
+   else stable=pressure=0;clear();
   }
   return levels[index];
- },view:()=>levels[index],resolutionScale:()=>scale,reset(){index=1;scale=.9;stable=0;clear();}};
+ },view:()=>levels[index],resolutionScale:()=>scale,reset(){index=1;scale=.9;stable=pressure=0;sinceChange=Infinity;clear();}};
 }

@@ -16,7 +16,8 @@ import {loadArenaAssets} from './arena-asset-store.js';
 import {createStudyFlow} from './study-flow.js';
 import {clearStudyPresentation} from './questions.js';
 import {createArenaMotion} from './arena-motion.js';
-import {createControlSettings,renderControlSettings} from './arena-control-settings.js';
+import {createControlSettings,createControlDraft,renderControlSettings} from './arena-control-settings.js';
+import {createSettingsTransition} from './arena-settings-transition.js';
 import {createAdaptiveQuality} from './arena-art.js';
 import {createFramePacing} from './arena-frame-pacing.js';
 import {createArenaFixedClock} from './arena-fixed-clock.js';
@@ -37,7 +38,7 @@ export function renderSession(ctx){
   const stick=element('div','ba-stick'),thumb=element('div','ba-thumb');stick.append(thumb);stick.setAttribute('aria-label','Movement joystick');
   const actions=element('div','ba-actions');
   const leftDock=element('div','ba-left-dock'),rightDock=element('div','ba-ux-dock');leftDock.append(stick);hud.menuSlot.append(settings);rightDock.append(actions);root.append(canvas,hud.root,controlsBar,overlay);controlsBar.append(leftDock,rightDock);lifetime.own(()=>root.remove());ctx.container.append(root);root.classList.add('ba-loading');
-  const announcements=createArenaAnnouncements(),controlSettings=createControlSettings(root),adaptiveQuality=createAdaptiveQuality(),framePacing=createFramePacing(),simulation=createArenaFixedClock(),arenaCue=createArenaCue();
+  const announcements=createArenaAnnouncements(),controlSettings=createControlSettings(root),adaptiveQuality=createAdaptiveQuality(),framePacing=createFramePacing(),simulation=createArenaFixedClock(),arenaCue=createArenaCue(),settingsTransition=createSettingsTransition();
   const announcement=element('div','ba-ux-sr');announcement.hidden=true;announcement.setAttribute('role','status');root.append(announcement);
   const eventCue=element('div','ba-event-cue');eventCue.hidden=true;eventCue.setAttribute('role','status');hud.cueSlot.append(eventCue);
   const graphicsNotice=element('div','ba-graphics-notice'),graphicsText=element('p','');graphicsNotice.setAttribute('role','status');graphicsNotice.hidden=true;graphicsNotice.append(graphicsText,button('Exit session',()=>exit()));root.append(graphicsNotice);
@@ -49,19 +50,21 @@ export function renderSession(ctx){
   let paused=false,failed=false,graphicsLost=false,victoryTime=0,lastAnnouncedPhase=0,lastActiveDifficulty=DEFAULT_ARENA_DIFFICULTY;
   const finishHandoff=createFinishHandoff({getState:()=>latest,send:revision=>ctx.requestFinish(revision)});
   const defeatHandoff=createFinishHandoff({getState:()=>latest,send:revision=>typeof ctx.requestDefeatReview==='function'&&ctx.requestDefeatReview(revision),requiresEligibility:false,allowPaused:true});
-  let priorFocus=null,menuOpen=false,infoOpen=false,contextHints=true,detailedHud=false,started=false,reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
+  let priorFocus=null,menuOpen=false,infoOpen=false,contextHints=true,detailedHud=false,started=false,controlDraft=null,menuResume=null,menuStatus=null,menuOptions=null,lastSettingsPrepareMs=null,reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false;
   const camera=createArenaCamera();let cameraOpen=false;
   const cameraPanel=createCameraPanel(camera,()=>closeCamera(true));root.append(cameraPanel.root);
   function closeCamera(focus=false){cameraOpen=false;cameraPanel.close();cameraButton.setAttribute('aria-expanded','false');if(focus){cameraButton.focus({preventScroll:true});drawHud();}}
   function blocking(){return loading||cameraOpen||paused||failed||graphicsLost||document.hidden||Boolean(latest?.encounter?.paused)||!overlay.hidden||encounter.phase()!=='arena';}
   function open(){if(cameraOpen)closeCamera();if(overlay.hidden){priorFocus=document.activeElement;panel.scrollTop=0;}overlay.hidden=false;controlsBar.inert=true;settings.inert=true;canvas.inert=true;input?.release();panel.focus({preventScroll:true});}
-  function close(){menuOpen=false;infoOpen=false;panel.classList.remove('ba-world-panel');panel.setAttribute('aria-label','Study or game controls');overlay.hidden=true;controlsBar.inert=false;settings.inert=false;canvas.inert=false;clearStudyPresentation(panel);panel.replaceChildren();if(priorFocus instanceof HTMLElement&&priorFocus.isConnected&&root.contains(priorFocus)&&!priorFocus.disabled&&!priorFocus.closest('[hidden]'))priorFocus.focus({preventScroll:true});else canvas.focus({preventScroll:true});drawHud();}
+  function clearSettingsDraft(){settingsTransition.cancel();controlDraft=null;menuResume=menuStatus=menuOptions=null;panel.removeAttribute('aria-busy');}
+  function close(){clearSettingsDraft();menuOpen=false;infoOpen=false;panel.classList.remove('ba-world-panel');panel.setAttribute('aria-label','Study or game controls');overlay.hidden=true;controlsBar.inert=false;settings.inert=false;canvas.inert=false;clearStudyPresentation(panel);panel.replaceChildren();if(priorFocus instanceof HTMLElement&&priorFocus.isConnected&&root.contains(priorFocus)&&!priorFocus.disabled&&!priorFocus.closest('[hidden]'))priorFocus.focus({preventScroll:true});else canvas.focus({preventScroll:true});drawHud();}
   function notice(title,text,actionsList){
+    if(menuOpen){clearSettingsDraft();menuOpen=false;paused=false;panel.classList.remove('ba-world-panel');scene?.setGpuTiming(gpuTiming);}
     clearStudyPresentation(panel);panel.replaceChildren(element('h2','',title),element('p','',text));for(const [label,fn] of actionsList)panel.append(button(label,fn));open();
   }
   function exit(){if(latest)ctx.requestExit(latest.revision);}
   function error(text){failed=true;notice('Arena unavailable',text,[['Exit session',exit]]);}
-  function graphicsContext(lost){graphicsLost=lost;graphicsNotice.hidden=!lost;graphicsText.textContent=lost?'Graphics paused. Restoring the arena…':'';input?.release();motion.stopMovement();framePacing.reset();lastRenderCost=0;prev=0;simulation.reset();if(!lost){lastGpuSample=-1;lastRenderedAt=lastPresentationAt=null;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;wasActive=false;adaptiveQuality.reset();if(overlay.hidden)canvas.focus({preventScroll:true});}drawHud();}
+  function graphicsContext(lost){graphicsLost=lost;graphicsNotice.hidden=!lost;graphicsText.textContent=lost?'Graphics paused. Restoring the arena…':'';input?.release();motion.stopMovement();framePacing.reset();lastRenderCost=0;prev=0;simulation.reset();if(!lost){if(menuOpen)scene?.setGpuTiming(false);lastGpuSample=-1;lastRenderedAt=lastPresentationAt=null;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;wasActive=false;adaptiveQuality.reset();if(overlay.hidden)canvas.focus({preventScroll:true});}drawHud();}
   function graphicsFailure(text){graphicsLost=true;failed=true;graphicsNotice.hidden=false;graphicsText.textContent='Graphics recovery unavailable. Your accepted study progress is retained. '+text;input?.release();motion.stopMovement();drawHud();}
   function canUse(){return latest?.checkMode==='after_answering'&&['completion','mastery'].includes(latest.encounter?.mode);}
   const studyFlow=createStudyFlow({ctx,encounter,panel,getState:()=>latest,open,close,notice,exit,onFeedback:feedback=>{const previousEnergy=skills.view().energy;skills.reward(feedback);const energy=skills.view().energy,gain=energy-previousEnergy;if(gain>0)arenaCue.show(energy===100?'Ascension ready':'+'+gain+' Ascension energy',t,2.1,3);}});
@@ -96,7 +99,7 @@ export function renderSession(ctx){
   }
   const skills=createArenaSkills({player,boss,heal:amount=>encounter.heal(amount),damage:amount=>{encounter.drain(0,amount);return encounter.view().phase==='arena';}});
   const motion=createArenaMotion({player,boss,onHit:studyHit,onDamage:skills.receive,guardianReady:skills.canGuardian,guardianUsed:skills.markGuardian,getPacing:skills.motionPacing,getPlayerPacing:skills.playerPacing,getFamiliarTarget:skills.familiarTarget,onFamiliar:id=>skills.dispelFamiliar(id)});
-  function setArenaDifficulty(value){if(!Object.hasOwn(DIFFICULTIES,value))return;if(value!=='Relaxed')lastActiveDifficulty=value;skills.setDifficulty(value);encounter.setRelaxed(value==='Relaxed');drawHud();}
+  function setArenaDifficulty(value,refresh=true){if(!Object.hasOwn(DIFFICULTIES,value))return;if(value!=='Relaxed')lastActiveDifficulty=value;skills.setDifficulty(value);encounter.setRelaxed(value==='Relaxed');if(refresh)drawHud();}
   function activate(id){if(!blocking()&&canUse()){if(skills.use(id,input?.readMovement(0))){if(id==='blink')presentation.snap(t,motion.gaitView());}drawHud();}}
   const skillBar=createSkillBar();rightDock.append(skillBar.root);
   function attack(){if(!blocking()&&canUse())motion.attack();}
@@ -111,31 +114,57 @@ export function renderSession(ctx){
   const defeatReviewButton=button('Finish & Review',requestDefeatReview);defeatReviewButton.className='ba-finish-retry';defeatReviewButton.hidden=true;
   const finishNotice=element('span','ba-ux-sr');finishNotice.setAttribute('role','status');root.append(finishNotice);
   const encounterStatus=createEncounterStatus();hud.statusSlot.append(encounterStatus.root);actions.append(perfectButton,studyButton,reviewButton,defeatReviewButton);skillBar.setPrimary(attackButton);
-  function resumeMenu(){if(encounter.view().phase==='defeat'||latest?.encounter?.defeatPending){requestDefeatReview();return;}paused=false;close();canvas.focus({preventScroll:true});drawHud();}
+  function resetPlayClock(){prev=0;simulation.reset();framePacing.reset();wasActive=false;lastRenderedAt=lastPresentationAt=null;lastRenderCost=0;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;presentation.snap(t,motion.gaitView());}
+  function resumeMenu(){if(encounter.view().phase==='defeat'||latest?.encounter?.defeatPending){requestDefeatReview();return;}if(menuOpen){if(!settingsTransition.request())return;menuResume.disabled=true;menuOptions.inert=true;panel.setAttribute('aria-busy','true');menuStatus.textContent='Applying settings…';return;}resetPlayClock();paused=false;close();canvas.focus({preventScroll:true});}
+  function applyMenuSettings(next,changed){
+    const before=controlSettings.view(),after=controlDraft.view(),controlsChanged=Object.keys(after).some(k=>!Object.is(after[k],before[k]));
+    if(changed.includes('quality')){encounter.setQuality(next.quality);adaptiveQuality.reset();}
+    if(changed.includes('difficulty'))setArenaDifficulty(next.difficulty,false);
+    lastActiveDifficulty=next.lastActiveDifficulty;
+    reducedMotion=next.reducedMotion;contextHints=next.contextHints;detailedHud=next.detailedHud;gpuTiming=next.gpuTiming;
+    if(changed.includes('reducedMotion'))root.classList.toggle('ba-reduced-motion',reducedMotion);
+    if(changed.includes('detailedHud'))root.classList.toggle('ba-detailed-hud',detailedHud);
+    if(!contextHints)arenaCue.clear();if(controlsChanged)controlSettings.set(after);
+    if(changed.length||controlsChanged)telemetry.reset();
+    lastGpuSample=-1;resetPlayClock();drawHud();
+  }
+  function prepareMenuFrame(){
+    const v=encounter.view(),quality=v.quality==='Auto'?adaptiveQuality.view():v.quality,start=performance.now();
+    scene.render({...motion.view(),...skills.view(),player,boss,t,presentationDt:0,camera:camera.view(),reducedMotion,victory:0},{...v,quality,resolutionScale:v.quality==='Auto'?adaptiveQuality.resolutionScale():1});
+    lastSettingsPrepareMs=Math.max(0,performance.now()-start);
+  }
+  function finishMenuResume(){scene?.setGpuTiming(gpuTiming);lastGpuSample=-1;resetPlayClock();paused=false;close();canvas.focus({preventScroll:true});}
+  function processMenuFrame(now){
+    try{settingsTransition.advance({ready:Boolean(scene&&!loading&&!failed&&!graphicsLost&&!document.hidden&&!latest?.encounter?.paused&&canUse()&&encounter.phase()==='arena'),apply:applyMenuSettings,prepare:prepareMenuFrame,finish:finishMenuResume});}
+    catch{clearSettingsDraft();menuOpen=false;paused=false;reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'error',rendererKind:'webgl2'});error('Unable to prepare the selected display settings. Return to StudyVerse and reopen the encounter.');}
+    if(menuOpen)prev=now;
+  }
   function showMenu(){
     if(blocking())return;
-    paused=true;menuOpen=true;panel.classList.add('ba-world-panel');
-    clearStudyPresentation(panel);const menuHeader=element('header','ba-info-header'),heading=element('h2','','Game paused'),resume=button('Resume',resumeMenu);resume.classList.add('ba-ux-primary');menuHeader.append(heading,resume);panel.replaceChildren(menuHeader,element('p','ba-ux-muted','Arena paused. The optional StudyVerse timer may continue.'));panel.setAttribute('aria-label','Arena settings');open();panel.scrollTop=0;
-    const options=createArenaMenuSections();
+    paused=true;menuOpen=true;panel.classList.add('ba-world-panel');input?.release();motion.stopMovement();resetPlayClock();adaptiveQuality.observe(0,false);scene?.setGpuTiming(false);
+    const draft=settingsTransition.begin({quality:encounter.quality(),gpuTiming,reducedMotion,contextHints,detailedHud,difficulty:skills.view().difficulty,lastActiveDifficulty});controlDraft=createControlDraft(controlSettings.view());
+    clearStudyPresentation(panel);const menuHeader=element('header','ba-info-header'),heading=element('h2','','Game paused'),resume=button('Resume',resumeMenu);resume.classList.add('ba-ux-primary');menuResume=resume;menuStatus=element('p','ba-ux-muted','Arena paused. Changes apply together when you resume. The optional StudyVerse timer may continue.');menuStatus.setAttribute('role','status');menuHeader.append(heading,resume);panel.replaceChildren(menuHeader,menuStatus);panel.setAttribute('aria-label','Arena settings');open();panel.scrollTop=0;
+    const options=createArenaMenuSections();menuOptions=options.root;
     const gameplay=options.add('gameplay','Gameplay'),display=options.add('display','Display'),layout=options.add('controls','Controls');
     gameplay.append(renderSessionOverview(latest,encounter.view(),skills.view()));
     const field=element('label','ba-ux-field','Graphics quality'),quality=element('select');quality.setAttribute('aria-label','Graphics quality');
     for(const name of ['Auto','Medium','High','Ultra']){const option=element('option','',name);option.value=name;quality.append(option);}
-    quality.value=encounter.view().quality;quality.onchange=()=>{encounter.setQuality(quality.value);adaptiveQuality.reset();framePacing.reset();telemetry.reset();lastRenderCost=0;lastRenderedAt=null;};field.append(quality);display.append(field);
+    quality.value=draft.quality;quality.onchange=()=>settingsTransition.edit({quality:quality.value});field.append(quality);display.append(field);
     display.append(element('p','ba-ux-muted','High is the default. Auto adjusts resolution and detail between Medium and High. High and Ultra use packaged detailed armor and layered surface materials. Model detail also adapts to screen coverage.'));
     const timing=telemetry.view();if(timing){display.append(element('p','ba-ux-muted',`Recent active frames (${timing.frames} samples): ${timing.fps.toFixed(1)} FPS · p95 ${timing.p95.toFixed(1)} ms · worst ${timing.max.toFixed(1)} ms · ${timing.longFrames} frames ≥50 ms.`),element('p','ba-ux-muted',`Worst renderer CPU ${timing.worstCpu.toFixed(1)} ms · simulation ${timing.worstSimulation.toFixed(1)} ms · HUD ${timing.worstHud.toFixed(1)} ms · callback gap ${timing.worstCallback.toFixed(1)} ms · simulation backlog ${timing.maxDebt.toFixed(1)} ms · discarded ${timing.dropped.toFixed(1)} ms.`));}
     const perf=scene?.performance();if(perf)display.append(element('p','ba-ux-muted',`Last rendered frame: ${perf.width} × ${perf.height} · ${perf.draws} draws · ${Math.round(perf.triangles).toLocaleString()} submitted triangles · ${perf.culled} culled · ${Math.round((perf.instanceBytes+perf.meshBytes+perf.materialBytes)/1024)} KiB tracked mesh/instance/material buffers (partial estimate) · ${perf.residentMeshes} resident meshes · ${perf.uploadCalls??0} instance uploads · ${((perf.uploadBytes??0)/1024).toFixed(1)} KiB uploaded · ${perf.skippedUploads??0} unchanged batches${perf.gpuMs===null?'':` · ${perf.gpuMs.toFixed(1)} ms GPU`}.`));
+    if(lastSettingsPrepareMs!==null)display.append(element('p','ba-ux-muted',`Last settings preparation: ${lastSettingsPrepareMs.toFixed(1)} ms CPU submission (excluded from active frame statistics).`));
     function toggle(name,value,change,container){const row=element('label','ba-ux-toggle'),text=element('span','',name),control=element('input');control.type='checkbox';control.checked=value;control.addEventListener('change',()=>change(control.checked));row.append(text,control);container.append(row);return control;}
-    const difficultyGroup=element('section','ba-difficulty-setting'),difficultyField=element('label','ba-ux-field','Difficulty'),difficulty=element('select'),difficultyHint=element('p','ba-ux-muted');difficulty.setAttribute('aria-label','Difficulty');for(const name of Object.keys(DIFFICULTIES)){const option=element('option','',name+(name===DEFAULT_ARENA_DIFFICULTY?' (default)':''));option.value=name;difficulty.append(option);}difficulty.value=skills.view().difficulty;const describeDifficulty=()=>{difficultyHint.textContent=DIFFICULTY_DESCRIPTIONS[difficulty.value];};describeDifficulty();difficulty.onchange=()=>{setArenaDifficulty(difficulty.value);relaxedControl.checked=encounter.view().relaxed;describeDifficulty();};difficultyField.append(difficulty);difficultyGroup.append(difficultyField,difficultyHint);gameplay.append(difficultyGroup);
-    const relaxedControl=toggle('Relaxed mode',encounter.view().relaxed,value=>{setArenaDifficulty(value?'Relaxed':lastActiveDifficulty);difficulty.value=skills.view().difficulty;describeDifficulty();},gameplay);
-    toggle('GPU timing diagnostics',gpuTiming,value=>{gpuTiming=value;scene?.setGpuTiming(value);lastGpuSample=-1;},display);
+    const difficultyGroup=element('section','ba-difficulty-setting'),difficultyField=element('label','ba-ux-field','Difficulty'),difficulty=element('select'),difficultyHint=element('p','ba-ux-muted');difficulty.setAttribute('aria-label','Difficulty');for(const name of Object.keys(DIFFICULTIES)){const option=element('option','',name+(name===DEFAULT_ARENA_DIFFICULTY?' (default)':''));option.value=name;difficulty.append(option);}difficulty.value=draft.difficulty;const describeDifficulty=()=>{difficultyHint.textContent=DIFFICULTY_DESCRIPTIONS[difficulty.value];};describeDifficulty();function stageDifficulty(value){if(!Object.hasOwn(DIFFICULTIES,value))return;const current=settingsTransition.view();settingsTransition.edit({difficulty:value,lastActiveDifficulty:value==='Relaxed'?current.lastActiveDifficulty:value});}difficulty.onchange=()=>{stageDifficulty(difficulty.value);relaxedControl.checked=difficulty.value==='Relaxed';describeDifficulty();};difficultyField.append(difficulty);difficultyGroup.append(difficultyField,difficultyHint);gameplay.append(difficultyGroup);
+    const relaxedControl=toggle('Relaxed mode',draft.difficulty==='Relaxed',value=>{const next=value?'Relaxed':settingsTransition.view().lastActiveDifficulty;stageDifficulty(next);difficulty.value=next;describeDifficulty();},gameplay);
+    toggle('GPU timing diagnostics',draft.gpuTiming,value=>settingsTransition.edit({gpuTiming:value}),display);
     display.append(element('p','ba-ux-muted','GPU timing is off by default to avoid driver-query overhead. Enable briefly for diagnosis; browser callback gaps include scheduling delays and are not a direct GPU measurement.'));
-    toggle('Reduced motion',reducedMotion,value=>{reducedMotion=value;root.classList.toggle('ba-reduced-motion',value);framePacing.reset();drawHud();},display);
-    toggle('Contextual hints',contextHints,value=>{contextHints=value;if(!value)arenaCue.clear();},display);
-    toggle('Detailed HUD',detailedHud,value=>{detailedHud=value;root.classList.toggle('ba-detailed-hud',value);},display);
+    toggle('Reduced motion',draft.reducedMotion,value=>settingsTransition.edit({reducedMotion:value}),display);
+    toggle('Contextual hints',draft.contextHints,value=>settingsTransition.edit({contextHints:value}),display);
+    toggle('Detailed HUD',draft.detailedHud,value=>settingsTransition.edit({detailedHud:value}),display);
     display.append(element('p','ba-ux-muted','Detailed HUD shows vitality values and study progress. The compact view keeps the arena clear.'));
     const footer=element('div','ba-ux-menu-footer'),exitButton=button('Exit session',exit);exitButton.classList.add('ba-exit-action');footer.append(element('span','ba-ux-muted','Exit requires StudyVerse confirmation.'),exitButton);
-    const details=renderArenaDetails(skills.view());gameplay.append(details);const controls=renderControlSettings(controlSettings);controls.open=true;layout.append(controls);panel.append(options.root,footer);resume.focus({preventScroll:true});
+    const details=renderArenaDetails(skills.view());gameplay.append(details);const controls=renderControlSettings(controlDraft);controls.open=true;layout.append(controls);panel.append(options.root,footer);drawHud();resume.focus({preventScroll:true});
   }
   function showInfo(){if(blocking()||!canUse())return;paused=true;infoOpen=true;panel.classList.add('ba-world-panel');clearStudyPresentation(panel);const header=element('header','ba-info-header'),done=button('Close',resumeMenu);done.classList.add('ba-ux-primary');header.append(element('h2','','Arena information'),done);panel.replaceChildren(header,renderArenaGuide(HERO_SKILLS,skills.view(),latest));panel.setAttribute('aria-label','Arena information');open();panel.scrollTop=0;done.focus({preventScroll:true});}
   const cameraButton=button('Camera',()=>{if(cameraOpen){closeCamera(true);return;}if(blocking()||!canUse())return;cameraOpen=true;cameraButton.setAttribute('aria-expanded','true');input?.release();cameraPanel.open();drawHud();});iconButton(cameraButton,'camera','Camera configuration');cameraButton.setAttribute('aria-expanded','false');
@@ -167,6 +196,9 @@ export function renderSession(ctx){
   }
   function loop(now){
     if(disposed)return;
+    // The last composited arena frame is retained while settings are edited.
+    // Only the staged preparation frame may draw before the menu closes.
+    if(menuOpen&&!overlay.hidden){processMenuFrame(now);if(!disposed)frame=requestAnimationFrame(loop);return;}
     const frameSeconds=prev?Math.max(0,(now-prev)/1000):0,dt=Math.min(.05,frameSeconds);prev=now;
     const active=!blocking()&&canUse();const quality=encounter.quality();const sample=scene?.performance(),fresh=sample&&sample.sampleId!==lastGpuSample&&sample.gpuMs!==null;
     if(!active&&wasActive){simulation.reset();announcement.hidden=true;motion.stopMovement();presentation.snap(t,motion.gaitView());lastRenderedAt=null;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;adaptiveQuality.observe(0,false);}if(active&&!wasActive){simulation.reset();presentation.snap(t,motion.gaitView());lastRenderedAt=lastPresentationAt=null;framePacing.reset();}const elapsed=active&&wasActive?frameSeconds:0;wasActive=active;const simStart=performance.now();

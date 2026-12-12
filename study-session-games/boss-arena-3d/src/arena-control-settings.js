@@ -1,6 +1,8 @@
 // C05: session-local accessibility and controller preferences.
 const initial=Object.freeze({size:100,opacity:100,sensitivity:100,joystickHeight:0,abilityHeight:0,joystickInset:0,abilityInset:0,handedness:'standard'});
 const bounded=(v,min,max,fallback)=>Number.isFinite(v)?Math.max(min,Math.min(max,Math.round(v))):fallback;
+function normalized(value,patch){return {size:bounded(patch.size,90,120,value.size),opacity:bounded(patch.opacity,65,100,value.opacity),sensitivity:bounded(patch.sensitivity,70,140,value.sensitivity),joystickHeight:bounded(patch.joystickHeight,0,36,value.joystickHeight),abilityHeight:bounded(patch.abilityHeight,0,36,value.abilityHeight),joystickInset:bounded(patch.joystickInset,0,32,value.joystickInset),abilityInset:bounded(patch.abilityInset,0,32,value.abilityInset),handedness:['standard','left'].includes(patch.handedness)?patch.handedness:value.handedness};}
+export function createControlDraft(values){let value=normalized(initial,values);return {view:()=>({...value}),set(patch={}){value=normalized(value,patch);return {...value};},reset(){value={...initial};return {...value};}};}
 export function createControlSettings(root){
  let value={...initial};
  function apply(){
@@ -12,7 +14,7 @@ export function createControlSettings(root){
   root.classList.toggle('ba-left-handed',value.handedness==='left');
  }
  function set(patch={}){
-  value={size:bounded(patch.size,90,120,value.size),opacity:bounded(patch.opacity,65,100,value.opacity),sensitivity:bounded(patch.sensitivity,70,140,value.sensitivity),joystickHeight:bounded(patch.joystickHeight,0,36,value.joystickHeight),abilityHeight:bounded(patch.abilityHeight,0,36,value.abilityHeight),joystickInset:bounded(patch.joystickInset,0,32,value.joystickInset),abilityInset:bounded(patch.abilityInset,0,32,value.abilityInset),handedness:['standard','left'].includes(patch.handedness)?patch.handedness:value.handedness};
+  const next=normalized(value,patch);if(Object.keys(next).every(k=>Object.is(next[k],value[k])))return {...value};value=next;
   apply();return {...value};
  }
  apply();
