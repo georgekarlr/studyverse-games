@@ -60,3 +60,5 @@ Each of the six composed character packages now carries its own validated factor
 
 ### Optional baked joint playback
 Updated composed packages can include quantized gait and wing clips and shared effect presentation curves. Loaded clip memory is included in animation diagnostics. Missing or malformed optional clips preserve existing presentation; live state blends, world transforms, materials and the shield renderer remain dynamic. No controls or gameplay rules change. Performance and visual parity remain unmeasured.
+
+The material atlas may be embedded in the environment package; the original standalone resource remains a compatibility fallback. All bodies share a single GPU texture array. Composed effects use an optional non-ground shader specialization, while the existing specialized transparent shield pass remains available. Loading or compilation failures use existing fallbacks.

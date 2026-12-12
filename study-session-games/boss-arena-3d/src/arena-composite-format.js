@@ -23,8 +23,11 @@ const check=ok=>{if(!ok)throw Error('Invalid composed arena asset.');};
 export function decodeCompositeAsset(buffer,kind){
  check(buffer instanceof ArrayBuffer&&buffer.byteLength>=24&&buffer.byteLength<=8*1024*1024);
  const h=new DataView(buffer),j=h.getUint32(8,true),v=h.getUint32(12,true),i=h.getUint32(16,true),start=24+j,end=start+v*COMPOSITE_STRIDE;
- check(h.getUint32(0,true)===0x50435653&&h.getUint32(4,true)===1&&h.getUint32(20,true)===buffer.byteLength&&j>0&&j%4===0&&j<=256*1024&&v>0&&v<=65535&&i>0&&i<=1200000&&end+i*2===buffer.byteLength);
+ check(h.getUint32(0,true)===0x50435653&&h.getUint32(4,true)===1&&h.getUint32(20,true)===buffer.byteLength&&j>0&&j%4===0&&j<=256*1024&&v>0&&v<=65535&&i>0&&i<=1200000&&end+i*2<=buffer.byteLength);
  const meta=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(buffer,24,j)));
+ const geometryEnd=end+i*2,materialBytes=buffer.byteLength-geometryEnd;
+ check(materialBytes===0||(kind==='environment'&&meta.materialBytes===256*256*5&&materialBytes===meta.materialBytes));
+ const material=materialBytes?new Uint8Array(buffer,geometryEnd,materialBytes):null;
  check(meta.kind===kind&&meta.version===1&&meta.variants&&typeof meta.variants==='object'&&Object.keys(meta.variants).length<=64);
  const vertices=new Uint8Array(buffer,start,v*COMPOSITE_STRIDE),indices=new Uint16Array(buffer,end,i),dv=new DataView(buffer,start,vertices.byteLength),parts=new Uint16Array(v);
  for(let k=0;k<v;k++){const at=k*COMPOSITE_STRIDE;
@@ -45,5 +48,5 @@ export function decodeCompositeAsset(buffer,kind){
  }
  // A malformed optional motion extension must not prevent valid geometry fallback.
  let motion=null;try{motion=decodeMotionLibrary(meta.motion,kind);}catch{/* Original procedural presentation remains available. */}
- return {kind,vertices,indices,variants:meta.variants,chunks:meta.chunks||[],groupCount:meta.groupCount||0,motion};
+ return {kind,vertices,indices,variants:meta.variants,chunks:meta.chunks||[],groupCount:meta.groupCount||0,motion,material};
 }

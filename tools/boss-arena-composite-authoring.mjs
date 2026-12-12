@@ -38,11 +38,11 @@ function makeBuilder(kind,geometry){
   if(!range){const offset=indices.length;records.forEach((p,i)=>append(ids[i],p.shape,p.local,level,''));range={offset,count:indices.length-offset};variantRanges.set(signature,range);}
   variants[key]={...range,shapes:records.map(p=>p.shape),locals:records.map(p=>p.local),slots:ids};},
  range(records,level,space){const offset=indices.length;for(const p of records)append(p.slot,p.shape,p.local??-1,level,space);return indices.length>offset?{offset,count:indices.length-offset}:null;},
- finish(extra={}){let json=JSON.stringify({kind,version:1,variants,...extra,motion:buildMotionLibrary(kind)});while(json.length%4)json+=' ';const bytes=new Uint8Array(24+json.length+vertexCount*COMPOSITE_STRIDE+indices.length*2),v=new DataView(bytes.buffer);v.setUint32(0,0x50435653,true);v.setUint32(4,1,true);v.setUint32(8,json.length,true);v.setUint32(12,vertexCount,true);v.setUint32(16,indices.length,true);v.setUint32(20,bytes.length,true);bytes.set(ascii(json),24);let at=24+json.length;for(const a of vertexChunks){bytes.set(a,at);at+=a.length;}for(const i of indices){v.setUint16(at,i,true);at+=2;}if(bytes.length>8*1024*1024)throw Error('Composite exceeds asset budget: '+kind);return bytes;}};
+ finish(extra={},material=null){if(material&&(!(material instanceof Uint8Array)||material.byteLength!==256*256*5||kind!=='environment'))throw Error('Invalid shared material data.');let json=JSON.stringify({kind,version:1,variants,...extra,motion:buildMotionLibrary(kind),...(material?{materialBytes:material.byteLength}:{})});while(json.length%4)json+=' ';const bytes=new Uint8Array(24+json.length+vertexCount*COMPOSITE_STRIDE+indices.length*2+(material?.byteLength||0)),v=new DataView(bytes.buffer);v.setUint32(0,0x50435653,true);v.setUint32(4,1,true);v.setUint32(8,json.length,true);v.setUint32(12,vertexCount,true);v.setUint32(16,indices.length,true);v.setUint32(20,bytes.length,true);bytes.set(ascii(json),24);let at=24+json.length;for(const a of vertexChunks){bytes.set(a,at);at+=a.length;}for(const i of indices){v.setUint16(at,i,true);at+=2;}if(material)bytes.set(material,at);if(bytes.length>8*1024*1024)throw Error('Composite exceeds asset budget: '+kind);return bytes;}};
 }
 function capture(run){const records=[],part=(parent,shape)=>records.push({shape,local:-1});part.fixed=(parent,shape,color,local)=>records.push({shape,local});part.effect=()=>{};part.effect.fixed=()=>{};part.castFocus=()=>{};beginMatrixFrame();try{run(part);}finally{endMatrixFrame();}return records;}
 const actor={x:0,z:0,heading:0},world={moving:0,bossMoving:0,gaitPhase:0,heroGaitPhase:0,reducedMotion:true,phase:1,awaken:0,effects:[],victory:0,phaseTransition:0};
-export function buildCompositeAssets(geometry){
+export function buildCompositeAssets(geometry,material=null){
  const out={};
  for(const kind of ['hero','guardian','crystal','astral','stone','solar']){
   const b=makeBuilder(kind,geometry),states=kind==='hero'?[0,1]:kind==='guardian'?[1,2,3]:[0];
@@ -73,7 +73,7 @@ export function buildCompositeAssets(geometry){
   const records=group.props.map((p,i)=>({...p,slot:n+i})),rows=new Float32Array(group.props.length*COMPOSITE_FLOATS);
   group.props.forEach((p,i)=>packCompositePart(rows,i,p.m,p.color,p.glow,p.metal,p.ground));chunk.rows.push(...rows);n+=records.length;
   chunk.groups.push({id:group.id,records});
- }finishChunk();out[COMPOSITE_FILES.environment]=env.finish({chunks,groupCount:groups.length});
+ }finishChunk();out[COMPOSITE_FILES.environment]=env.finish({chunks,groupCount:groups.length},material);
  const fx=makeBuilder('effects',geometry);
  for(const [level,detail] of tiers)for(const reduced of [false,true]){
   const records=capture(part=>renderCastFocus(transform(0,0,0),{index:0,progress:.5},{energy:1},'cyan',{part,detail,reducedMotion:reduced}));

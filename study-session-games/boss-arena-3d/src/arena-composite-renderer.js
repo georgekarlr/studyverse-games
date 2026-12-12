@@ -45,7 +45,9 @@ export function createCompositeRenderer(gl,scope,assets,compile,fragment,metrics
   const program=keep(scope.program(compile(gl,VERTEX,fragment))),block=gl.getUniformBlockIndex(program,'PartPalette');
   if(block===gl.INVALID_INDEX||block===0xffffffff)throw Error('Missing composed palette block.');
   gl.uniformBlockBinding(program,block,0);
-  const u=Object.fromEntries(['vp','eye','lightingQuality','contactActors','gridReady'].map(k=>[k,gl.getUniformLocation(program,k)]));
+  const locations=p=>Object.fromEntries(['vp','eye','lightingQuality','contactActors','gridReady'].map(k=>[k,gl.getUniformLocation(p,k)])),u=locations(program);
+  let effectProgram=null,effectUniforms=null;const effectSource=fragment.replace('ground=params.y','ground=0.');
+  if(effectSource!==fragment){const start=owned.length;try{const p=keep(scope.program(compile(gl,VERTEX,effectSource))),b=gl.getUniformBlockIndex(p,'PartPalette');if(b===gl.INVALID_INDEX||b===0xffffffff)throw Error('Missing effect palette block.');gl.uniformBlockBinding(p,b,0);effectUniforms=locations(p);effectProgram=p;}catch{releaseSince(start);if(gl.isContextLost())throw Error('Graphics context lost.');}}
   const paletteBuffer=keep(scope.buffer());gl.bindBuffer(gl.UNIFORM_BUFFER,paletteBuffer);gl.bufferData(gl.UNIFORM_BUFFER,stride*MAX_DRAWS*3,gl.DYNAMIC_DRAW);gpuOK(gl);
   let geometryBytes=0,paletteBytes=stride*MAX_DRAWS*3;
   for(const [kind,asset] of Object.entries(assets)){
@@ -114,11 +116,12 @@ export function createCompositeRenderer(gl,scope,assets,compile,fragment,metrics
   function issue(offset,count){gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,offset*2);metrics.draw(count);draws++;}
   function render({vp,eye,player,boss,budget,detailMap,restoreWinding}){
    if(!queue.length&&!environmentEnabled)return;
-   gl.useProgram(program);gl.disable(gl.CULL_FACE);gl.uniformMatrix4fv(u.vp,false,vp);gl.uniform3fv(u.eye,eye);detailMap.bind(program,budget.materialStrength);gl.uniform1f(u.lightingQuality,budget.lighting);gl.uniform1f(u.gridReady,detailMap.ready()?1:0);gl.uniform4f(u.contactActors,player.x,player.z,boss.x,boss.z);
+   let activeProgram=null;function activate(p,uniforms){if(p===activeProgram)return;activeProgram=p;gl.useProgram(p);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform1f(uniforms.gridReady,detailMap.ready()?1:0);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);}gl.disable(gl.CULL_FACE);activate(program,u);
    try{
     if(environmentEnabled){gl.bindVertexArray(environment.vao);for(const ch of environment.chunks){if(!ch.ranges.length)continue;gl.bindBufferBase(gl.UNIFORM_BUFFER,0,ch.buffer);for(const r of ch.ranges){issue(r.offset,r.count);environmentDraws++;}}}
     gl.bindBuffer(gl.UNIFORM_BUFFER,paletteBuffer);
     for(const s of queue){
+     if(s.kind==='effects'&&effectProgram)activate(effectProgram,effectUniforms);else activate(program,u);
      const n=s.variant.paletteFloats;
      if(s.rotation<0||s.lastCount!==n||!same(s.previous,s.data,n)){s.rotation=(s.rotation+1)%3;s.previous.set(s.data.subarray(0,n));s.lastCount=n;const offset=(s.i*3+s.rotation)*stride;gl.bufferSubData(gl.UNIFORM_BUFFER,offset,s.data,0,n);uploads++;uploadBytes+=n*4;}else skips++;
      gl.bindBufferRange(gl.UNIFORM_BUFFER,0,paletteBuffer,(s.i*3+s.rotation)*stride,BLOCK_BYTES);
