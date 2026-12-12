@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {createQuestionMode} from '../src/questions/mode-registry.js';
-import {createSessionLayout,validPlayerPosition} from '../src/gameplay/session-layout.js';
-import {createCrystalSystem} from '../src/gameplay/crystal-system.js';
-import {createArenaState} from '../src/arena-state.js';
-import {createSessionRequests,canFinish,canAdvance} from '../src/session/progression.js';
-import {buildSessionAssets} from '../tools/session-assets-core.mjs';
-import {decodeObject} from '../src/rendering/composite-format.js';
-import {OBJECTS} from '../src/rendering/asset-manifest.js';
+import {readFileSync,readdirSync} from 'node:fs';
+import {createQuestionMode} from '../study-session-games/crystal-arena-3d/src/questions/mode-registry.js';
+import {createSessionLayout,validPlayerPosition} from '../study-session-games/crystal-arena-3d/src/gameplay/session-layout.js';
+import {createCrystalSystem} from '../study-session-games/crystal-arena-3d/src/gameplay/crystal-system.js';
+import {createArenaState} from '../study-session-games/crystal-arena-3d/src/arena-state.js';
+import {createSessionRequests,canFinish,canAdvance} from '../study-session-games/crystal-arena-3d/src/session/progression.js';
+import {buildSessionAssets} from '../tools/crystal-arena-session-assets-core.mjs';
+import {decodeObject} from '../study-session-games/crystal-arena-3d/src/rendering/composite-format.js';
+import {OBJECTS} from '../study-session-games/crystal-arena-3d/src/rendering/asset-manifest.js';
 const types=['multiple_choice','multiple_select','matching','ordering','flashcard','fill_blank','short_answer'];
 const fixture=(type,n=4)=>{const choices=Array.from({length:n},(_,i)=>({id:'item-'+i,text:'Choice '+i,label:'Label '+i}));return {item_type:type,content:{question:'Question',prompt:'Prompt',options:choices,left:choices,right:choices,choices,front:'Front',back:'Back',blanks:[{placeholder:'Answer'}]}};};
 const stateFor=(type,n)=>{const mode=createQuestionMode(fixture(type,n));return {mode,state:createArenaState(mode)};};
@@ -38,11 +38,22 @@ test('host-authoritative eligibility and revision-bound acknowledgment',()=>{
  for(const mode of ['completion','mastery']){const s={...current,encounter:{mode,eligible:false,canAdvance:true}};assert(canAdvance(s));assert(!canFinish(s));assert(canFinish({...s,encounter:{mode,eligible:true,canAdvance:false}}));}
 });
 test('authored assets decode and match committed bytes',()=>{
- for(const a of buildSessionAssets()){assert.deepEqual(a.desc,OBJECTS[a.name]);const decoded=decodeObject(a.buffer,a.desc);assert(decoded.vertices.length>0);assert.deepEqual(new Uint8Array(a.buffer),new Uint8Array(readFileSync(new URL('../'+a.path,import.meta.url))));}
+ for(const a of buildSessionAssets()){assert.deepEqual(a.desc,OBJECTS[a.name]);const decoded=decodeObject(a.buffer,a.desc);assert(decoded.vertices.length>0);assert.deepEqual(new Uint8Array(a.buffer),new Uint8Array(readFileSync(new URL('../study-session-games/crystal-arena-3d/'+a.path,import.meta.url))));}
 });
 
 test('navigation supersedes a pending response and stale modal revisions cannot submit',()=>{
  let current={index:0,total:2,revision:3,item:fixture('multiple_choice'),answer:null,editing:false,remainingSeconds:null},calls=0,failures=0;
  const ctx={getState:()=>current,submit:()=>{calls++;return true;},next:()=>true,requestFinish:()=>true,requestExit:()=>true};
  const requests=createSessionRequests(ctx,{onPending(){},onState(){},onFailure(){failures++;},timeout:1000});requests.receive(current);const old=current;assert(requests.issue('submit',{kind:'single_choice',choiceId:'item-0'},old));current={...current,index:1,revision:4};requests.receive(current);assert.equal(requests.pending(),null);assert(!requests.issue('submit',{kind:'single_choice',choiceId:'item-0'},old));assert.equal(calls,1);assert.equal(failures,0);assert(requests.issue('submit',{kind:'single_choice',choiceId:'item-0'},current));requests.dispose();
+});
+
+
+test('session import folder contains only supported runtime source and registered assets',()=>{
+ const root=new URL('../study-session-games/crystal-arena-3d/',import.meta.url);
+ assert.deepEqual(readdirSync(root).sort(),['assets','src','studyverse.game.json']);
+ const manifest=JSON.parse(readFileSync(new URL('studyverse.game.json',root),'utf8'));
+ assert.equal(manifest.game_type,'study_session');assert.equal(manifest.framework,'vanilla');assert.equal(manifest.entry_file,'src/main.js');
+ assert(readFileSync(new URL(manifest.entry_file,root),'utf8').includes('export function renderSession('));
+ function check(dir,allowed){for(const entry of readdirSync(dir,{withFileTypes:true})){const child=new URL(entry.name+(entry.isDirectory()?'/':''),dir);if(entry.isDirectory())check(child,allowed);else assert(allowed.test(entry.name),'Unsupported import extension: '+entry.name);}}
+ check(new URL('src/',root),/\.(js|css|json)$/i);check(new URL('assets/',root),/\.(bin|svg)$/i);
 });

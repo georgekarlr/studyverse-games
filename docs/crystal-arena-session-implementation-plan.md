@@ -8,7 +8,7 @@ Destination: study-session-games/crystal-arena-3d/
 
 ## 1. Scope, goals and constraints
 
-Copy the entire working source folder into the destination, then modify only the copy. Keep the Standard Study Crystal Arena byte-for-byte unchanged. Do not modify Boss Arena, other games, or StudyVerse Offline. The new game must be independently installable, with local copies of its runtime assets and modules; no runtime imports from sibling games. Preserve the source's WebGL 1281 fix and asset-first renderer. No legacy compatibility path, no procedural geometry or runtime skeletal construction, and no arbitrary asset size target (actual host limits still apply). Make code composable, with a distinct game identity and no internal filenames in the application UI. Create a separate user manual in the new folder; update it when user-facing logic changes, not for unchanged behavior.
+Copy the entire working source folder into the destination, then modify only the copy. Keep the Standard Study Crystal Arena byte-for-byte unchanged. Do not modify Boss Arena, other games, or StudyVerse Offline. The new game must be independently installable, with local copies of its runtime assets and modules; no runtime imports from sibling games. Preserve the source's WebGL 1281 fix and asset-first renderer. No legacy compatibility path, no procedural geometry or runtime skeletal construction, and no arbitrary asset size target (actual host limits still apply). Make code composable, with a distinct game identity and no internal filenames in the application UI. Maintain a separate Crystal Arena Session user manual in the repository documentation directory; update it when user-facing logic changes, not for unchanged behavior.
 
 Goals: all seven question types; persistent arena, camera and player; physical crystal-based answers; compatible session configuration support; host-authoritative evaluation and advancement; existing visual design; fully baked new assets, one logical object per asset.
 
@@ -85,7 +85,7 @@ Suggested module organization (development paths only):
 - src/gameplay/: crystal-ownership.js, crystal-holders.js, crystal-system.js, energy-crystal.js, interaction-targets.js; adapt arena-layout.js, player-mobility.js, arena-hazards.js, arena-recovery.js, golem-movement.js.
 - src/rendering/: extend the copied asset loader, manifest, complete-object scene, GPU backend, animation playback and presentation clock rather than replacing the renderer.
 - src/ui/: adapt controls, HUD, dialogs, preferences; add composable question references, input and official feedback components.
-- assets/, tools/, tests/, docs/, README.md and studyverse.game.json remain self-contained in the copy. Proposed names can be adjusted to existing conventions.
+- The importable game folder contains only assets/, src/ and studyverse.game.json. The game remains self-contained at runtime. Keep the dedicated user guide and architecture notes in repository-level docs/, tests in tests/, and asset-authoring tools in tools/ to match StudyVerse Offline's Vanilla Session import restrictions.
 
 ## 5. Question-specific logic and layouts
 

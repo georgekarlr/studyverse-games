@@ -2,6 +2,10 @@
 
 Independent Study Session copy of the asset-first Crystal Arena. The original Standard Study game is unchanged.
 
+## Import into StudyVerse Offline
+
+Use the Study Session game IDE with the Vanilla framework. Import the complete `study-session-games/crystal-arena-3d` folder from the StudyVerse Games repository on branch `main`, or select that folder from a fresh local checkout. Keep the root game metadata, source and all offline assets together. Do not import the entire repository, Standard Study edition or repository-level documentation, tests or development tools. The game folder deliberately contains only supported runtime files. Use Live Test to verify the imported module before saving or starting a study session.
+
 ## How to play
 
 Move with WASD, arrows or the joystick. Approach a passive lettered golem and use Attack (R) five times to collect its crystal. You carry one at a time. Use Interact (F) near a holder to deposit, retrieve, or swap. Tap/click a nearby world label to select a target manually. Dash (Shift) and Blink (1/E) retain their original movement and cooldowns. Tap the small carried-crystal letter square and confirm Return to reform only its original golem. No full-width return panel.
@@ -24,6 +28,6 @@ Settings preserve camera mode/distance, reduced motion, UI size, reading text si
 
 ## Development
 
-The source copy was taken from the working Standard Study baseline. The session manifest uses the public StudyVerse renderSession contract. The runtime uses public question and response data only; gameplay ownership is local. The new holder, central crystal and collectible are complete indexed assets generated offline by tools/generate-session-assets.mjs. Do not generate geometry during play. See repository docs/crystal-arena-session-implementation-plan.md for the design and acceptance criteria.
+The source copy was taken from the working Standard Study baseline. The session manifest uses the public StudyVerse renderSession contract. The runtime uses public question and response data only; gameplay ownership is local. The new holder, central crystal and collectible are complete indexed assets generated offline by tools/generate-crystal-arena-session-assets.mjs. Do not generate geometry during play. See repository docs/crystal-arena-session-implementation-plan.md for the design and acceptance criteria.
 
-Run session regression tests with Node's test runner (ES module mode where needed). Actual host compiler, real WebGL and device performance require separate validation.
+From the repository root, run `node --experimental-default-type=module --test tests/crystal-arena-session.test.mjs`. Development files live outside the importable game folder. Actual host compiler, real WebGL and device performance require separate validation.
