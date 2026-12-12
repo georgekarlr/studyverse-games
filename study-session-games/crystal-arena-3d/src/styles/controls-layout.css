@@ -16,7 +16,7 @@
 .ca-game .ca-status{grid-area:status;position:static;transform:none;width:fit-content;max-width:100%;min-width:0;justify-self:center;overflow-wrap:anywhere}
 .ca-game .ca-actions{grid-area:actions;position:static;display:grid;grid-template-rows:auto auto;gap:4px;justify-items:stretch;min-width:0;width:calc(var(--ca-skill-size) + var(--ca-skill-size) + var(--ca-action-gap));pointer-events:none}
 .ca-game .ca-interaction{max-width:100%;min-width:0;overflow-wrap:anywhere;justify-self:end}
-.ca-game .ca-abilities{display:grid;grid-template-areas:"dash blink" "attack interact";grid-template-columns:repeat(2,var(--ca-skill-size));grid-template-rows:repeat(2,var(--ca-skill-size));gap:var(--ca-action-gap);align-items:center;justify-items:center;pointer-events:none}
+.ca-game .ca-abilities{display:grid;grid-template-areas:"dash blink" "interact attack";grid-template-columns:repeat(2,var(--ca-skill-size));grid-template-rows:repeat(2,var(--ca-skill-size));gap:var(--ca-action-gap);align-items:center;justify-items:center;pointer-events:none}
 .ca-game .ca-abilities [data-ui=dash]{grid-area:dash}
 .ca-game .ca-abilities [data-ui=blink]{grid-area:blink}
 .ca-game .ca-abilities [data-ui=attack]{grid-area:attack}
