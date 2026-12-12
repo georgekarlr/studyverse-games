@@ -98,3 +98,33 @@ test('shield plan reuses one shell per protected actor, sorts, and falls back co
  v=s.select({...p,eye:[0,1.27,3.8]});assert.ok(v.arcs.some(x=>x.color==='cyan'));
  v=s.select({...p,showGuardian:false,barrier:0});assert.equal(v.shells.length+v.arcs.length,0);
 });
+
+test('all eight composed assets regenerate byte-for-byte and obey bounded geometry and palette layouts',async()=>{
+ const {buildCompositeAssets}=await import('../tools/boss-arena-composite-authoring.mjs');
+ const {COMPOSITE_FILES,COMPOSITE_STRIDE,MAX_COMPOSITE_PARTS,decodeCompositeAsset}=await import('../study-session-games/boss-arena-3d/src/arena-composite-format.js');
+ const base=decodeMeshLibrary(await bytes('assets/celestial-base.glb'),BASE_NAMES),high=decodeMeshLibrary(await bytes('assets/celestial-rigid-detail.glb'),DETAIL_NAMES);
+ const generated=buildCompositeAssets({...base,...Object.fromEntries(Object.entries(high).map(([k,v])=>['high_'+k,v]))});
+ const expected={hero:8,guardian:12,crystal:4,astral:4,stone:4,solar:4,environment:0,effects:14};let total=0;
+ for(const [kind,name] of Object.entries(COMPOSITE_FILES)){
+  const b=await bytes('assets/'+name),a=decodeCompositeAsset(b,kind);total+=b.byteLength;
+  assert.deepEqual(new Uint8Array(b),generated[name],kind+' authoring mismatch');
+  assert.equal(Object.keys(a.variants).length,expected[kind]);assert.equal(a.vertices.length%COMPOSITE_STRIDE,0);assert.ok(a.indices instanceof Uint16Array);
+  for(const v of Object.values(a.variants))assert.ok(v.shapes.length<=MAX_COMPOSITE_PARTS&&v.slots.length===v.shapes.length);
+  const broken=b.slice(0);new DataView(broken).setUint32(4,99,true);assert.throws(()=>decodeCompositeAsset(broken,kind));
+ }
+ assert.ok(total<5*1024*1024,'bounded composed package size');
+});
+test('composed environment preserves all authored visibility groups and both detail tiers',async()=>{
+ const {groupArenaEnvironment}=await import('../study-session-games/boss-arena-3d/src/arena-environment.js'),{COMPOSITE_FILES,decodeCompositeAsset,COMPOSITE_FLOATS}=await import('../study-session-games/boss-arena-3d/src/arena-composite-format.js');
+ const groups=groupArenaEnvironment(),a=decodeCompositeAsset(await bytes('assets/'+COMPOSITE_FILES.environment),'environment');
+ assert.equal(a.groupCount,groups.length);assert.equal(groups.flatMap(g=>g.props).length,236);assert.equal(a.chunks.length,2);assert.equal(a.chunks.reduce((sum,ch)=>sum+ch.rows.length/COMPOSITE_FLOATS,0),236);
+ const base=decodeMeshLibrary(await bytes('assets/celestial-base.glb'),BASE_NAMES);
+ for(const ch of a.chunks)for(const g of ch.groups)for(const tier of [1,2]){
+  const expected=groups[g.id].props.filter(p=>p.detail<=tier).reduce((n,p)=>n+base[p.shape].indices.length,0);assert.equal(g[tier]?.count||0,expected);
+ }
+});
+test('composed fixed part vertices retain original joint-space positions within encoding precision',async()=>{
+ const {COMPOSITE_FILES,decodeCompositeAsset,COMPOSITE_STRIDE}=await import('../study-session-games/boss-arena-3d/src/arena-composite-format.js'),{RIGID_LOCAL_ROWS}=await import('../study-session-games/boss-arena-3d/src/arena-rigid-local-data.js');
+ const base=decodeMeshLibrary(await bytes('assets/celestial-base.glb'),BASE_NAMES),a=decodeCompositeAsset(await bytes('assets/'+COMPOSITE_FILES.hero),'hero'),v=a.variants['base:2:0'],source=base[v.shapes[0]],m=RIGID_LOCAL_ROWS[v.locals[0]],idx=a.indices[v.offset],j=source.indices[0]*6,dv=new DataView(a.vertices.buffer,a.vertices.byteOffset,a.vertices.byteLength);
+ for(let k=0;k<3;k++){const expected=m[k]*source.vertices[j]+m[k+4]*source.vertices[j+1]+m[k+8]*source.vertices[j+2]+m[k+12],actual=dv.getInt16(idx*COMPOSITE_STRIDE+k*2,true)/32767*8;near(actual,expected,.00013);}
+});

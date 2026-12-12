@@ -67,6 +67,7 @@ try{
     const {loadArenaAssets}=await import(prefix+'/src/arena-asset-store.js'),{createScene}=await import(prefix+'/src/scene.js'),{createArenaCamera}=await import(prefix+'/src/arena-camera.js');
     const assets=await loadArenaAssets(new AbortController().signal),camera=createArenaCamera().view(),canvas=document.createElement('canvas');
     if('shield' in assets)assets.shield=null; // identical opaque visual workload for Phase 6 regression
+    if('composites' in assets)assets.composites=null;
     canvas.style.cssText='width:240px;height:320px';document.body.append(canvas);
     const counts={calls:0,bytes:0,draws:0,triangles:0},oldUpload=proto.bufferSubData,oldDraw=proto.drawElementsInstanced;
     proto.bufferSubData=function(target,offset,src,start=0,length=src.length-start){counts.calls++;counts.bytes+=length*src.BYTES_PER_ELEMENT;return oldUpload.apply(this,arguments);};
@@ -94,7 +95,7 @@ try{
   const check=(v,m)=>{if(!v)throw Error(m)},proto=WebGL2RenderingContext.prototype;
   window.StudyVerseAssets={has:()=>true,readArrayBuffer:async p=>(await fetch('/'+p)).arrayBuffer()};
   const {loadArenaAssets}=await import('/src/arena-asset-store.js'),{createScene}=await import('/src/scene.js'),{createArenaCamera}=await import('/src/arena-camera.js');
-  const assets=await loadArenaAssets(new AbortController().signal);check(assets.shield,'shield asset not decoded');
+  const assets=await loadArenaAssets(new AbortController().signal);check(assets.shield,'shield asset not decoded');assets.composites=null; // isolate shield pass state checks
   const canvas=document.createElement('canvas');canvas.style.cssText='width:360px;height:640px';document.body.append(canvas);
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'}),oldDraw=proto.drawElements,oldUpload=proto.bufferData,oldTex=proto.texImage2D;
   let draws=0,uploads=0,textureUploads=0;
@@ -118,4 +119,58 @@ try{
   }finally{fallbackScene?.dispose();scene?.dispose();assets.dispose();canvas.remove();proto.drawElements=oldDraw;proto.bufferData=oldUpload;proto.texImage2D=oldTex;}
  });
  console.log('Boss Arena transparent shield:',JSON.stringify(shieldCheck));
+
+ const composedCheck=await page.evaluate(async()=>{
+  const check=(v,m)=>{if(!v)throw Error(m)};
+  window.StudyVerseAssets={has:()=>true,readArrayBuffer:async p=>{const r=await fetch('/'+p);if(!r.ok)throw Error('asset unavailable');return r.arrayBuffer();}};
+  const {loadArenaAssets}=await import('/src/arena-asset-store.js'),{createScene}=await import('/src/scene.js'),{createArenaCamera}=await import('/src/arena-camera.js');
+  const assets=await loadArenaAssets(new AbortController().signal);check(Object.keys(assets.composites).length===8,'composed assets missing');
+  const kinds=['Crystal Minion','Astral Wisp','Stone Familiar','Solar Wisp'];
+  function createWorld(){return {player:{x:0,z:3.8,heading:0},boss:{x:0,z:-1.8,heading:0},t:0,camera:createArenaCamera().view(),reducedMotion:true,moving:0,bossMoving:0,gaitPhase:0,heroGaitPhase:0,guardianAction:{kind:'idle',progress:0},guardianAegis:{active:true,flash:0,progress:1},barrier:1,phase:2,summons:kinds.map((kind,type)=>({id:type+1,kind,type,x:(type-1.5)*1.4,z:1,heading:0,age:0,gait:0,health:2,maximum:3,state:'roam',clock:0})),effects:[],projectiles:[],victory:0};}
+  function run(composed){
+   const canvas=document.createElement('canvas');canvas.style.cssText='width:240px;height:320px';document.body.append(canvas);
+   const scene=createScene(canvas,composed?assets:{...assets,composites:null},m=>{throw Error(m)}),gl=canvas.getContext('webgl2'),world=createWorld(),settings={quality:'High',eligible:false,phase:'arena',resolutionScale:1};
+   const proto=WebGL2RenderingContext.prototype,oldBuffer=proto.bufferData,oldTex=proto.texImage2D;let allocations=0,textures=0;
+   try{
+    scene.render(world,settings);const first=scene.performance(),pixels=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+    for(let i=0;i<20;i++)scene.render(world,settings);
+    if(composed){check(first.compositeResident===8&&first.compositeActors===6&&first.compositeEnvironment&&first.compositeEnvironmentDraws>0,'composed renderer not active');const idle=scene.performance();check(idle.compositeUploads===0&&idle.compositeSkipped>=6&&idle.uploadCalls===0,'unchanged palettes reuploaded');}
+    proto.bufferData=function(...a){if(this===gl)allocations++;return oldBuffer.apply(this,a);};proto.texImage2D=function(...a){if(this===gl)textures++;return oldTex.apply(this,a);};
+    let draws=0,triangles=0,bytes=0,actorDraws=0,effectDraws=0,fallbacks=0,ts=[];
+    for(let i=0;i<180;i++){
+     world.t=i/60;world.reducedMotion=i%40<10;world.moving=1;world.bossMoving=.6;world.heroGaitPhase=i*.035%1;world.gaitPhase=i*.02%1;world.player.x=Math.sin(i*.02)*1.5;world.player.z=3.8+Math.cos(i*.02)*.5;world.boss.x=Math.cos(i*.014);world.player.heading=i*.013;world.boss.heading=i*.009;world.phase=1+Math.floor(i/60);world.awaken=i>=90?1:0;
+     world.swing={index:Math.floor(i/12)%5,progress:(i%12)/12};
+     const action=i%60;world.guardianAction=action<15?{kind:'smash_warning',progress:action/15}:action<30?{kind:'orb_warning',progress:(action-15)/15,target:{x:1,z:1}}:action<45?{kind:'dash_travel',progress:(action-30)/15,origin:{x:0,z:-2}}:{kind:'blink_travel',progress:(action-45)/15,origin:{x:0,z:-2}};
+     world.phaseTransition=i%60<12?.6:0;world.guardianAegis.active=i%30<18;world.guardianAegis.flash=i%17===0?.24:0;world.guardianAegis.transition=i%20===0?.45:0;
+     world.projectiles=i%30<15?[{x:1,z:1}]:[{x:1,z:1},{x:-1,z:1}];world.effects=[{kind:['heal','barrier','awakening','dash','blink','impact'][Math.floor(i/15)%6],x:world.player.x,z:world.player.z,duration:1,remaining:.6}];
+     for(const f of world.summons){f.age=world.t;f.gait=i*.04%1;f.state=['appear','roam','charge','recover','disperse'][Math.floor(i/12)%5];f.clock=.18;}
+     settings.quality=i<60?'High':i<120?'Medium':'Ultra';
+     const start=performance.now();scene.render(world,settings);ts.push(performance.now()-start);const p=scene.performance();draws+=p.draws;triangles+=p.triangles;bytes+=p.uploadBytes+(p.compositeUploadBytes||0);actorDraws+=p.compositeActors||0;effectDraws+=p.compositeEffects||0;fallbacks+=p.compositeFallbacks||0;
+    }
+    ts.sort((a,b)=>a-b);const last=scene.performance(),result={first,pixels,draws,triangles,bytes,actorDraws,effectDraws,fallbacks,p95:ts[Math.ceil(ts.length*.95)-1],allocations,textures,error:gl.getError(),last};
+    if(composed){
+     check(fallbacks===0&&effectDraws>0&&actorDraws>0,'unexpected topology fallback or missing effects');
+     check(allocations===0&&textures===0,'resources recreated during active rendering');
+     // Exercise all camera modes and distant/near detail choices; visibility is
+     // still governed by the original obstruction groups.
+     const cam=createArenaCamera();for(const mode of ['follow','free','frame','auto','guardian'])for(const distance of [75,180]){world.camera=cam.set({mode,yaw:75,distance});scene.render(world,settings);check(scene.performance().compositeFallbacks===0,'camera variant mismatch');}
+     check(gl.getError()===gl.NO_ERROR,'camera exercise GL error');
+    }
+    return result;
+   }finally{proto.bufferData=oldBuffer;proto.texImage2D=oldTex;scene.dispose();canvas.remove();}
+  }
+  try{
+   const before=run(false),after=run(true);let sum=0,large=0;
+   for(let i=0;i<before.pixels.length;i+=4){const d=Math.abs(before.pixels[i]-after.pixels[i])+Math.abs(before.pixels[i+1]-after.pixels[i+1])+Math.abs(before.pixels[i+2]-after.pixels[i+2]);sum+=d;if(d>45)large++;}
+   const fidelity={meanRgbError:sum/(before.pixels.length/4*3),largePixelFraction:large/(before.pixels.length/4)};delete before.pixels;delete after.pixels;
+   check(before.error===0&&after.error===0,'composed benchmark GL error');check(after.draws<before.draws,'composed draw count did not improve');check(after.triangles<=before.triangles*1.15,'unexpected triangle workload increase');check(fidelity.meanRgbError<1&&fidelity.largePixelFraction<.02,'visual fidelity regression');
+   // An individual missing model must use the previous shared renderer, not
+   // hide a character or abort the encounter.
+   const partial={...assets.composites};delete partial.hero;const canvas=document.createElement('canvas');canvas.style.cssText='width:240px;height:320px';document.body.append(canvas);
+   const scene=createScene(canvas,{...assets,composites:partial},m=>{throw Error(m)});
+   try{scene.render(createWorld(),{quality:'High',eligible:false,phase:'arena',resolutionScale:1});const p=scene.performance();check(p.compositeResident===7&&p.compositeActors===5&&canvas.getContext('webgl2').getError()===0,'individual missing model fallback failed');}finally{scene.dispose();canvas.remove();}
+   return {before,after,fidelity,missingModelFallback:true,cameraModes:true,assetCount:8};
+  }finally{assets.dispose();}
+ });
+ console.log('Boss Arena composed benchmark:',JSON.stringify(composedCheck));
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
