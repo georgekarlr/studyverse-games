@@ -146,3 +146,20 @@ test('composite shader palette interpolation survives host named-import lowering
  assert.ok(result.vertex.includes('vec4 rows['+(MAX_COMPOSITE_PARTS*5)+']'));
  assert.equal(result.bytes,MAX_COMPOSITE_PARTS*COMPOSITE_FLOATS*4);
 });
+
+test('action telemetry retains overlapping groups beyond the recent frame ring and resets',async()=>{
+ const {createFrameTelemetry,frameActionMask}=await import('../study-session-games/boss-arena-3d/src/arena-frame-telemetry.js');
+ const t=createFrameTelemetry(),mask=frameActionMask({guardianAction:{kind:'blink_travel'}},{summons:[{state:'appear'}],phaseTransition:.5});
+ t.record(64,8,0,2,0,64,20,{assemblyMs:4,submissionMs:3,draws:18,uploadBytes:1024,instanceGrowth:1},mask);
+ for(let i=0;i<620;i++)t.record(16,1,0);
+ const a=t.actions();assert.equal(a.find(v=>v.label==='Blink').worst,64);assert.equal(a.find(v=>v.label==='Summon / convergence').longFrames,1);assert.equal(a.find(v=>v.label==='Familiar active').growth,1);assert.equal(t.view().max,16);t.reset();assert.deepEqual(t.actions(),[]);
+});
+test('CPU budget defers fixed-step catch-up without changing step size or discarding ordinary debt',()=>{
+ const c=createArenaFixedClock();let total=0;c.advance(.1,true,dt=>{total+=dt;},()=>false);assert.equal(c.steps(),2);near(c.debt(),4/60);near(c.discarded(),0);c.advance(0,true,dt=>{total+=dt;});assert.equal(c.steps(),4);near(total,.1);near(c.debt(),0);
+});
+test('preallocated matrix and batch scratch remain reusable',async()=>{
+ const {warmMatrixPool,matrixFrameGrowth}=await import('../study-session-games/boss-arena-3d/src/math3d.js');
+ const {createBatchRevision}=await import('../study-session-games/boss-arena-3d/src/arena-upload-cache.js');
+ warmMatrixPool();beginMatrixFrame();for(let i=0;i<2048;i++)transform(i,0,0);assert.equal(matrixFrameGrowth(),0);endMatrixFrame();
+ const r=createBatchRevision(18,64),a=new Float32Array(64*18),b=r.exchange(a,1);assert.notEqual(a,b);b[0]=1;assert.equal(r.exchange(b,1),a);
+});

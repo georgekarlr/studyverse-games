@@ -1,8 +1,11 @@
 // Frame-local scratch buffers: every result stays valid until endMatrixFrame.
-const pool=[];let cursor=0,active=false;
-export function beginMatrixFrame(){cursor=0;active=true;}
+const pool=[];let cursor=0,active=false,growth=0;
+// Reserve the ordinary six-actor/effect scratch working set before gameplay.
+export function warmMatrixPool(count=2048){while(pool.length<Math.min(2048,count))pool.push(new Float32Array(16));}
+export function matrixFrameGrowth(){return growth;}
+export function beginMatrixFrame(){cursor=0;growth=0;active=true;}
 export function endMatrixFrame(){active=false;cursor=0;}
-function matrix(){if(!active)return new Float32Array(16);return pool[cursor]||(pool[cursor]=new Float32Array(16));}
+function matrix(){if(!active)return new Float32Array(16);if(!pool[cursor]){pool[cursor]=new Float32Array(16);growth++;}return pool[cursor];}
 function take(){const out=matrix();if(active)cursor++;return out;}
 // Fast path for offline fixed local matrices containing scale and translation only.
 export function multiplyFixed(a,b,diagonal){

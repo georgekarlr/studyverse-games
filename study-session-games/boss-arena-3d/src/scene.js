@@ -1,5 +1,5 @@
 import {attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
-import {multiply,multiplyFixed,transform,viewProjection,beginMatrixFrame,endMatrixFrame} from './math3d.js';
+import {multiply,multiplyFixed,transform,viewProjection,beginMatrixFrame,endMatrixFrame,warmMatrixPool,matrixFrameGrowth} from './math3d.js';
 import {sceneryObstructsView} from './arena-motion.js';
 import {createCameraAnchor} from './arena-ux.js';
 import {cameraPlacement,createCameraFraming} from './arena-camera.js';
@@ -88,7 +88,7 @@ function createRenderer(canvas,assets){
   const detailMap=createMaterialDetail(gl,scope);detailMap.upload(assets.material);
   const geometry={...assets.base,...Object.fromEntries(Object.entries(assets.high).map(([name,m])=>['high_'+name,m]))};
   const radii=new Map();for(const [name,m] of Object.entries(geometry)){let r=0;for(let i=0;i<m.vertices.length;i+=6)r=Math.max(r,Math.hypot(m.vertices[i],m.vertices[i+1],m.vertices[i+2]));radii.set(name,r);}
-  instances=createInstanceBatches(gl,scope,geometry,palette,metrics);instances.warmBase();
+  instances=createInstanceBatches(gl,scope,geometry,palette,metrics);instances.warmBase();warmMatrixPool();
   const shieldRenderer=createTransparentShield(gl,scope,assets.shield,program,metrics),shieldPlan=createShieldPlan();
   const lod=createActorLod(),activeKeys=new Set();let resident=false,actorLod='base',actorBudget=null;
   function syncDetail(wanted){resident=wanted;}
@@ -102,7 +102,7 @@ function createRenderer(canvas,assets){
   function part(parent,shape,color,x,y,z,sx,sy,sz,ry=0,rx=0,rz=0,glow=0,metal=.2){visualDraw(shape,multiply(parent,transform(x,y,z,sx,sy,sz,ry,rx,rz)),color,glow,metal);}
   part.fixed=(parent,shape,color,index,glow=0,metal=.2)=>{if(!composite?.record(shape,parent,color,index,glow,metal))legacyPart.fixed(parent,shape,color,index,glow,metal);};
   part.effect=legacyPart;
-  function compose(kind,key,run,visible=true){if(composite)composite.capture(kind,key,run,visible);else run();}
+  function compose(kind,key,run,visible=true,identity=null){if(composite)composite.capture(kind,key,run,visible,identity);else run();}
   part.castFocus=(parent,swing,cast,color,options)=>compose('effects','cast:'+castVariant(actorLod,options.detail,options.reducedMotion),()=>renderCastFocus(parent,swing,cast,color,{...options,part}));
   const groups=groupArenaEnvironment(),occluded=new WeakMap(),visibilityKey=createRenderKey(11),visibleGroups=[];let hiddenProps=0;
   const boundsCache=new Map();for(const g of groups)g.bounds=sceneryBounds(g.props,geometry,boundsCache);
@@ -118,7 +118,7 @@ function createRenderer(canvas,assets){
   function render(world,settings){
     quality=settings.quality;budget=getVisualBudget(quality);
     const size=viewportSize.read(),{w,h}=renderSize(size.width,size.height,size.dpr,quality,settings.resolutionScale,limits);
-    let visibilityMs=0,assemblyMs=0,submissionMs=0,shieldShells=0,shieldFallbacks=0;metrics.begin();instances.begin();composite?.begin();beginMatrixFrame();try{
+    let visibilityMs=0,assemblyMs=0,submissionMs=0,shieldShells=0,shieldFallbacks=0;metrics.begin();instances.begin();composite?.begin(world.summons);beginMatrixFrame();try{
     syncDetail(quality==='High'||quality==='Ultra');detailMap.setEnabled(quality==='High'||quality==='Ultra');
     const visualDt=Number.isFinite(world.presentationDt)?world.presentationDt:world.t-lastTime;world=poses.update(world,visualDt);
     // One logical resize per selected target; do not assign unchanged dimensions.
@@ -141,8 +141,8 @@ function createRenderer(canvas,assets){
     visibilityMs=performance.now()-visibilityStarted;const assemblyStarted=performance.now();
     activeKeys.clear();activeKeys.add('hero');activeKeys.add('guardian');for(const f of world.summons||[])activeKeys.add(f.id??f);lod.begin(activeKeys);
     const guardianLod=lod.choose('guardian',boss,eye,h,quality,4.2),heroLod=lod.choose('hero',player,eye,h,quality,2.2);
-    captureOpaque(()=>compose('guardian',actorVariant(guardianLod,guardianLod==='low'?0:budget.detail,Math.max(1,Math.min(3,world.phase||1))),()=>guardian(boss,t,!settings.eligible,world),frustum.visibleSphere(boss.x,2.2,boss.z,4.5)),guardianLod);
-    captureOpaque(()=>compose('hero',actorVariant(heroLod,heroLod==='low'?0:budget.detail,world.awaken>0?1:0),()=>hero(player,t,world),frustum.visibleSphere(player.x,1.2,player.z,3.2)),heroLod);
+    captureOpaque(()=>compose('guardian',actorVariant(guardianLod,guardianLod==='low'?0:budget.detail,Math.max(1,Math.min(3,world.phase||1))),()=>guardian(boss,t,!settings.eligible,world),frustum.visibleSphere(boss.x,2.2,boss.z,4.5),'guardian'),guardianLod);
+    captureOpaque(()=>compose('hero',actorVariant(heroLod,heroLod==='low'?0:budget.detail,world.awaken>0?1:0),()=>hero(player,t,world),frustum.visibleSphere(player.x,1.2,player.z,3.2),'hero'),heroLod);
     const ga=world.guardianAction,magicColor=world.phase===3?'gold':world.phase===2?'violet':[1,.38,.08],magicAccent=world.phase===3?'ivory':world.phase===2?'ice':[1,.85,.30];
     const aegis=world.guardianAegis,showAegis=Boolean(aegis)&&settings.phase!=='victory';
     captureOpaque(()=>{
@@ -152,7 +152,7 @@ function createRenderer(canvas,assets){
     // Charging crystals remain above the guardian, never on the floor.
     if(showAegis&&!aegis.active){const count=world.reducedMotion?2:3;compose('effects','recharge:'+count,()=>{for(let i=0;i<count;i++){const a=i*2*Math.PI/count+(world.reducedMotion?0:t*.65),r=1.05-.32*aegis.progress;visualDraw('crystal',transform(boss.x+Math.cos(a)*r,4.25,boss.z+Math.sin(a)*r,.10,.17+.14*aegis.progress,.10,a),'ivory',.20+.45*aegis.progress);}},frustum.visibleSphere(boss.x,4.25,boss.z,1.5));}
     });
-    for(const f of world.summons||[]){const level=lod.choose(f.id??f,f,eye,h,quality,1.8);captureOpaque(()=>compose(familiarAsset(f),actorVariant(level,level==='low'?0:budget.detail),()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:level==='low'?0:budget.detail}),frustum.visibleSphere(f.x,1.2,f.z,2.6)),level);}
+    for(const f of world.summons||[]){const level=lod.choose(f.id??f,f,eye,h,quality,1.8);captureOpaque(()=>compose(familiarAsset(f),actorVariant(level,level==='low'?0:budget.detail),()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:level==='low'?0:budget.detail}),frustum.visibleSphere(f.x,1.2,f.z,2.6),'familiar:'+f.id),level);}
     captureOpaque(()=>{
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),w.id==='convergence'?'gold':'purple',1.2);}
     renderRadiance({world,draw,detail:budget.detail,compose:(key,run)=>compose('effects',key,()=>run(visualDraw))});
@@ -162,7 +162,7 @@ function createRenderer(canvas,assets){
     shieldShells=shield.shells.length;shieldFallbacks=shield.arcs.length;renderOpaqueShieldArcs(shield.arcs,draw,transform);
     assemblyMs=performance.now()-assemblyStarted;const submissionStarted=performance.now();instances.renderOpaque();composite?.render({vp,eye,player,boss,budget,detailMap,restoreWinding:instances.restoreWinding});shieldRenderer?.render(shield.shells,vp,eye,instances.restoreWinding);submissionMs=performance.now()-submissionStarted;
 
-    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,assemblyMs,submissionMs,...instances.stats(),...composite?.stats(),shieldShells,shieldFallbacks,shieldAvailable:Boolean(shieldRenderer),shieldMeshBytes:shieldRenderer?.meshBytes??0,materialBytes:detailMap.residentBytes()+(shieldRenderer?.textureBytes??0),detailEnabled:Boolean(resident)});}
+    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,assemblyMs,submissionMs,matrixGrowth:matrixFrameGrowth(),...instances.stats(),...composite?.stats(),shieldShells,shieldFallbacks,shieldAvailable:Boolean(shieldRenderer),shieldMeshBytes:shieldRenderer?.meshBytes??0,materialBytes:detailMap.residentBytes()+(shieldRenderer?.textureBytes??0),detailEnabled:Boolean(resident)});}
   }
   let closed=false;
   return {render,setGpuTiming:metrics.setEnabled,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;viewportSize?.dispose();metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};

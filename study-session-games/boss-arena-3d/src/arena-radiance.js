@@ -7,8 +7,9 @@ export function renderRadiance({world,draw,detail,compose=(key,run)=>run(draw)})
  const {player,boss,t,reducedMotion}=world;
  const phase=world.phase||1,transition=unit((world.phaseTransition||0)/1.2);
  const color=phase>=3?'gold':'violet';
- const spark=detail>1&&!reducedMotion,echoCount=(world.effects||[]).filter(e=>['dash','blink','step'].includes(e.kind)&&e.remaining>0).length+(world.guardianAction?.kind==='blink_travel'?2:world.guardianAction?.kind==='dash_travel'?1:0);
- function echo(kind,point,life,scale){const run=emit=>renderMobilityEcho(emit,kind,point,life,scale,reducedMotion,detail);if(spark&&echoCount===1&&life>0)compose('arc-spark',run);else run(draw);}
+ const spark=detail>1&&!reducedMotion;let echoCount=world.guardianAction?.kind==='blink_travel'?2:world.guardianAction?.kind==='dash_travel'?1:0;
+ for(const e of world.effects||[])if(e.remaining>0&&(e.kind==='dash'||e.kind==='blink'||e.kind==='step'))echoCount++;
+ function echo(kind,point,life,scale){if(spark&&echoCount===1&&life>0)compose('arc-spark',emit=>renderMobilityEcho(emit,kind,point,life,scale,reducedMotion,detail));else renderMobilityEcho(draw,kind,point,life,scale,reducedMotion,detail);}
  if(transition>0&&!world.victory){
   const r=1.2+(1-transition)*.55;
   const decorated=detail>0&&!reducedMotion,run=emit=>{emit('energyArc',transform(boss.x,3.25,boss.z,r,r,r,0,Math.PI/2,reducedMotion?0:t*.8),color,.45+transition*.65,.2);

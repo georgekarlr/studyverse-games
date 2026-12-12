@@ -22,7 +22,7 @@ import {createAdaptiveQuality} from './arena-art.js';
 import {createFramePacing} from './arena-frame-pacing.js';
 import {createArenaFixedClock} from './arena-fixed-clock.js';
 import {createArenaPresentationClock} from './arena-presentation-clock.js';
-import {createFrameTelemetry} from './arena-frame-telemetry.js';
+import {createFrameTelemetry,frameActionMask} from './arena-frame-telemetry.js';
 import {createLifecycle,reportGraphicsDiagnostic} from 'studyverse/sdk';
 function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 function button(label,fn){const e=element('button','',label);e.type='button';e.onclick=fn;return e;}
@@ -152,6 +152,7 @@ export function renderSession(ctx){
     quality.value=draft.quality;quality.onchange=()=>settingsTransition.edit({quality:quality.value});field.append(quality);display.append(field);
     display.append(element('p','ba-ux-muted','High is the default. Auto adjusts resolution and detail between Medium and High. High and Ultra use packaged detailed armor and layered surface materials. Model detail also adapts to screen coverage.'));
     const timing=telemetry.view();if(timing){display.append(element('p','ba-ux-muted',`Recent active frames (${timing.frames} samples): ${timing.fps.toFixed(1)} FPS · p95 ${timing.p95.toFixed(1)} ms · worst ${timing.max.toFixed(1)} ms · ${timing.longFrames} frames ≥50 ms.`),element('p','ba-ux-muted',`Worst renderer CPU ${timing.worstCpu.toFixed(1)} ms · simulation ${timing.worstSimulation.toFixed(1)} ms · HUD ${timing.worstHud.toFixed(1)} ms · callback gap ${timing.worstCallback.toFixed(1)} ms · simulation backlog ${timing.maxDebt.toFixed(1)} ms · discarded ${timing.dropped.toFixed(1)} ms.`),element('p','ba-ux-muted',`Worst scenery visibility ${timing.worstVisibility.toFixed(1)} ms · character/effect assembly ${timing.worstAssembly.toFixed(1)} ms · batch upload and draw submission ${timing.worstSubmission.toFixed(1)} ms.`));}
+    const actionStats=telemetry.actions();if(actionStats.length){const details=element('details'),summary=element('summary','','Frame stability by action');details.append(summary,element('p','ba-ux-muted','Action groups overlap. Each row shows session samples since the last display change; intervals include browser scheduling, not just graphics. Worst values may come from different frames.'));for(const a of actionStats)details.append(element('p','ba-ux-muted',a.label+' · '+a.frames+' frames · '+a.longFrames+' long · worst '+a.worst.toFixed(1)+' ms · CPU '+a.cpu.toFixed(1)+' · assembly '+a.assembly.toFixed(1)+' · submit '+a.submission.toFixed(1)+' · simulation '+a.simulation.toFixed(1)+' · backlog '+a.debt.toFixed(1)+' ms · max '+a.draws+' draws · '+(a.uploads/1024).toFixed(1)+' KiB upload · '+a.growth+' buffer/scratch growth'));display.append(details);}
     const perf=scene?.performance();if(perf)display.append(element('p','ba-ux-muted',`Last rendered frame: ${perf.width} × ${perf.height} · ${perf.draws} draws · ${Math.round(perf.triangles).toLocaleString()} submitted triangles · ${perf.culled} culled · ${Math.round((perf.instanceBytes+perf.meshBytes+perf.materialBytes+(perf.shieldMeshBytes??0)+(perf.compositeGeometryBytes??0)+(perf.compositePaletteBytes??0))/1024)} KiB tracked mesh/instance/material buffers (partial estimate) · ${perf.residentMeshes} resident meshes · ${perf.resizeCount??0} backing-size changes · ${perf.uploadCalls??0} instance uploads · ${((perf.uploadBytes??0)/1024).toFixed(1)} KiB uploaded · ${perf.skippedUploads??0} unchanged batches${perf.gpuMs===null?'':` · ${perf.gpuMs.toFixed(1)} ms GPU`}.`));
     if(perf)display.append(element('p','ba-ux-muted',`Shield visuals: ${perf.shieldAvailable?'transparent shell available':'opaque fallback'} · ${perf.shieldShells??0} transparent · ${perf.shieldFallbacks??0} fallback. Medium uses arcs; High and Ultra use shells when screen coverage permits.`));
     if(perf)display.append(element('p','ba-ux-muted',`Composed assets: ${perf.compositeResident??0} ready · ${perf.compositeActors??0} character draws · ${perf.compositeEnvironmentDraws??0} scenery draws · ${perf.compositeEffects??0} effect draws · ${perf.compositeUploads??0} palette uploads (${((perf.compositeUploadBytes??0)/1024).toFixed(1)} KiB) · ${perf.compositeSkipped??0} reused · ${perf.compositeFallbacks??0} topology fallbacks.`));
@@ -196,6 +197,7 @@ export function renderSession(ctx){
     const finishText=defeat?'Vitality depleted. '+(defeatState.pending?'Waiting for StudyVerse review confirmation.':typeof ctx.requestDefeatReview==='function'?'Use Finish & Review if the confirmation did not open.':'Use Finish & Review in the StudyVerse menu.'):victory&&handoff.attempted?(handoff.pending?'Waiting for StudyVerse confirmation.':'Continue to the official StudyVerse results.'):'';if(finishNotice.textContent!==finishText)finishNotice.textContent=finishText;
     const playerAction=mv,combo=playerAction.combo;pips.forEach((pip,i)=>pip.classList.toggle('filled',i<combo));attackButton.classList.toggle('queued',playerAction.comboQueued);attackButton.classList.toggle('casting',combo>0);const label=combo?'Attack combo: '+playerAction.swing.name+' '+combo+' of '+playerAction.comboTotal:'Attack combo';if(attackButton.getAttribute('aria-label')!==label)attackButton.setAttribute('aria-label',label);
   }
+  let previousActionMask=0;
   function loop(now){
     if(disposed)return;
     // The last composited arena frame is retained while settings are edited.
@@ -203,7 +205,7 @@ export function renderSession(ctx){
     if(menuOpen&&!overlay.hidden){processMenuFrame(now);if(!disposed)frame=requestAnimationFrame(loop);return;}
     const frameSeconds=prev?Math.max(0,(now-prev)/1000):0,dt=Math.min(.05,frameSeconds);prev=now;
     const active=!blocking()&&canUse();const quality=encounter.quality();const sample=scene?.performance(),fresh=sample&&sample.sampleId!==lastGpuSample&&sample.gpuMs!==null;
-    if(!active&&wasActive){simulation.reset();announcement.hidden=true;motion.stopMovement();presentation.snap(t,motion.gaitView());lastRenderedAt=null;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;adaptiveQuality.observe(0,false);}if(active&&!wasActive){simulation.reset();presentation.snap(t,motion.gaitView());lastRenderedAt=lastPresentationAt=null;framePacing.reset();}const elapsed=active&&wasActive?frameSeconds:0;wasActive=active;const simStart=performance.now();
+    if(!active&&wasActive){previousActionMask=0;simulation.reset();announcement.hidden=true;motion.stopMovement();presentation.snap(t,motion.gaitView());lastRenderedAt=null;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;adaptiveQuality.observe(0,false);}if(active&&!wasActive){previousActionMask=0;simulation.reset();presentation.snap(t,motion.gaitView());lastRenderedAt=lastPresentationAt=null;framePacing.reset();}const elapsed=active&&wasActive?frameSeconds:0;wasActive=active;const simStart=performance.now();
     if(active){simulation.advance(elapsed,true,dt=>{
       if(blocking()||!canUse())return false;
       presentation.begin(motion.gaitView());t+=dt;if(!started){started=true;arenaCue.show('Five unshielded hits unlock a study question',t,2.8,2);}const d=input.readMovement(dt);
@@ -211,7 +213,7 @@ export function renderSession(ctx){
       if(!blocking()){skills.tick(dt,encounter.guardianRatio(),motion.actionKind());const phase=skills.phase();if(phase!==lastAnnouncedPhase){if(lastAnnouncedPhase>0){arenaCue.show(phase===2?'Awakened Guardian':'Celestial Ascension',t,2.0,2);}lastAnnouncedPhase=phase;}announcements.update(phase,dt);}
       if(encounter.phase()==='defeat'){motion.resetActions();skills.resetTransient();input?.release();requestDefeatReview();}
       presentation.end(t,motion.gaitView());return !blocking()&&canUse();
-    });}else if(encounter.view().phase==='defeat'&&!document.hidden&&!latest?.encounter?.paused){
+    },()=>performance.now()-simStart<4);}else if(encounter.view().phase==='defeat'&&!document.hidden&&!latest?.encounter?.paused){
       t+=dt;if(!defeatHandoff.view(t).attempted)requestDefeatReview();
     }else if(encounter.view().phase==='victory'&&!document.hidden&&!latest?.encounter?.paused&&!failed&&!graphicsLost){
       t+=dt;
@@ -229,7 +231,7 @@ export function renderSession(ctx){
         const visual=live?presentation.sample(simulation.alpha()):{player,boss,t},presentationDt=lastPresentationAt===null?0:Math.min(.1,Math.max(0,(now-lastPresentationAt)/1000));lastPresentationAt=now;
         scene.render({...snapshot.motion,...snapshot.skills,...visual,presentationDt,camera:camera.view(),reducedMotion,victory:victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},{...v,quality:renderQuality,resolutionScale:quality==='Auto'?adaptiveQuality.resolutionScale():1});
         lastRenderCost=Math.max(0,(performance.now()-start)/1000);
-        if(live){if(interval>0){telemetry.record(interval*1000,lastRenderCost*1000,pendingDiscard,pendingSimulation,pendingHud,pendingGap,pendingDebt,scene.performance());if(quality==='Auto'){adaptiveQuality.observe(interval,true,lastRenderCost,fresh?sample.gpuMs:null,framePacing.targetSeconds());if(fresh)lastGpuSample=sample.sampleId;}}pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;lastRenderedAt=now;}
+        if(live){const actionMask=frameActionMask(snapshot.motion,snapshot.skills);if(interval>0){telemetry.record(interval*1000,lastRenderCost*1000,pendingDiscard,pendingSimulation,pendingHud,pendingGap,pendingDebt,scene.performance(),(previousActionMask|actionMask)&~1||1);if(quality==='Auto'){adaptiveQuality.observe(interval,true,lastRenderCost,fresh?sample.gpuMs:null,framePacing.targetSeconds());if(fresh)lastGpuSample=sample.sampleId;}}previousActionMask=actionMask;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;lastRenderedAt=now;}
       }
       catch(e){reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'error',rendererKind:'webgl2'});error('Unable to render arena. Return to StudyVerse and reopen the encounter.');}
     }

@@ -8,7 +8,7 @@ export function mobilityPose(kind,progress,reducedMotion=false){
  return {lean:0,arm:0,knee:0,lift:0};
 }
 export function heroMobilityPose(world){
- const effects=world.effects||[],dash=effects.find(e=>e.kind==='dash'),blink=effects.filter(e=>e.kind==='blink').slice(-1)[0];
+ const effects=world.effects||[];let dash,blink;for(const e of effects){if(e.kind==='dash'&&!dash)dash=e;else if(e.kind==='blink')blink=e;}
  if(world.dashing&&dash)return mobilityPose('dash',(dash.duration-dash.remaining)/.22,world.reducedMotion);
  if(blink)return mobilityPose('blink',1-blink.remaining/blink.duration,world.reducedMotion);
  return mobilityPose(null,0);

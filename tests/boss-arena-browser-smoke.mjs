@@ -159,8 +159,13 @@ try{
     return result;
    }finally{proto.bufferData=oldBuffer;proto.texImage2D=oldTex;scene.dispose();canvas.remove();}
   }
+  function actionBurst(){
+   const canvas=document.createElement('canvas');canvas.style.cssText='width:240px;height:320px';document.body.append(canvas);
+   const scene=createScene(canvas,assets,m=>{throw Error(m)}),gl=canvas.getContext('webgl2'),world=createWorld(),settings={quality:'High',eligible:false,phase:'arena',resolutionScale:1},familiars=world.summons;world.summons=[];world.reducedMotion=false;
+   const result={};try{scene.render(world,settings);for(const kind of ['blink_travel','orb_warning','smash_warning','summon','idle']){let worst=0,draws=0,bytes=0,growth=0;for(let i=0;i<24;i++){world.t+=1/60;world.guardianAction={kind:kind==='summon'?'idle':kind,progress:i/24,origin:{x:0,z:-2},target:{x:1,z:1}};world.boss.x=kind==='blink_travel'?2:0;world.summons=kind==='summon'?familiars.slice(0,Math.min(4,1+Math.floor(i/4))):kind==='idle'?familiars:[];for(const f of world.summons){f.state=kind==='summon'?'appear':'roam';f.clock=.18;f.age=world.t;}world.projectiles=kind==='orb_warning'?[{x:1,z:1},{x:-1,z:1}]:[];const start=performance.now();scene.render(world,settings);worst=Math.max(worst,performance.now()-start);const p=scene.performance();draws=Math.max(draws,p.draws);bytes+=p.uploadBytes+(p.compositeUploadBytes||0);growth+=(p.instanceGrowth||0)+(p.matrixGrowth||0);check(p.compositeFallbacks===0,'action burst topology fallback');}result[kind]={worst,draws,bytes,growth};check(growth===0,'unexpected action scratch/buffer growth');}check(gl.getError()===0,'action burst GL error');return result;}finally{scene.dispose();canvas.remove();}
+  }
   try{
-   const before=run(false),after=run(true);let sum=0,large=0;
+   const before=run(false),after=run(true),actions=actionBurst();let sum=0,large=0;
    for(let i=0;i<before.pixels.length;i+=4){const d=Math.abs(before.pixels[i]-after.pixels[i])+Math.abs(before.pixels[i+1]-after.pixels[i+1])+Math.abs(before.pixels[i+2]-after.pixels[i+2]);sum+=d;if(d>45)large++;}
    const fidelity={meanRgbError:sum/(before.pixels.length/4*3),largePixelFraction:large/(before.pixels.length/4)};delete before.pixels;delete after.pixels;
    check(before.error===0&&after.error===0,'composed benchmark GL error');check(after.draws<before.draws,'composed draw count did not improve');check(after.triangles<=before.triangles*1.15,'unexpected triangle workload increase');check(fidelity.meanRgbError<1&&fidelity.largePixelFraction<.02,'visual fidelity regression');
@@ -169,7 +174,7 @@ try{
    const partial={...assets.composites};delete partial.hero;const canvas=document.createElement('canvas');canvas.style.cssText='width:240px;height:320px';document.body.append(canvas);
    const scene=createScene(canvas,{...assets,composites:partial},m=>{throw Error(m)});
    try{scene.render(createWorld(),{quality:'High',eligible:false,phase:'arena',resolutionScale:1});const p=scene.performance();check(p.compositeResident===7&&p.compositeActors===5&&canvas.getContext('webgl2').getError()===0,'individual missing model fallback failed');}finally{scene.dispose();canvas.remove();}
-   return {before,after,fidelity,missingModelFallback:true,cameraModes:true,assetCount:8};
+   return {before,after,fidelity,actions,missingModelFallback:true,cameraModes:true,assetCount:8};
   }finally{assets.dispose();}
  });
  console.log('Boss Arena composed benchmark:',JSON.stringify(composedCheck));
