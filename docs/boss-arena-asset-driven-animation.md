@@ -35,7 +35,9 @@ Production geometry + offline motion author
 - [x] Seven packages updated with vertex/index payloads unchanged, no extra resource requests.
 - [x] Source scalar fidelity checks: maximum absolute error Guardian 0.000099913, hero 0.000000167 across 1001 normal-motion samples per action/cast.
 - [ ] Full browser, installed-host and physical-device acceptance.
-- [ ] Fully baked whole-body palettes or skeletal clips; additional projectile and phase effect tracks; embedded per-character textures and standard GLB exports.
+- [x] Local skeletal gait and wing matrices, full named local skeletons, sampled stationary action/state clips and rotation bases for mixed poses.
+- [x] Shared embedded material atlas and additional phase/effect curves; existing specialized shield pass plus optional composite effect shader.
+- [ ] Fully baked whole-body/world-space palettes for every independent action combination, additional projectile effects and standard GLB exports (not required by the native renderer).
 - [ ] Specialized magical effect/shield shaders and further UI animation consolidation if justified by performance and visual fidelity.
 
 ## Specific logic
@@ -54,3 +56,9 @@ Quantized local joint matrices can be baked at gait and wing sample times. Twelv
 
 ## Shared embedded texture and effect shader
 The environment composite optionally carries the existing 320 KiB material array as a binary trailer after the index payload. The loader tries it first and retains the standalone atlas as a compatibility fallback. The material data is shared across all six characters and effects rather than duplicated per body. The GPU uploads one texture array. The effect palette program specializes the existing opaque shader for non-ground effects; compilation failure falls back to the ordinary palette program. The existing dedicated transparent shield shader is retained. No UI redesign, tests, or performance claims.
+
+## Factorized skeleton and stationary action playback
+
+All six character packages now embed 48 named local joint bind translations in total, six 1024-interval periodic rotation bases and 27 action/state clips containing 186 local matrix tracks. Hero has five casts in normal and reduced-motion variants; Guardian has nine action clips plus two reduced-motion travel variants; the ground summons have rest/charge clips and both wisps have reduced-motion rest clips. The existing 30 gait/wing matrix tracks are retained. Action matrices use 32 intervals for hero/guardian and a single interval for static summon states, quantized as twelve signed 16-bit matrix components at scale 4096. The periodic rotation basis uses signed 16-bit sine samples. All authored metadata remains within the existing 256 KiB bound.
+
+For stationary casts with no overlapping mobility, select the matching action clip. For stationary Guardian poses, select the action clip; for non-roaming summons, select their rest/charge clip. Independent normal-motion breath and nod remain live, and normal wisp wings use the prior gait/wing matrix tracks. During simultaneous movement/casts/mobility, use the original scalar blend and the embedded rotation basis with the named bind translations. This avoids enumerating a combinatorial set of full-body clips. The root position, heading, hierarchical matrix products, material decisions and final GPU palette uploads remain dynamic. Missing or malformed optional skeleton/action data retains the previous playback path. No geometry, controls, gameplay, UI layout or host protocol is intentionally changed. The asset authoring modules regenerate these extensions offline. Direct publication uses CI-skip commit messages; no tests, visual parity or device performance verification were performed for this phase.

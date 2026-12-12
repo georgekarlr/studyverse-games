@@ -1,3 +1,4 @@
+import {skeletonJoint,jointName} from './arena-skeleton.js';
 // Optional offline local-space rigid skeletal clips. Live blends retain the source rig.
 import {multiply,transform} from './math3d.js';
 const names={hero:['hip','knee','foot','wing'],guardian:['arm','hip','knee'],crystal:['arm','hip','foot'],stone:['arm','hip','foot'],astral:['wing'],solar:['wing']};
@@ -14,9 +15,9 @@ export function decodeBakedJoints(raw,kind){
  }return Object.freeze({tracks:Object.freeze(tracks),byteLength});
 }
 export function gaitPhaseFor(t,options,side){return (Number.isFinite(options.gaitPhase)?options.gaitPhase:(Number.isFinite(t)?t:0)*(options.guardian?.85:1.4))+(side===1?.5:0);}
-export function bakedJoint(parent,motion,name,side,phase,pose){
+export function bakedJoint(parent,motion,name,side,phase,pose,action=null){
  const track=Number.isFinite(phase)?motion?.joints?.tracks[name+(side===-1?'L':'R')]:null;
- if(!track){const {x=0,y=0,z=0,ry=0,rx=0,rz=0}=pose;return multiply(parent,transform(x,y,z,1,1,1,ry,rx,rz));}
+ if(!track)return skeletonJoint(parent,motion,jointName(name,side),pose,action);
  const f=((phase%1)+1)%1*track.count,i=Math.min(track.count-1,Math.floor(f)),a=f-i,j=i*12,values=track.values;
  for(let k=0;k<12;k++){const n=(values[j+k]+(values[j+k+12]-values[j+k])*a)/4096;matrix[k<9?Math.floor(k/3)*4+k%3:12+k-9]=n;}
  matrix[3]=matrix[7]=matrix[11]=0;matrix[15]=1;return multiply(parent,matrix);

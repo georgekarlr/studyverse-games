@@ -1,3 +1,4 @@
+import {skeletonJoint} from './arena-skeleton.js';
 import {bakedJoint} from './arena-baked-joints.js';
 // C01/C03: presentation-only armor layers and phase silhouettes.
 import {motionScalar,sampleMotionTrack} from './arena-motion-assets.js';
@@ -6,9 +7,9 @@ const scratch=new Float32Array(2),orbitScratch=new Float32Array(2);
 export function heroMaterials(ascended){
  return ascended?{plate:'gold',trim:'ivory',soft:'deepGold',core:'ivory',helm:'gold'}:{plate:'blue',trim:'gold',soft:'cloth',core:'cyan',helm:'silver'};
 }
-export function renderHeroDetails(root,{part,detail,ascended,t,reducedMotion,cast,motion=null}){
+export function renderHeroDetails(root,{part,detail,ascended,t,reducedMotion,cast,motion=null,actionClip=null}){
  const m=heroMaterials(ascended),nod=reducedMotion?0:(motion?.tracks.nod?motionScalar(motion.tracks.nod,t*1.8/(2*Math.PI),scratch):Math.sin(t*1.8)*.025);
- const head=childJoint(root,{y:1.83,rx:nod-cast.lean*.25});
+ const head=skeletonJoint(root,motion,'head',{y:1.83,rx:nod-cast.lean*.25},actionClip);
  part.fixed(head,'helmet',m.helm,54,.02,.8);
  part.fixed(head,'facet','dark',55,0,.4);
  part.fixed(head,'heroEyes',m.core,50,.75,.3);

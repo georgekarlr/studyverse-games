@@ -1,3 +1,4 @@
+import {decodeSkeleton} from './arena-skeleton.js';
 import {decodeBakedJoints} from './arena-baked-joints.js';
 // Compact presentation tracks embedded in the existing composed asset metadata.
 // All tracks are bounded and validated before playback. No gameplay state here.
@@ -25,7 +26,8 @@ export function decodeMotionLibrary(raw,kind){
  }
  let joints=null;try{joints=decodeBakedJoints(raw.joints,kind);}catch{/* Optional clips never invalidate scalar tracks. */}
  let curves=null;if(kind==='effects'&&raw.curves){try{const spec={phase:3,warning:3,flare:3,release:2,life:5,victory:1};const result=Object.create(null);for(const [name,stride] of Object.entries(spec)){const t=raw.curves[name];if(t?.count!==1||t.stride!==stride||!Array.isArray(t.values)||t.values.length!==stride*2||!t.values.every(v=>Number.isFinite(v)&&Math.abs(v)<=16))throw Error('Invalid effect curve.');result[name]=Object.freeze({count:1,stride,values:Float32Array.from(t.values),times:null});}curves=Object.freeze(result);}catch{/* Legacy effects remain available. */}}
- return Object.freeze({kind,tracks:Object.freeze(tracks),joints,curves,byteLength:scalarCount*4+HERO_CAST.reduce((n,k)=>n+(tracks[k]?.times?.byteLength||0),0)+(joints?.byteLength||0)+Object.values(curves||{}).reduce((n,t)=>n+t.values.byteLength,0)});
+ let skeleton=null;try{skeleton=decodeSkeleton(raw.skeleton,kind);}catch{/* Preserve earlier asset formats. */}
+ return Object.freeze({kind,tracks:Object.freeze(tracks),joints,curves,skeleton,byteLength:(skeleton?.byteLength||0)+scalarCount*4+HERO_CAST.reduce((n,k)=>n+(tracks[k]?.times?.byteLength||0),0)+(joints?.byteLength||0)+Object.values(curves||{}).reduce((n,t)=>n+t.values.byteLength,0)});
 }
 // Normalized phase; smoothstep for authored non-uniform cast keys, linear for sampled tracks.
 export function sampleMotionTrack(track,progress,out,loop=false){

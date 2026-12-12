@@ -1,3 +1,5 @@
+import {buildActionClips} from './boss-arena-action-clip-authoring.mjs';
+import {buildSkeleton} from './boss-arena-skeleton-authoring.mjs';
 import {buildBakedJoints,buildEffectCurves} from './boss-arena-baked-authoring.mjs';
 // Offline-only factorized clips sampled from the exact existing presentation.
 // Shared gait/cast keyframes retain their original timing; dynamic world state
@@ -21,4 +23,4 @@ function buildScalarMotionLibrary(kind){
  return {version:1,kind,tracks};
 }
 
-export function buildMotionLibrary(kind){const library=buildScalarMotionLibrary(kind);if(!library)return library;const joints=buildBakedJoints(kind,library);if(joints)library.joints=joints;if(kind==='effects')library.curves=buildEffectCurves();return library;}
+export function buildMotionLibrary(kind){const library=buildScalarMotionLibrary(kind);if(!library)return library;const joints=buildBakedJoints(kind,library);if(joints)library.joints=joints;const skeleton=buildSkeleton(kind);if(skeleton){skeleton.actions=buildActionClips(kind,library,skeleton.bind);library.skeleton=skeleton;}if(kind==='effects')library.curves=buildEffectCurves();return library;}

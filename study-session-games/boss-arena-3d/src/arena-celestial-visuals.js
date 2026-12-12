@@ -1,3 +1,4 @@
+import {skeletonJoint} from './arena-skeleton.js';
 // Original offline decoration and magical presentation. Never changes simulation state.
 import {childJoint} from './arena-rig.js';
 
@@ -26,16 +27,16 @@ export function renderCastFocus(parent,swing,cast,color,{part,detail=0,reducedMo
   part(focus,'facet',accent,Math.cos(a)*radius*.78,Math.sin(a)*radius*.78,.06*Math.sin(a*2),.035,.07,.035,0,0,a,.45+energy*.45,.3);
  }
 }
-export function renderHeroMantle(root,{part,detail,cast,sway,ascended,reducedMotion}){
+export function renderHeroMantle(root,{part,detail,cast,sway,ascended,reducedMotion,motion=null,actionClip=null}){
  const color=ascended?'deepGold':'indigo',trim=ascended?'ivory':'silver';
- const drape=childJoint(root,{y:1.43,z:-.22,rx:-.14-(reducedMotion?0:sway*.20+cast.lean*.33),rz:reducedMotion?0:cast.roll*.36});
+ const drape=skeletonJoint(root,motion,'drape',{y:1.43,z:-.22,rx:-.14-(reducedMotion?0:sway*.20+cast.lean*.33),rz:reducedMotion?0:cast.roll*.36},actionClip);
  part.fixed(drape,'chest',color,80,0,.12);
- const hem=childJoint(drape,{y:-.48,z:-.02,rx:-.13-(reducedMotion?0:sway*.12+cast.energy*.18)});
+ const hem=skeletonJoint(drape,motion,'hem',{y:-.48,z:-.02,rx:-.13-(reducedMotion?0:sway*.12+cast.energy*.18)},actionClip);
  part.fixed(hem,'guardianPlate',color,81,0,.1);
  if(detail>0){
   {part.fixed(drape,'facet',trim,120,.03,.65);part.fixed(drape,'facet',trim,121,.03,.65);}
   part.fixed(hem,'crystal',ascended?'gold':'ice',82,.32,.4);
-  const tail=childJoint(hem,{y:-.29,rx:reducedMotion?-.08:-.15-sway*.12,rz:reducedMotion?0:cast.roll*.16});part.fixed(tail,'guardianPlate',color,83,0,.12);
+  const tail=skeletonJoint(hem,motion,'tail',{y:-.29,rx:reducedMotion?-.08:-.15-sway*.12,rz:reducedMotion?0:cast.roll*.16},actionClip);part.fixed(tail,'guardianPlate',color,83,0,.12);
   if(detail>1){part.fixed(tail,'facet',trim,122,.05,.6);part.fixed(tail,'facet',trim,123,.05,.6);}
  }
 }
