@@ -7,6 +7,9 @@ import {RIGID_LOCAL_ROWS} from './arena-rigid-local-data.js';
 const LOCAL=RIGID_LOCAL_ROWS.map(row=>new Float32Array(row));
 const DIAGONAL=LOCAL.map(m=>m[1]===0&&m[2]===0&&m[4]===0&&m[6]===0&&m[8]===0&&m[9]===0);
 const BLOCK_FLOATS=MAX_COMPOSITE_PARTS*COMPOSITE_FLOATS,BLOCK_BYTES=BLOCK_FLOATS*4,MAX_DRAWS=16;
+// Keep shader interpolation module-local: the host rewrites named imports
+// outside template literals, not inside their interpolated expressions.
+const PALETTE_VEC4_COUNT=MAX_COMPOSITE_PARTS*5;
 const VERTEX=`#version 300 es
 precision highp float;
 precision highp int;
@@ -14,7 +17,7 @@ layout(location=0) in vec3 packedPosition;
 layout(location=1) in vec3 norm;
 layout(location=2) in vec2 grain;
 layout(location=3) in uint partId;
-layout(std140) uniform PartPalette { vec4 rows[${MAX_COMPOSITE_PARTS*5}]; };
+layout(std140) uniform PartPalette { vec4 rows[${PALETTE_VEC4_COUNT}]; };
 uniform mat4 vp;
 out vec3 world,n,local;
 flat out vec4 colorGlow;

@@ -132,3 +132,17 @@ test('composed fixed part vertices retain original joint-space positions within 
  const base=decodeMeshLibrary(await bytes('assets/celestial-base.glb'),BASE_NAMES),a=decodeCompositeAsset(await bytes('assets/'+COMPOSITE_FILES.hero),'hero'),v=a.variants['base:2:0'],source=base[v.shapes[0]],m=RIGID_LOCAL_ROWS[v.locals[0]],idx=a.indices[v.offset],j=source.indices[0]*6,dv=new DataView(a.vertices.buffer,a.vertices.byteOffset,a.vertices.byteLength);
  for(let k=0;k<3;k++){const expected=m[k]*source.vertices[j]+m[k+4]*source.vertices[j+1]+m[k+8]*source.vertices[j+2]+m[k+12],actual=dv.getInt16(idx*COMPOSITE_STRIDE+k*2,true)/32767*8;near(actual,expected,.00013);}
 });
+
+test('composite shader palette interpolation survives host named-import lowering',async()=>{
+ const source=await readFile(new URL('src/arena-composite-renderer.js',game),'utf8');
+ // Minimal reproduction of the host's current named import lowering:
+ // references outside a template are property reads; template text is preserved.
+ const names=Object.create(null);
+ const prefix=source.slice(0,source.indexOf('function fixedMatrix'))
+  .replace(/^import\s*\{([^}]+)\}\s*from\s*['"][^'"]+['"];\s*/gm,(_,list)=>{for(const n of list.split(','))names[n.trim()]='dep.'+n.trim();return '';})
+  .replace(/`(?:\\[\s\S]|[^`\\])*`|\b[A-Za-z_$][\w$]*\b/g,m=>m.startsWith('`')?m:names[m]||m);
+ const {MAX_COMPOSITE_PARTS,COMPOSITE_FLOATS}=await import('../study-session-games/boss-arena-3d/src/arena-composite-format.js');
+ const result=new Function('dep',prefix+'\nreturn {vertex:VERTEX,bytes:BLOCK_BYTES};')({MAX_COMPOSITE_PARTS,COMPOSITE_FLOATS,RIGID_LOCAL_ROWS:[]});
+ assert.ok(result.vertex.includes('vec4 rows['+(MAX_COMPOSITE_PARTS*5)+']'));
+ assert.equal(result.bytes,MAX_COMPOSITE_PARTS*COMPOSITE_FLOATS*4);
+});
