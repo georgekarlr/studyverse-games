@@ -58,14 +58,16 @@ export function createCompositeRenderer(gl,scope,assets,compile,fragment,metrics
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,asset.indices,gl.STATIC_DRAW);gpuOK(gl);
     const variants=Object.create(null);
     for(const [key,r] of Object.entries(asset.variants))variants[key]={...r,paletteFloats:(Math.max(...r.slots)+1)*COMPOSITE_FLOATS};
-    const chunks=[];for(const ch of asset.chunks){const buffer=keep(scope.buffer()),rows=new Float32Array(BLOCK_FLOATS);rows.set(ch.rows);gl.bindBuffer(gl.UNIFORM_BUFFER,buffer);gl.bufferData(gl.UNIFORM_BUFFER,rows,gl.STATIC_DRAW);gpuOK(gl);chunks.push({buffer,groups:ch.groups,ranges:[]});}
+    const chunks=[];for(const ch of asset.chunks){const buffer=keep(scope.buffer()),rows=new Float32Array(BLOCK_FLOATS);rows.set(ch.rows);gl.bindBuffer(gl.UNIFORM_BUFFER,buffer);gl.bufferData(gl.UNIFORM_BUFFER,rows,gl.STATIC_DRAW);gpuOK(gl);chunks.push({buffer,groups:ch.groups.map(g=>({...g,mask:1n<<BigInt(g.id)})),ranges:[],rangePool:ch.groups.map(()=>({offset:0,count:0}))});}
     models.set(kind,{vao,variants,chunks,groupCount:asset.groupCount});geometryBytes+=asset.vertices.byteLength+asset.indices.byteLength;paletteBytes+=chunks.length*BLOCK_BYTES;
    }catch(error){releaseSince(start);if(gl.isContextLost())throw error;}
    finally{gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindBuffer(gl.UNIFORM_BUFFER,null);}
   }
   if(!models.size){releaseSince(0);return null;}
   const slots=Array.from({length:MAX_DRAWS},(_,i)=>({i,records:Array.from({length:MAX_COMPOSITE_PARTS},()=>({})),identity:null,data:new Float32Array(BLOCK_FLOATS),previous:new Float32Array(BLOCK_FLOATS),lastCount:0,rotation:-1,used:0,valid:false,model:null,variant:null,kind:''})),queue=[];
-  const used=new Uint8Array(MAX_DRAWS),reserved=new Uint8Array(MAX_DRAWS),actorSlots=new Map();
+  const used=new Uint8Array(MAX_DRAWS),reserved=new Uint8Array(MAX_DRAWS),actorSlots=new Map(),actorIds=[];
+  function findSlot(identity){for(let i=0;i<slots.length;i++)if(!used[i]&&!reserved[i]&&slots[i].identity===identity)return i;return -1;}
+  function findFree(){for(let i=0;i<slots.length;i++)if(!used[i]&&!reserved[i])return i;return -1;}
   let active=null,next=0,environmentEnabled=false,envDetail=-1,envMask=0n;
   let draws=0,actorDraws=0,effectDraws=0,environmentDraws=0,uploadBytes=0,uploads=0,skips=0,fallbacks=0;
   function record(shape,m,color,local=-1,glow=0,metal=.2,ground=0){
@@ -80,7 +82,7 @@ export function createCompositeRenderer(gl,scope,assets,compile,fragment,metrics
    if(!variant||next>=MAX_DRAWS){if(identity&&actorSlots.has(identity))reserved[actorSlots.get(identity)]=0;active=null;try{return run();}finally{active=previous;}}
    const slotKey=identity||'effect:'+kind+':'+key;
    let index=identity?actorSlots.get(identity):undefined;
-   if(index===undefined){index=slots.findIndex((s,i)=>!used[i]&&!reserved[i]&&s.identity===slotKey);if(index<0)index=slots.findIndex((s,i)=>!used[i]&&!reserved[i]);}
+   if(index===undefined){index=findSlot(slotKey);if(index<0)index=findFree();}
    if(index<0||used[index]){active=null;try{return run();}finally{active=previous;}}
    used[index]=1;next++;const s=slots[index];s.identity=slotKey;s.used=0;s.valid=true;s.model=model;s.variant=variant;s.kind=kind;active=s;
    try{run();}finally{active=previous;}
@@ -96,17 +98,17 @@ export function createCompositeRenderer(gl,scope,assets,compile,fragment,metrics
    if(detail===envDetail&&mask===envMask)return true;
    envDetail=detail;envMask=mask;
    for(const ch of environment.chunks){const ranges=ch.ranges;ranges.length=0;let run=null;
-    for(const g of ch.groups){const r=g[detail];if(!r||(mask&(1n<<BigInt(g.id)))===0n){run=null;continue;}
-     if(run&&run.offset+run.count===r.offset)run.count+=r.count;else{run={offset:r.offset,count:r.count};ranges.push(run);}
+    for(const g of ch.groups){const r=g[detail];if(!r||(mask&g.mask)===0n){run=null;continue;}
+     if(run&&run.offset+run.count===r.offset)run.count+=r.count;else{run=ch.rangePool[ranges.length];run.offset=r.offset;run.count=r.count;ranges.push(run);}
     }
    }return true;
   }
   function begin(summons=[]){active=null;next=0;queue.length=0;used.fill(0);reserved.fill(0);actorSlots.clear();
    // Reserve every surviving actor's existing slot before assigning newcomers.
    // Skills may use remaining slots but cannot shift character palettes.
-   const ids=['hero','guardian'];for(const f of summons)ids.push('familiar:'+f.id);
-   for(const id of ids){const index=slots.findIndex((s,i)=>!reserved[i]&&s.identity===id);if(index>=0){reserved[index]=1;actorSlots.set(id,index);}}
-   for(const id of ids)if(!actorSlots.has(id)){const index=reserved.indexOf(0);if(index>=0){reserved[index]=1;actorSlots.set(id,index);}}
+   actorIds.length=0;actorIds.push('hero','guardian');for(const f of summons)actorIds.push('familiar:'+f.id);
+   for(const id of actorIds){const index=findSlot(id);if(index>=0){reserved[index]=1;actorSlots.set(id,index);}}
+   for(const id of actorIds)if(!actorSlots.has(id)){const index=reserved.indexOf(0);if(index>=0){reserved[index]=1;actorSlots.set(id,index);}}
    draws=actorDraws=effectDraws=environmentDraws=uploadBytes=uploads=skips=fallbacks=0;
   }
   function issue(offset,count){gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,offset*2);metrics.draw(count);draws++;}

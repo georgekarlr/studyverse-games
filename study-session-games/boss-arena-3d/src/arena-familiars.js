@@ -22,7 +22,7 @@ export function createFamiliars({player,boss,onPulse=()=>true,onEffect=()=>{}}){
  }
  function trim(cap){items=items.filter(f=>f.state!=='disperse').slice(0,limit(cap));}
  const interactive=f=>f.state!=='disperse'&&f.state!=='appear';
- function nearest(origin,range=3.25){const f=items.filter(f=>interactive(f)&&distance(f,origin)<=range).sort((a,b)=>distance(a,origin)-distance(b,origin)||a.id-b.id)[0];return f?{id:f.id,x:f.x,z:f.z}:null;}
+ function nearest(origin,range=3.25){let best=null,bestDistance=range;for(const f of items){if(!interactive(f))continue;const d=distance(f,origin);if(d<=range&&(best===null||d<bestDistance||d===bestDistance&&f.id<best.id)){best=f;bestDistance=d;}}return best?{id:best.id,x:best.x,z:best.z}:null;}
  function dispel(id,origin,range=3.25){
   const f=items.find(f=>f.id===id&&interactive(f));if(!f||distance(f,origin)>range)return false;
   f.health=Math.max(0,f.health-1);f.warning=0;

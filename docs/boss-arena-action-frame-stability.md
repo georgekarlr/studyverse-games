@@ -31,7 +31,7 @@ Fixed 60 Hz simulation -> unchanged state and presentation
 1. Add action mask and bounded per-group counters; associate a frame interval with previous and current action. Worst values are independent maxima, not one causal trace. No GPU measurement implied.
 2. Prewarm matrix, record and batch revision scratch, reserve extra bounded energy arc and badge capacity. Preserve existing GPU resource scope and fallback.
 3. Reserve surviving actor slots before assigning newcomers; effect captures use unreserved slots and existing legacy fallback if capacity is exhausted. Geometry and all effect counts stay identical.
-4. Count repeated echoes without temporary filters; retain original instancing where multiple echoes occur.
+4. Count repeated echoes without temporary filters; retain original instancing where multiple echoes occur. Reuse composed environment visibility-range objects when a blink changes visibility, and use one-pass nearest-familiar selection instead of filtering/sorting during skill input.
 5. Keep fixed-step timing and bounded debt; defer additional steps when measured simulation work exceeds budget, without losing retained ordinary debt. Severe sustained stalls can still lose time under the existing cap.
 6. Add action summary to existing Display and guide; no filenames in UI.
 7. Exercise blink, orb, smash and changing familiar counts in the existing browser regression, record draws, growth, upload and CPU stage metrics. No physical-device claims without comparison.
