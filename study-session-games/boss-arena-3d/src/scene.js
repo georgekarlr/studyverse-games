@@ -146,9 +146,7 @@ function createRenderer(canvas,assets){
     const ga=world.guardianAction,magicColor=world.phase===3?'gold':world.phase===2?'violet':[1,.38,.08],magicAccent=world.phase===3?'ivory':world.phase===2?'ice':[1,.85,.30];
     const aegis=world.guardianAegis,showAegis=Boolean(aegis)&&settings.phase!=='victory';
     captureOpaque(()=>{
-    if(ga?.kind==='orb_warning'){draw('ball',transform(boss.x+Math.sin(boss.heading)*1.05,2.6,boss.z+Math.cos(boss.heading)*1.05,.22+ga.progress*.22,.32,.22+ga.progress*.22),magicColor,1.25);
-      if(ga.target)draw('facet',transform(ga.target.x,1.9,ga.target.z,.12,.22,.12),ga.locked?[1,.32,.08]:[1,.75,.24],1.1);
-    }
+    if(ga?.kind==='orb_warning'){const run=()=>{visualDraw('ball',transform(boss.x+Math.sin(boss.heading)*1.05,2.6,boss.z+Math.cos(boss.heading)*1.05,.22+ga.progress*.22,.32,.22+ga.progress*.22),magicColor,1.25);if(ga.target)visualDraw('facet',transform(ga.target.x,1.9,ga.target.z,.12,.22,.12),ga.locked?[1,.32,.08]:[1,.75,.24],1.1);};if(ga.target)compose('effects','orb-warning',run);else run();}
     const projectiles=world.projectiles||[];for(const projectile of projectiles){const run=()=>{visualDraw('ball',transform(projectile.x,1.15,projectile.z,.38,.38,.38),magicColor,1.25);visualDraw('ball',transform(projectile.x,1.15,projectile.z,.19,.19,.19),magicAccent,1.4);};if(projectiles.length===1)compose('effects','orb',run,frustum.visibleSphere(projectile.x,1.15,projectile.z,1));else run();}
     if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const brightness=ga.kind==='smash_warning'?.6+ga.progress:1.5*(1-ga.progress);for(const side of [-1,1])draw('facet',transform(boss.x+side*1.1*Math.cos(boss.heading),2.55,boss.z-side*1.1*Math.sin(boss.heading),.24,.32,.24),magicColor,brightness);}
     // Charging crystals remain above the guardian, never on the floor.
@@ -157,7 +155,7 @@ function createRenderer(canvas,assets){
     for(const f of world.summons||[]){const level=lod.choose(f.id??f,f,eye,h,quality,1.8);captureOpaque(()=>compose(familiarAsset(f),actorVariant(level,level==='low'?0:budget.detail),()=>renderFamiliar(f,t,{part,reducedMotion:world.reducedMotion,cameraYaw:camera.orbit,detail:level==='low'?0:budget.detail}),frustum.visibleSphere(f.x,1.2,f.z,2.6)),level);}
     captureOpaque(()=>{
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),w.id==='convergence'?'gold':'purple',1.2);}
-    renderRadiance({world,draw,detail:budget.detail});
+    renderRadiance({world,draw,detail:budget.detail,compose:(key,run)=>compose('effects',key,()=>run(visualDraw))});
     });
     if(!world.reducedMotion)renderParticles(t,budget.particles);
     const shield=shieldPlan.select({player,boss,guardianAegis:aegis,barrier:world.barrier,blockedFlash:world.blockedFlash,showGuardian:showAegis,t,reducedMotion:world.reducedMotion,quality,resolutionScale:settings.resolutionScale,available:Boolean(shieldRenderer),eye,width:w,height:h});

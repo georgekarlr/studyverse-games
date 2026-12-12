@@ -83,5 +83,9 @@ export function buildCompositeAssets(geometry){
  // Each orb contains two nested authored meshes; runtime uses the existing
  // batched primitive path when more than one projectile is present.
  fx.variant('orb',[{shape:'ball',local:-1},{shape:'ball',local:-1}],'base');
+ // Shared multi-shape effect clusters; identical arc/spark topology serves
+ // mobility echoes, healing, barrier and ascension. Same-shape repetitions
+ // stay in the instanced renderer rather than forcing separate draws.
+ for(const [key,shapes] of [['orb-warning',['ball','facet']],['arc-spark',['energyArc','facet']],['phase-transition',['energyArc','crystal','crystal','crystal','crystal']]])fx.variant(key,shapes.map(shape=>({shape,local:-1})),'base');
  out[COMPOSITE_FILES.effects]=fx.finish();return out;
 }

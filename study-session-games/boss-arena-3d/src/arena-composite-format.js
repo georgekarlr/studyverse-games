@@ -31,7 +31,7 @@ export function decodeCompositeAsset(buffer,kind){
   const id=dv.getUint16(at+16,true);check(id<MAX_COMPOSITE_PARTS);parts[k]=id;
  }
  for(const k of indices)check(k<v);
- function range(r,partCount){check(Number.isSafeInteger(r.offset)&&Number.isSafeInteger(r.count)&&r.offset>=0&&r.count>0&&r.count%3===0&&r.offset+r.count<=i);for(let k=r.offset;k<r.offset+r.count;k++)check(parts[indices[k]]<partCount);}
+ function range(r,partCount,allowed=null){check(Number.isSafeInteger(r.offset)&&Number.isSafeInteger(r.count)&&r.offset>=0&&r.count>0&&r.count%3===0&&r.offset+r.count<=i);for(let k=r.offset;k<r.offset+r.count;k++)check(parts[indices[k]]<partCount&&(!allowed||allowed.has(parts[indices[k]])));}
  if(kind==='environment'){
   check(Array.isArray(meta.chunks)&&meta.chunks.length>0&&meta.chunks.length<=8&&Number.isInteger(meta.groupCount)&&meta.groupCount>0&&meta.groupCount<=64);
   const seen=new Set();
@@ -40,7 +40,7 @@ export function decodeCompositeAsset(buffer,kind){
    for(const g of ch.groups){check(Number.isInteger(g.id)&&g.id>=0&&g.id<meta.groupCount&&!seen.has(g.id));seen.add(g.id);for(const tier of [1,2])if(g[tier])range(g[tier],count);}
   }check(seen.size===meta.groupCount);
  }else{
-  for(const r of Object.values(meta.variants)){check(Array.isArray(r.shapes)&&Array.isArray(r.locals)&&r.shapes.length>0&&r.shapes.length<=MAX_COMPOSITE_PARTS&&r.locals.length===r.shapes.length&&Array.isArray(r.slots)&&r.slots.length===r.shapes.length&&new Set(r.slots).size===r.slots.length&&r.slots.every(s=>Number.isInteger(s)&&s>=0&&s<MAX_COMPOSITE_PARTS)&&r.shapes.every(s=>typeof s==='string'&&/^[A-Za-z_]+$/.test(s))&&r.locals.every(k=>Number.isInteger(k)&&k>=-1&&k<512));range(r,Math.max(...r.slots)+1);}
+  for(const r of Object.values(meta.variants)){check(Array.isArray(r.shapes)&&Array.isArray(r.locals)&&r.shapes.length>0&&r.shapes.length<=MAX_COMPOSITE_PARTS&&r.locals.length===r.shapes.length&&Array.isArray(r.slots)&&r.slots.length===r.shapes.length&&new Set(r.slots).size===r.slots.length&&r.slots.every(s=>Number.isInteger(s)&&s>=0&&s<MAX_COMPOSITE_PARTS)&&r.shapes.every(s=>typeof s==='string'&&/^[A-Za-z_]+$/.test(s))&&r.locals.every(k=>Number.isInteger(k)&&k>=-1&&k<512));range(r,Math.max(...r.slots)+1,new Set(r.slots));}
  }
  return {kind,vertices,indices,variants:meta.variants,chunks:meta.chunks||[],groupCount:meta.groupCount||0};
 }
