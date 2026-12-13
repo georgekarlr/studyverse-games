@@ -13,7 +13,7 @@ import {cameraRelativeMovement} from '../study-session-games/boss-arena-3d/src/a
 import {beginMatrixFrame,endMatrixFrame,transform,multiply} from '../study-session-games/boss-arena-3d/src/math3d.js';
 import {createFrustum} from '../study-session-games/boss-arena-3d/src/arena-visibility.js';
 import {createEncounter} from '../study-session-games/boss-arena-3d/src/encounter-state.js';
-import {createAdaptiveQuality} from '../study-session-games/boss-arena-3d/src/arena-art.js';
+import {getVisualBudget,renderSize} from '../study-session-games/boss-arena-3d/src/arena-art.js';
 import {createArenaMotion} from '../study-session-games/boss-arena-3d/src/arena-motion.js';
 import {createArenaEnvironment} from '../study-session-games/boss-arena-3d/src/arena-environment.js';
 import {ANIMATION_DATA} from '../study-session-games/boss-arena-3d/src/arena-animation-data.js';
@@ -32,8 +32,8 @@ test('maximum ordinary walking speed preserved',()=>{const player={x:0,z:0,headi
 test('matrix pool reuse and affine multiplication',()=>{beginMatrixFrame();let a;try{a=transform(1,2,3);const b=transform(4,5,6),m=multiply(a,b);assert.deepEqual(Array.from(m.slice(12)),[5,7,9,1]);}finally{endMatrixFrame();}beginMatrixFrame();try{assert.equal(transform(3,4,5),a);}finally{endMatrixFrame();}});
 test('conservative sphere visibility',()=>{const f=createFrustum();f.update(transform(0,0,0));assert.equal(f.visibleSphere(0,0,0,.1),true);assert.equal(f.visibleSphere(2,0,0,.1),false);assert.equal(f.visibleSphere(1.1,0,0,.2),true);});
 test('telemetry captures spike and discarded time',()=>{const t=createFrameTelemetry();for(let i=0;i<19;i++)t.record(16.7,3,0);t.record(200,12,100);const v=t.view();assert.equal(v.max,200);assert.equal(v.dropped,100);assert.equal(v.worstCpu,12);assert.equal(v.frames,20);});
-test('High is default; Low is rejected and Auto stops at Medium',()=>{const e=createEncounter();assert.equal(e.quality(),'High');e.setQuality('Low');assert.equal(e.quality(),'High');e.setQuality('Auto');assert.equal(e.quality(),'Auto');const a=createAdaptiveQuality();for(let i=0;i<400;i++)a.observe(.05,true,.02,25,1/60);assert.equal(a.view(),'Medium');});
-test('offline scene, packed clips and HUD are reproducible',async()=>{assert.equal(await readFile(new URL('src/arena-scene-data.js',game),'utf8'),generatedScene());assert.equal(await readFile(new URL('src/arena-animation-data.js',game),'utf8'),generatedAnimation());assert.equal(await readFile(new URL('assets/celestial-hud.svg',game),'utf8'),hudSvg());const s=createArenaEnvironment();assert.equal(s.length,236);assert.equal(new Set(s.filter(c=>c.obstruction).map(c=>c.obstruction)).size,16);});
+test('fixed graphics ignore legacy settings and performance scale',()=>{const e=createEncounter();assert.equal(e.setQuality,undefined);assert.deepEqual(getVisualBudget(),{detail:2,particles:19,scale:1,pixels:2000000,materialStrength:.19,lighting:2});assert.equal(getVisualBudget('Medium'),getVisualBudget('Ultra'));assert.deepEqual(renderSize(1000,800,1,'Medium',.65),renderSize(1000,800,1,'Ultra',1));});
+test('offline scene, packed clips and HUD are reproducible',async()=>{assert.equal(await readFile(new URL('src/arena-scene-data.js',game),'utf8'),generatedScene());assert.equal(await readFile(new URL('src/arena-animation-data.js',game),'utf8'),generatedAnimation());assert.equal(await readFile(new URL('assets/celestial-hud.svg',game),'utf8'),hudSvg());const s=createArenaEnvironment();assert.equal(s.length,20);assert.equal(new Set(s.filter(c=>c.obstruction).map(c=>c.obstruction)).size,0);});
 test('valid GLBs and consolidated geometry exactly match offline authoring',async()=>{const base=decodeMeshLibrary(await bytes('assets/celestial-base.glb'),BASE_NAMES),high=decodeMeshLibrary(await bytes('assets/celestial-rigid-detail.glb'),DETAIL_NAMES);assert.equal(Object.keys(base).length,29);assert.equal(Object.keys(high).length,7);for(const [name,m] of Object.entries(consolidateMeshes(base))){assert.deepEqual(base[name].vertices,m.vertices);assert.deepEqual(base[name].indices,m.indices);}});
 test('packed cast track retains the original interpolation and combo rules',()=>{assert.equal(PLAYER_COMBO.length,5);const keys=ANIMATION_DATA.comboKeys;for(const [i,clip] of ANIMATION_DATA.combo.entries()){const frames=clip.times.map((at,j)=>({at,value:Object.fromEntries(keys.map((k,l)=>[k,clip.values[j*keys.length+l]]))})),old=createPoseClip(keys,frames);for(let j=0;j<=100;j++){const a=old.sample(j/100),b=playerCastPose(i,j/100);for(const k of keys)near(a[k],b[k]);}}});
 
@@ -70,12 +70,7 @@ test('controller draft clamps preferences without writing live DOM',async()=>{
  const root={style:{setProperty(){writes++;}},classList:{toggle(){writes++;}}};const applied=createControlSettings(root),before=writes,draft=createControlDraft(applied.view());
  draft.set({size:120,sensitivity:200});draft.set({opacity:75});assert.equal(writes,before);assert.equal(applied.view().size,100);assert.equal(draft.view().sensitivity,140);applied.set(draft.view());assert.ok(writes>before);assert.equal(applied.view().size,120);const after=writes;applied.set(draft.view());assert.equal(writes,after);
 });
-test('Auto quality requires sustained pressure and spaces backing-size changes',()=>{
- const a=createAdaptiveQuality();const start=a.resolutionScale();for(let i=0;i<13;i++)a.observe(.05,true,.02,25,1/60);assert.equal(a.resolutionScale(),start);
- for(let i=0;i<14;i++)a.observe(.05,true,.02,25,1/60);assert.ok(a.resolutionScale()<start);const lower=a.resolutionScale();
- for(let i=0;i<20;i++)a.observe(.05,true,.02,25,1/60);assert.equal(a.resolutionScale(),lower);
- a.observe(0,false);assert.equal(a.resolutionScale(),lower);
-});
+test('fixed render resolution respects hardware caps',()=>{const size=renderSize(4000,3000,2,'Ultra',.65,{width:1024,height:1024});assert.ok(size.w*size.h<=2000000&&size.w<=1024&&size.h<=1024);});
 
 test('visibility cache invalidates every exact input change and sphere bound agrees',async()=>{const {createRenderKey,transformedSphereRadius}=await import('../study-session-games/boss-arena-3d/src/arena-render-cache.js'),key=createRenderKey(3);assert.equal(key.matches(1,2,3),false);assert.equal(key.matches(1,2,3),true);assert.equal(key.matches(1,2,3.0001),false);key.reset();assert.equal(key.matches(1,2,3.0001),false);const m=transform(2,3,4,1,2,3,.3,.5,.8);near(transformedSphereRadius(m,2),2*Math.hypot(m[0],m[1],m[2],m[4],m[5],m[6],m[8],m[9],m[10]),1e-6);});
 test('rolling renderer stage metrics retain worst separate costs',()=>{const t=createFrameTelemetry();t.record(16,4,0,1,1,16,0,{visibilityMs:.25,assemblyMs:2,submissionMs:1});t.record(33,8,0,1,1,33,0,{visibilityMs:.5,assemblyMs:1,submissionMs:4});const v=t.view();near(v.worstVisibility,.5);near(v.worstAssembly,2);near(v.worstSubmission,4);});
@@ -121,7 +116,7 @@ test('all eight composed assets regenerate byte-for-byte and obey bounded geomet
 test('composed environment preserves all authored visibility groups and both detail tiers',async()=>{
  const {groupArenaEnvironment}=await import('../study-session-games/boss-arena-3d/src/arena-environment.js'),{COMPOSITE_FILES,decodeCompositeAsset,COMPOSITE_FLOATS}=await import('../study-session-games/boss-arena-3d/src/arena-composite-format.js');
  const groups=groupArenaEnvironment(),a=decodeCompositeAsset(await bytes('assets/'+COMPOSITE_FILES.environment),'environment');
- assert.equal(a.groupCount,groups.length);assert.equal(groups.flatMap(g=>g.props).length,236);assert.equal(a.chunks.length,2);assert.equal(a.chunks.reduce((sum,ch)=>sum+ch.rows.length/COMPOSITE_FLOATS,0),236);
+ assert.equal(a.groupCount,groups.length);assert.equal(groups.flatMap(g=>g.props).length,20);assert.equal(a.chunks.length,1);assert.equal(a.chunks.reduce((sum,ch)=>sum+ch.rows.length/COMPOSITE_FLOATS,0),20);
  const base=decodeMeshLibrary(await bytes('assets/celestial-base.glb'),BASE_NAMES);
  for(const ch of a.chunks)for(const g of ch.groups)for(const tier of [1,2]){
   const expected=groups[g.id].props.filter(p=>p.detail<=tier).reduce((n,p)=>n+base[p.shape].indices.length,0);assert.equal(g[tier]?.count||0,expected);
@@ -201,4 +196,13 @@ test('movement dock scales independently of skill buttons and reserves space for
  assert.ok(css.includes('.ba-root .ba-stick{width:100%;min-width:0;max-width:100%;height:auto;aspect-ratio:1}'));
  assert.ok(!css.includes('.ba-root .ba-stick{width:78px}')&&!css.includes('.ba-left-dock{width:92px}'));
  for(const size of [94,96,100,148]){near(joystickResponse(size*.34,0,size,size).x,1);near(joystickResponse(size*.02,0,size,size).x,0);}
+});
+
+
+test('one attack has fixed simulation timing, one hit and no combo queue even when awakened',()=>{
+ for(const tempo of [1,1.2,1.25]){
+  const player={x:0,z:2,heading:0},boss={x:0,z:0,heading:0};let hits=0;
+  const m=createArenaMotion({player,boss,onHit:()=>{hits++;return true;},onDamage:()=>true,guardianReady:()=>false,getPlayerPacing:()=>({move:1,tempo})});
+  for(let repeat=0;repeat<3;repeat++){assert.equal(m.attack(),true);assert.equal(m.attack(),false);for(let i=0;i<11;i++)m.step(1/60,{x:0,z:0});assert.equal(hits,repeat);m.step(1/60,{x:0,z:0});assert.equal(hits,repeat+1);assert.equal(m.view().swing.index,0);for(let i=12;i<26;i++)m.step(1/60,{x:0,z:0});assert.equal(m.view().swing,null);assert.equal(hits,repeat+1);}
+ }
 });

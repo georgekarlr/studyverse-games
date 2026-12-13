@@ -4,7 +4,7 @@ import {bakedJoint,gaitPhaseFor} from './arena-baked-joints.js';
 import {motionScalar} from './arena-motion-assets.js';
 import {transform} from './math3d.js';
 import {locomotionPose,childJoint} from './arena-rig.js';
-import {PLAYER_COMBO,playerCastPose} from './arena-combo.js';
+import {PLAYER_ATTACK,playerCastPose} from './arena-combo.js';
 import {renderCastFocus,renderHeroMantle} from './arena-celestial-visuals.js';
 import {heroMaterials,renderHeroDetails,guardianMaterials,renderGuardianPhase} from './arena-character-style.js';
 import {renderHeroArmor,renderGuardianArmor} from './arena-realism.js';
@@ -18,10 +18,10 @@ export function createCharacterRenderer({draw,part,getBudget}){
     const budget=getBudget();
     const gaitOptions={reducedMotion:animation.reducedMotion,gaitPhase:animation.heroGaitPhase,motion:animation.heroMotion};
     const pose=locomotionPose(t,animation.moving,-1,gaitOptions),sway=pose.arm,bob=pose.bob+pose.breath*.2;
-    const swing=animation.swing,cast=animation.castPose||playerCastPose(swing?.index,swing?.progress,gaitOptions),action=cast.energy;
-    const ascended=animation.awaken>0,m=heroMaterials(ascended),color=ascended?'gold':PLAYER_COMBO[swing?.index]?.color||'cyan';
+    const swing=animation.swing,cast=animation.castPose||playerCastPose(swing?0:undefined,swing?.progress,gaitOptions),action=cast.energy;
+    const ascended=animation.awaken>0,m=heroMaterials(ascended),color=PLAYER_ATTACK.color;
     const mobility=heroMobilityPose(animation);
-    const actionClip=animation.moving===0&&swing&&Number.isInteger(swing.index)&&swing.index>=0&&swing.index<5&&!mobility.arm&&!mobility.knee&&!mobility.lean&&!mobility.lift?{key:'cast'+swing.index+(animation.reducedMotion?'_reduced':''),progress:swing.progress}:null;
+    const actionClip=animation.moving===0&&swing&&!mobility.arm&&!mobility.knee&&!mobility.lean&&!mobility.lift?{key:'cast0'+(animation.reducedMotion?'_reduced':''),progress:swing.progress}:null;
     const root=skeletonTransform(animation.heroMotion,actor.x,bob+cast.lift+mobility.lift,actor.z,1,1,1,actor.heading+cast.yaw+pose.twist,cast.lean+mobility.lean,cast.roll);
     // Stable contact shadow stays on the floor when the character animates.
     draw('floor',transform(actor.x,.015,actor.z,.53,1,.42,actor.heading),'dark');

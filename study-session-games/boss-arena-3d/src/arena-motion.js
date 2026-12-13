@@ -1,13 +1,12 @@
 // Fictional game-space movement, animations and abstract vitality effects.
 // The trusted study controller continues to own answers and victory eligibility.
 import {guardianPacing} from './arena-difficulty.js';
-import {PLAYER_COMBO} from './arena-combo.js';
+import {PLAYER_ATTACK} from './arena-combo.js';
 import {GUARDIAN_MOBILITY,guardianLanding,guardianTravel} from './arena-guardian-mobility.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const heading=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 const bound=(a,r)=>{const d=Math.hypot(a.x,a.z);if(d>r){a.x*=r/d;a.z*=r/d;}};
 const unit=n=>Math.max(0,Math.min(1,n));
-const COMBO=PLAYER_COMBO;
 export function sceneryObstructsView(point,eye,target,radius=1.25){
   const dx=target.x-eye.x,dz=target.z-eye.z,length=dx*dx+dz*dz;
   if(!length)return distance(point,eye)<radius;
@@ -15,13 +14,12 @@ export function sceneryObstructsView(point,eye,target,radius=1.25){
   return Math.hypot(point.x-eye.x-t*dx,point.z-eye.z-t*dz)<radius;
 }
 export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>true,guardianUsed=()=>{},getPacing=()=>guardianPacing(),getFamiliarTarget=()=>null,onFamiliar=()=>false,getPlayerPacing=()=>({move:1,tempo:1})}){
-  let swing=null,combo=0,gap=0,queued=false,moving=0,bossMoving=0,projectiles=[],pattern=0,actionCount=0,mobilityTurn=0,velocity={x:0,z:0};
+  let swing=null,moving=0,bossMoving=0,projectiles=[],pattern=0,actionCount=0,mobilityTurn=0,velocity={x:0,z:0};
   let guardian={kind:'idle',elapsed:0,duration:getPacing().rest,target:null},gaitPhase=0,heroGaitPhase=0;
   function idle(){guardian={kind:'idle',elapsed:0,duration:getPacing().rest,target:null};}
-  function begin(index){combo=index;swing={index,elapsed:0,registered:false,...COMBO[index]};queued=false;}
-  function attack(){if(swing){if(swing.index<COMBO.length-1&&!queued){queued=true;return true;}return false;}begin(gap>0&&combo<COMBO.length-1?combo+1:0);return true;}
+  function attack(){if(swing)return false;swing={index:0,elapsed:0,registered:false,...PLAYER_ATTACK};return true;}
   function stopMovement(){velocity.x=velocity.z=0;moving=0;}
-  function resetActions(){swing=null;queued=false;combo=0;gap=0;projectiles=[];stopMovement();bossMoving=0;idle();}
+  function resetActions(){swing=null;projectiles=[];stopMovement();bossMoving=0;idle();}
   function startGuardian(key,index=1,total=getPacing().chain,pacing=getPacing(),linked=null){
     guardian={kind:key+'_warning',key,index,total,pacing,duration:pacing.windup,elapsed:0,target:{x:player.x,z:player.z},linked};
     boss.heading=heading(boss,player);
@@ -45,22 +43,22 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
     boss.z+=Math.cos(boss.heading)*amount;
     bound(boss,8.8);const travelled=Math.hypot(beforeX-boss.x,beforeZ-boss.z);bossMoving=dt>0?unit(travelled/(dt*pace)):0;gaitPhase=(gaitPhase+travelled*.42)%1;
   }
-  function view(){return {moving,bossMoving,gaitPhase,heroGaitPhase,combo:swing?swing.index+1:0,comboTotal:COMBO.length,comboQueued:queued,
+  function view(){return {moving,bossMoving,gaitPhase,heroGaitPhase,
     swing:swing?{index:swing.index,name:swing.name,progress:unit(swing.elapsed/swing.duration)}:null,
     guardianAction:{kind:guardian.kind,progress:unit(guardian.elapsed/guardian.duration),target:guardian.target?{...guardian.target}:null,origin:guardian.origin?{...guardian.origin}:null,linked:guardian.linked||null,locked:guardian.locked===true,index:guardian.index||0,total:guardian.total||0},
     projectiles:projectiles.map(p=>({x:p.x,z:p.z}))};}
   function step(dt,input){
     dt=Math.max(0,Math.min(.05,Number.isFinite(dt)?dt:0));
     const dx=Number.isFinite(input.x)?input.x:0,dz=Number.isFinite(input.z)?input.z:0,n=Math.max(1,Math.hypot(dx,dz));
-    const pacing=getPlayerPacing(),moveScale=Number.isFinite(pacing.move)?Math.max(1,Math.min(1.2,pacing.move)):1,tempo=Number.isFinite(pacing.tempo)?Math.max(1,Math.min(1.25,pacing.tempo)):1;
+    const pacing=getPlayerPacing(),moveScale=Number.isFinite(pacing.move)?Math.max(1,Math.min(1.2,pacing.move)):1;
     const beforeX=player.x,beforeZ=player.z,tx=dx/n,tz=dz/n,deltaX=tx-velocity.x,deltaZ=tz-velocity.z,delta=Math.hypot(deltaX,deltaZ),a=delta?Math.min(1,(Math.hypot(dx,dz)>.06?29:38)/5*dt/delta):0;velocity.x+=deltaX*a;velocity.z+=deltaZ*a;if(Math.hypot(velocity.x,velocity.z)<.012)velocity.x=velocity.z=0;player.x+=velocity.x*dt*5*moveScale;player.z+=velocity.z*dt*5*moveScale;bound(player,10.3);const travelled=Math.hypot(beforeX-player.x,beforeZ-player.z);moving=dt>0?Math.min(1,travelled/(dt*5*moveScale)):0;heroGaitPhase=(heroGaitPhase+travelled*.58)%1;
     if(Math.hypot(dx,dz)>.04&&!swing){const desired=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(desired-player.heading),Math.cos(desired-player.heading));player.heading+=Math.max(-14*dt,Math.min(14*dt,delta));}
     if(swing){
       const target=distance(player,boss)<=3.25?null:getFamiliarTarget();
-      player.heading=heading(player,target||boss);swing.elapsed+=dt*tempo;
+      player.heading=heading(player,target||boss);swing.elapsed+=dt;
       if(!swing.registered&&swing.elapsed>=swing.mark){swing.registered=true;if(distance(player,boss)<=3.25){if(onHit()===false){resetActions();return;}}else if(target)onFamiliar(target.id);}
-      if(swing.elapsed>=swing.duration){if(queued&&swing.index<COMBO.length-1)begin(swing.index+1);else{swing=null;queued=false;gap=.40;}}
-    }else gap=Math.max(0,gap-dt);
+      if(swing.elapsed+1e-9>=swing.duration)swing=null;
+    }
     bossMoving=0;guardian.elapsed+=dt;
     if(guardian.kind==='idle'){
       follow(dt);

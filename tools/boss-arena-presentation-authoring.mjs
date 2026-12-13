@@ -9,24 +9,7 @@ function sceneData(){
  prop('ring','slate',0,.023,0,11.75,.13,11.75,0,0,0,0,.15,0,1);
  for(const radius of [3.8,7,10.9,12.4])prop('ring','gold',0,.04,0,radius,.15,radius,0,0,0,.12);
  for(let i=0;i<12;i++){const a=i*Math.PI/6;prop('facet','gold',Math.cos(a)*8.6,.055,Math.sin(a)*8.6,.16,.035,.46,-a,0,0,.06,.6,0,1);}
- for(let i=0;i<16;i++){
-  const a=(i+.5)*Math.PI/8,x=12.15*Math.cos(a),z=12.15*Math.sin(a),h=i%2?2.1:3.1;
-  obstruction=obstructions.length;obstructions.push({x:Math.fround(x),z:Math.fround(z)});
-  prop('templeShaft','marble',x,h/2,z,.58,h/2,.58,a);prop('ring','gold',x,.35,z,.72,.15,.72);prop('ring','gold',x,h,z,.69,.12,.69);
-  prop('crystal','cyan',x,h+.5,z,.23,.55,.23,a,0,0,.75,.6);
-  prop('plinth','stone',x,.13,z,.88,.13,.88,a,0,0,0,.25,0,1);
-  prop('ring','silver',x,h*.52,z,.59,.18,.59,0,0,0,.03,.7,0,2);
-  const tint=i%4===0?'violet':'ice';
-  prop('plinth','marble',x,h*.16,z,.63,.12,.63,a,0,0,0,.35,0,1);
-  prop('plinth','marble',x,h*.88,z,.64,.12,.64,a,0,0,0,.35,0,1);
-  if(i%2===0){prop('facet',tint,x,h+.14,z,.35,.22,.35,a,0,0,.24,.55,0,2);const out=1.045;prop('crystal',tint,x*out,1.1,z*out,.17,.43,.17,a,0,0,.22,.45,0,2);}
-  const ix=x-Math.cos(a)*.61,iz=z-Math.sin(a)*.61;
-  prop('templeFiligree','gold',ix,h*.63,iz,.29,.36,.16,-a-Math.PI/2,0,0,.04,.65,0,2);
-  prop('crystalMount','silver',x,h+.34,z,.34,.34,.20,a,Math.PI/2,0,.05,.6,0,2);
-  obstruction=-1;prop('floor','dark',x,.016,z,.9,1,.9);
-  const edge=13.15,ex=edge*Math.cos(a),ez=edge*Math.sin(a);prop('plinth','slate',ex,.19,ez,.84,.19,.58,-a,0,0,0,.18,0,0);
-  if(i%2===0)prop('plinth','marble',ex,.48,ez,.40,.20,.40,-a,0,0,0,.18,0,1);
- }
+ // Open arena: no pillar stations, ornaments or obstruction points.
  return {rows,obstructions};
 }
 function consolidateMeshes(base){

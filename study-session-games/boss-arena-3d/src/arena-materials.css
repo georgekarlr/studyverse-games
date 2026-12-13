@@ -44,8 +44,6 @@
 }
 .ba-celestial-materials .ba-skill-bar button.ba-primary-action.casting{border-color:#e6c88f;color:#fff0c7}
 .ba-celestial-materials .ba-skill-bar button.ba-primary-action.queued{box-shadow:inset 0 0 0 3px #0a1625,0 0 7px #e6c88f99}
-.ba-celestial-materials .ba-combo-pip{border:1px solid #8b795c;background:#0a1421}
-.ba-celestial-materials .ba-combo-pip.filled{background:#ffe6b5;border-color:#f5d497}
 .ba-celestial-materials .ba-stick{border:2px solid #b7a17c9e;background:radial-gradient(circle,#1526387a 0%,#1423348c 50%,#0b1422c2 72%,#283344a0 74%,#101a288a 82%);box-shadow:inset 0 0 0 3px #030910a0,inset 0 0 0 4px #cfba8b29,0 3px 9px #0007}
 .ba-celestial-materials .ba-thumb{border:2px solid #d7c298b0;background:radial-gradient(circle at 35% 24%,#b3c3cc,#617c8e 37%,#30495e 68%,#192638 100%);box-shadow:inset 0 0 0 2px #1723339c,0 2px 6px #0009}
 .ba-celestial-materials .ba-stick.engaged{border-color:#c7e7f3b0}

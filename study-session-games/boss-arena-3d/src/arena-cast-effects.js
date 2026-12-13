@@ -1,15 +1,9 @@
 import {multiply,transform} from './math3d.js';
 const clamp=v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
-const styles=[
- {axis:[.18,.35,-.42],radius:.43,spin:1,accent:'ice'},
- {axis:[-.28,-.48,.65],radius:.46,spin:-1,accent:'violet'},
- {axis:[.65,.1,-.75],radius:.49,spin:1,accent:'ice'},
- {axis:[.2,.8,.25],radius:.58,spin:1,accent:'violet'},
- {axis:[.3,.35,0],radius:.61,spin:-1,accent:'ivory'}
-];
+const style=Object.freeze({axis:[.18,.35,-.42],radius:.43,spin:1,accent:'ice'});
 export function renderCastFocus(parent,swing,cast,color,{part,detail=0,reducedMotion=false}){
- if(!swing||!styles[swing.index])return;
- const p=clamp(swing.progress),energy=clamp(cast.energy),style=styles[swing.index];
+ if(!swing)return;
+ const p=clamp(swing.progress),energy=clamp(cast.energy);
  if(energy<.025)return;
  const focus=multiply(parent,transform(0,-.40,.10));
  const size=.13+.10*energy,accent=color==='gold'?'ivory':style.accent;

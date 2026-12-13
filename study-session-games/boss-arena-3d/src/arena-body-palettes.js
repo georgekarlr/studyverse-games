@@ -39,7 +39,7 @@ export function decodeBodyPalette(descriptor,buffer){
 }
 export function createBodyPlayback(){
  const castScratch=new Float32Array(12),guardianScratch=new Float32Array(6),rows=new Float32Array(128*20);
- function castPose(motion,swing){if(!swing)return null;const track=motion.tracks['cast'+swing.index];if(!track)throw Error('Unknown required hero animation state.');return sampleMotionTrack(track,swing.progress,castScratch);}
+ function castPose(motion,swing){if(!swing)return null;const track=motion.tracks.cast0;if(!track)throw Error('Unknown required hero animation state.');return sampleMotionTrack(track,swing.progress,castScratch);}
  function sample(kind,asset,key,world,actor,out){
   const variant=asset.variants[key],group=asset.body.groups[key.split(':').slice(1).join(':')],reduced=Boolean(world.reducedMotion),mode=group.modes[reduced?'reduced':'normal'],n=group.parts;
   rows.set(mode.base,0);
@@ -52,7 +52,7 @@ export function createBodyPlayback(){
   if(kind==='hero'){
    cast=castPose(asset.motion,world.swing);const energy=cast?clamp(cast[11]):0;
    layer('gait',world.heroGaitPhase??t*1.4,clamp(world.moving)*(1-.5*energy),true);
-   if(cast)layer('cast'+world.swing.index,world.swing.progress);
+   if(cast)layer('cast0',world.swing.progress);
    if(!reduced){let dash=null,blink=null;for(const e of world.effects||[]){if(e.kind==='dash'&&!dash)dash=e;else if(e.kind==='blink')blink=e;}
     if(world.dashing&&dash)layer('dash',(dash.duration-dash.remaining)/.22);else if(blink)layer('blink',1-blink.remaining/blink.duration);
     layer('breath',t/Math.PI,1,true);layer('nod',t*1.8/TAU,1,true);if(world.awaken>0)layer('wing',t*2.8/TAU,1,true);
