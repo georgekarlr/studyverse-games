@@ -11,7 +11,7 @@ import {createDialogs} from './ui/dialogs.js';
 import {createSessionRoot} from './ui/session-markup.js';
 import {reference,answerModal,feedbackModal,returnModal} from './ui/study-modals.js';
 import {createQuestionMode} from './questions/mode-registry.js';
-import {createSessionRequests,encounterKey,accepted,canFinish,canAdvance} from './session/progression.js';
+import {createSessionRequests,encounterKey,accepted,canFinish,canAdvance,requestArenaFinish} from './session/progression.js';
 import {createGpuScene} from './rendering/gpu-scene.js';
 import {loadArenaAssets} from './rendering/asset-loader.js';
 import {createArenaCamera} from './rendering/camera.js';
@@ -37,15 +37,18 @@ export function renderSession(ctx){
  function reportAttack(r){if(r.kind==='hit'){audio.play('impact');notice('Golem '+r.letter+' · '+r.hitsLeft+' hits remaining.');}else if(r.kind==='pickup'){audio.play('deposit');notice('Carrying '+r.letter+' · approach a holder.');}else if(r.kind==='hands_full')notice('Place or return your carried crystal first.');else if(r.kind==='no_target')notice('Move closer to a highlighted golem.');controller?.invalidate();}
  function useSkill(kind){if(interactive()&&state.useSkill(kind)){audio.play(kind);controller?.invalidate();}}
  function submit(answer,expected=host){if(!answer||!host||!expected||host.encounter?.paused||host.remainingSeconds===0||requests.pending())return;const current=ctx.getState();if(current.revision!==expected.revision||encounterKey(current)!==encounterKey(expected)||current.editing!==expected.editing){requests.receive(current);return;}if(dialogs.isOpen())dialogs.close();requests.issue('submit',answer,expected);}
+ function finishArena(){if(!interactive()||state.phase()!=='complete'||state.target()?.kind!=='energy')return false;
+  return requestArenaFinish(ctx,requests,host);
+ }
  function interact(){if(!interactive())return;const r=state.interact();if(r.kind==='placement'){audio.play('deposit');controller?.invalidate();notice('Holder updated.');return;}if(r.kind!=='energy'){notice('Approach a holder or the Energy Crystal.');return;}
-  if(state.phase()==='complete'){requests.issue('finish',null,host);return;}
+  if(state.phase()==='complete'){finishArena();return;}
   if(!mode.ready(state.crystals)){notice('Fill the required holders first.');return;}
   if(mode.modal){const expected=host;answerModal(dialogs,host.item,draft,answer=>submit(answer,expected));}else submit(mode.serialize(state.crystals),host);
  }
  function returnCrystal(){if(!interactive()||!state.active())return;const c=state.crystals.carried();if(c)returnModal(dialogs,c,id=>{if(interactive()&&state.crystals.carried()?.id===id){state.crystals.returnCarried();controller?.invalidate();notice('Crystal returned to its golem.');}});}
  function proceed(){if(!host||requests.pending())return;waitingContinue=false;
   if(host.encounter?.paused){waitingContinue=true;return;}
-  if(canFinish(host)){state.setPhase('complete');notice('Session complete · approach the golden Energy Crystal.');updatePause();}
+  if(canFinish(host)){state.setPhase('complete');notice('Session complete · approach the golden Energy Crystal, then tap it or Interact.');updatePause();hud.render(state);controller?.invalidate();}
   else if(canAdvance(host)){state.setPhase('waiting');requests.issue('next',null,host);}
   else {state.setPhase('waiting');notice('Use the StudyVerse session controls to review or exit.');updatePause();}
  }
@@ -71,13 +74,13 @@ export function renderSession(ctx){
   else if(waitingContinue&&!s.encounter?.paused)proceed();
   updatePause();
  }
- const requests=createSessionRequests(ctx,{onPending:kind=>{if(kind)notice(kind==='submit'?'Submitting response…':kind==='next'?'Loading next question…':'Waiting for StudyVerse…');updatePause();},onFailure:kind=>{if(disposed||!state)return;notice('Request not confirmed. Try again.');if(kind==='submit'){if(accepted(host))return;state.setPhase('playing');if(mode.modal){const expected=host;answerModal(dialogs,host.item,draft,answer=>submit(answer,expected));}}else if(kind==='next'){state.setPhase('waiting');dialogs.custom('retry','Continue session',(body,footer,api)=>{const b=document.createElement('button');b.textContent='Retry Continue';b.onclick=()=>{api.close();proceed();};footer.append(b);});}updatePause();},onState:receive});
+ const requests=createSessionRequests(ctx,{onPending:kind=>{if(kind)notice(kind==='submit'?'Submitting response…':kind==='next'?'Loading next question…':kind==='finish'?'Opening Finish & Review…':'Waiting for StudyVerse…');updatePause();},onFailure:kind=>{if(disposed||!state)return;notice('Request not confirmed. Try again.');if(kind==='submit'){if(accepted(host))return;state.setPhase('playing');if(mode.modal){const expected=host;answerModal(dialogs,host.item,draft,answer=>submit(answer,expected));}}else if(kind==='next'){state.setPhase('waiting');dialogs.custom('retry','Continue session',(body,footer,api)=>{const b=document.createElement('button');b.textContent='Retry Continue';b.onclick=()=>{api.close();proceed();};footer.append(b);});}updatePause();},onState:receive});
  function dispose(){if(disposed)return;disposed=true;transitionToken++;if(transitionFrame)cancelAnimationFrame(transitionFrame);unsubscribe?.();requests.dispose();controls?.release();controller?.dispose();renderer?.dispose();assets?.dispose();audio.dispose();abort.abort();root.remove();}
  listen(document,'visibilitychange',()=>{hidden=document.hidden;updatePause();});
  listen(root,'pointerdown',()=>audio.unlock());listen(root,'keydown',()=>audio.unlock());
  listen(ui('settings'),'click',()=>{if(!requests.pending()&&state)dialogs.settings(true,camera,patch=>{camera.set(patch);controller?.invalidate();},audio,preferences,quality,()=>controller?.invalidate());});
  listen(ui('question'),'click',openQuestion);listen(ui('info'),'click',openInfo);listen(ui('return'),'click',returnCrystal);
- listen(field,'pointerdown',e=>{if(!interactive()||!renderer)return;const pick=renderer.pick(e.clientX,e.clientY);if(pick&&state.select(pick.kind,pick.id))controller?.invalidate();});
+ listen(field,'pointerdown',e=>{if(!interactive()||!renderer)return;const pick=renderer.pick(e.clientX,e.clientY);if(pick&&state.select(pick.kind,pick.id)){controller?.invalidate();if(pick.kind==='energy'&&state.phase()==='complete'){e.preventDefault();finishArena();}}});
  async function start(){
   let stage='question_service';try{host=ctx.getState();if(!host?.item)throw Error('No study item');mode=createQuestionMode(host.item);state=createArenaState(mode);updatePause();
    stage='asset_read';assets=await loadArenaAssets(signal,(done,total)=>notice('Preparing offline graphics · '+done+'/'+total));if(disposed){assets.dispose();return;}

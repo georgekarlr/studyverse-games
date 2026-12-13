@@ -1,6 +1,6 @@
 /* Session-only responsive control geometry. Visual surfaces remain in hud.css.
    Each action owns exactly one cell; overlays never cover another action's hit area. */
-.ca-game{--ca-action-gap:6px;--ca-dock-gap:8px;--ca-joy:clamp(96px,24vw,148px)}
+.ca-game{--ca-action-gap:6px;--ca-action-column-gap:clamp(10px,3vw,16px);--ca-dock-gap:8px;--ca-joy:clamp(96px,24vw,148px)}
 .ca-game[data-control-size=compact]{--ca-joy:clamp(88px,22vw,116px)}
 .ca-game[data-control-size=large]{--ca-joy:clamp(110px,28vw,168px)}
 .ca-game .ca-top-hud,.ca-game .ca-bottom-hud{position:absolute;left:var(--safe-left);right:var(--safe-right);z-index:5;display:grid;pointer-events:none;gap:var(--ca-dock-gap)}
@@ -14,9 +14,9 @@
 .ca-game .ca-bottom-hud{bottom:var(--safe-bottom);grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"joystick status actions";align-items:end}
 .ca-game .ca-joystick{grid-area:joystick;position:static;width:var(--ca-joy);width:min(var(--ca-joy),max(44px,calc((100dvw - var(--safe-left) - var(--safe-right))*.45)),max(44px,calc((100dvh - var(--safe-top) - var(--safe-bottom))*.4)));height:auto;aspect-ratio:1;max-width:none;max-height:none;pointer-events:auto}
 .ca-game .ca-status{grid-area:status;position:static;transform:none;width:fit-content;max-width:100%;min-width:0;justify-self:center;overflow-wrap:anywhere}
-.ca-game .ca-actions{grid-area:actions;position:static;display:grid;grid-template-rows:auto auto;gap:4px;justify-items:stretch;min-width:0;width:calc(var(--ca-skill-size) + var(--ca-skill-size) + var(--ca-action-gap));pointer-events:none}
+.ca-game .ca-actions{grid-area:actions;position:static;display:grid;grid-template-rows:auto auto;gap:4px;justify-items:stretch;min-width:0;width:calc(var(--ca-skill-size) + var(--ca-skill-size) + var(--ca-action-column-gap));pointer-events:none}
 .ca-game .ca-interaction{max-width:100%;min-width:0;overflow-wrap:anywhere;justify-self:end}
-.ca-game .ca-abilities{display:grid;grid-template-areas:"dash blink" "interact attack";grid-template-columns:repeat(2,var(--ca-skill-size));grid-template-rows:repeat(2,var(--ca-skill-size));gap:var(--ca-action-gap);align-items:center;justify-items:center;pointer-events:none}
+.ca-game .ca-abilities{display:grid;grid-template-areas:"dash blink" "interact attack";grid-template-columns:repeat(2,var(--ca-skill-size));grid-template-rows:repeat(2,var(--ca-skill-size));row-gap:var(--ca-action-gap);column-gap:var(--ca-action-column-gap);align-items:center;justify-items:center;pointer-events:none}
 .ca-game .ca-abilities [data-ui=dash]{grid-area:dash}
 .ca-game .ca-abilities [data-ui=blink]{grid-area:blink}
 .ca-game .ca-abilities [data-ui=attack]{grid-area:attack}
@@ -41,6 +41,10 @@
  .ca-game .ca-status{padding:3px 5px}
 }
 @media(max-width:340px){
- .ca-game{--ca-action-gap:5px;--ca-dock-gap:4px}
+ .ca-game{--ca-action-gap:5px;--ca-action-column-gap:10px;--ca-dock-gap:4px}
  .ca-game .ca-study .ca-selected{max-width:62px}
 }
+
+/* Keep the same circular control; the completed state exposes the review action without adding a new hit target. */
+.ca-game .ca-abilities .ca-interact[data-finish=true] .ca-action-label{white-space:normal;max-width:calc(var(--ca-skill-size) - 6px);text-align:center;font-size:9px;line-height:1.05}
+.ca-game .ca-abilities .ca-interact[data-finish=true] .ca-interact-symbol{font-size:16px;line-height:1}

@@ -31,7 +31,7 @@ try{
   const expected=height<=420?{compact:92,standard:100,large:108}[size]:{compact:Math.min(116,Math.max(88,width*.22)),standard:Math.min(148,Math.max(96,width*.24)),large:Math.min(168,Math.max(110,width*.28))}[size];
   const safeLimit=Math.min(expected,(width-16)*.45,(height-16)*.4);
   assert(Math.abs(joystick.w-safeLimit)<1&&Math.abs(joystick.w-joystick.h)<1,tag+' enlarged circular joystick: '+joystick.w+' × '+joystick.h+' expected '+safeLimit);
-  assert(dash.x<blink.x&&interact.x<attack.x&&dash.y<interact.y&&blink.y<attack.y,tag+' action order');cases++;
+  assert(dash.x<blink.x&&interact.x<attack.x&&dash.y<interact.y&&blink.y<attack.y,tag+' action order');assert(blink.x-dash.right>=9.9&&attack.x-interact.right>=9.9,tag+' horizontal action gap');cases++;
  }
  console.log('Crystal Arena Session control layout: '+cases+' viewport/preference cases passed');
 }finally{await browser.close();}

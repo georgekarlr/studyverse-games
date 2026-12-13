@@ -21,3 +21,11 @@ export function createSessionRequests(ctx,{onPending,onFailure,onState,timeout=2
  }
  return {receive,issue,pending:()=>pending?.kind||null,dispose(){disposed=true;if(timer)clearTimeout(timer);pending=null;}};
 }
+
+// Re-read the host revision on an explicit finish gesture. A tick-only revision
+// change must not consume the tap, but an item/eligibility change must reject it.
+export function requestArenaFinish(ctx,requests,displayed){
+ const current=ctx.getState();
+ if(!displayed||!current||encounterKey(displayed)!==encounterKey(current)||!canFinish(displayed)||!canFinish(current)||current.encounter?.paused||current.remainingSeconds===0)return false;
+ return requests.issue('finish',null,current);
+}

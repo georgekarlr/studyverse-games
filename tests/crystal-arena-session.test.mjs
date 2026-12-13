@@ -5,7 +5,7 @@ import {createQuestionMode} from '../study-session-games/crystal-arena-3d/src/qu
 import {createSessionLayout,validPlayerPosition} from '../study-session-games/crystal-arena-3d/src/gameplay/session-layout.js';
 import {createCrystalSystem} from '../study-session-games/crystal-arena-3d/src/gameplay/crystal-system.js';
 import {createArenaState} from '../study-session-games/crystal-arena-3d/src/arena-state.js';
-import {createSessionRequests,canFinish,canAdvance} from '../study-session-games/crystal-arena-3d/src/session/progression.js';
+import {createSessionRequests,canFinish,canAdvance,requestArenaFinish} from '../study-session-games/crystal-arena-3d/src/session/progression.js';
 import {buildSessionAssets} from '../tools/crystal-arena-session-assets-core.mjs';
 import {decodeObject} from '../study-session-games/crystal-arena-3d/src/rendering/composite-format.js';
 import {OBJECTS} from '../study-session-games/crystal-arena-3d/src/rendering/asset-manifest.js';
@@ -70,4 +70,16 @@ test('session actions use four exclusive grid areas and the responsive layout is
  assert(!hud.includes('grid-column:1 / -1'));
  assert(main.indexOf('./styles/controls-layout.css')>main.indexOf('./styles/hud.css'));
  assert(markup.includes('ca-top-hud')&&markup.includes('ca-study-stack')&&markup.includes('ca-bottom-hud'));
+});
+
+
+test('one finish gesture uses the current eligible host revision and locks duplicate requests',()=>{
+ let current={index:2,total:3,revision:9,item:fixture('multiple_choice'),answer:{kind:'single_choice',choiceId:'item-0'},editing:false,remainingSeconds:20},sent=[];
+ const ctx={getState:()=>current,requestFinish:r=>{sent.push(r);return true;}};
+ const req=createSessionRequests(ctx,{onPending(){},onFailure(){assert.fail('unexpected failure');},onState(){}});
+ const shown={...current,revision:8,remainingSeconds:21};req.receive(current);
+ assert(requestArenaFinish(ctx,req,shown));assert.deepEqual(sent,[9]);assert(!requestArenaFinish(ctx,req,shown));
+ current={...current,revision:10};req.receive(current);
+ assert.equal(req.pending(),null);assert(!requestArenaFinish(ctx,req,{...shown,index:1}));
+ assert(!requestArenaFinish(ctx,req,{...shown,answer:null}));current={...current,remainingSeconds:0};assert(!requestArenaFinish(ctx,req,shown));req.dispose();
 });
