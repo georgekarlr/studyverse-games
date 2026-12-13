@@ -8,7 +8,7 @@ import {createArenaState} from '../study-session-games/crystal-arena-3d/src/aren
 import {createSessionRequests,canFinish,canAdvance,requestArenaFinish} from '../study-session-games/crystal-arena-3d/src/session/progression.js';
 import {buildSessionAssets} from '../tools/crystal-arena-session-assets-core.mjs';
 import {decodeObject} from '../study-session-games/crystal-arena-3d/src/rendering/composite-format.js';
-import {OBJECTS} from '../study-session-games/crystal-arena-3d/src/rendering/asset-manifest.js';
+import {OBJECTS,PACKAGES} from '../study-session-games/crystal-arena-3d/src/rendering/asset-manifest.js';
 const types=['multiple_choice','multiple_select','matching','ordering','flashcard','fill_blank','short_answer'];
 const fixture=(type,n=4)=>{const choices=Array.from({length:n},(_,i)=>({id:'item-'+i,text:'Choice '+i,label:'Label '+i}));return {item_type:type,content:{question:'Question',prompt:'Prompt',options:choices,left:choices,right:choices,choices,front:'Front',back:'Back',blanks:[{placeholder:'Answer'}]}};};
 const stateFor=(type,n)=>{const mode=createQuestionMode(fixture(type,n));return {mode,state:createArenaState(mode)};};
@@ -82,4 +82,30 @@ test('one finish gesture uses the current eligible host revision and locks dupli
  current={...current,revision:10};req.receive(current);
  assert.equal(req.pending(),null);assert(!requestArenaFinish(ctx,req,{...shown,index:1}));
  assert(!requestArenaFinish(ctx,req,{...shown,answer:null}));current={...current,remainingSeconds:0};assert(!requestArenaFinish(ctx,req,shown));req.dispose();
+});
+
+test('open arena retains floor design and tower at every supported radius without pillar assets',async()=>{
+ const {createTemple}=await import('../study-session-games/crystal-arena-3d/src/rendering/asset-scene.js');
+ for(let n=2;n<=100;n++){
+  const layout=createSessionLayout(createQuestionMode(fixture('multiple_choice',n))),commands=createTemple(layout);
+  assert.equal(commands.length,46);assert.equal(commands.filter(c=>c.mesh==='floorFacet').length,16);assert.equal(commands.filter(c=>c.mesh==='floorSeal').length,24);
+  assert(commands.some(c=>c.mesh==='tower'));assert(commands.some(c=>c.mesh==='startRing'));
+  assert(commands.every(c=>Object.hasOwn(OBJECTS,c.mesh)&&!/^pillar/i.test(c.mesh)));
+ }
+ assert(!Object.hasOwn(PACKAGES,'pillar'));assert(!Object.keys(OBJECTS).some(n=>/^pillar/i.test(n)));
+ const root=new URL('../study-session-games/crystal-arena-3d/assets/',import.meta.url);assert(!readdirSync(root).includes('object-pillar.bin'));
+ for(const [key,pkg] of Object.entries(PACKAGES))for(const page of pkg.pages){
+  const file=readFileSync(new URL('../study-session-games/crystal-arena-3d/'+page.path,import.meta.url));assert.equal(file.byteLength,page.bytes);
+  let offset=0;for(const name of page.variants){const desc=OBJECTS[name];assert.equal(desc.package,key);assert.equal(desc.path,page.path);assert.equal(desc.offset,offset);offset+=desc.bytes;}assert.equal(offset,page.bytes);
+ }
+});
+test('fixed graphics remain identical under sustained slow and fast samples and pauses',async()=>{
+ const {createGraphicsQuality,FIXED_GRAPHICS}=await import('../study-session-games/crystal-arena-3d/src/rendering/graphics-quality.js');
+ const q=createGraphicsQuality();assert(Object.isFrozen(FIXED_GRAPHICS));assert.deepEqual(q.config(),{name:'Fixed',scale:1,pixels:2000000,shadow:1024,shadowEvery:1,lod:16,staticLow:false});
+ assert.equal(q.set,undefined);let now=0;
+ for(let i=0;i<600;i++){now+=50;q.sample(now,true,{gpuMs:45});assert.equal(q.config(),FIXED_GRAPHICS);}
+ assert(q.view().stats.frameMs>40);q.sample(now+10000,false,{gpuMs:null});q.resetClock();now+=10000;
+ for(let i=0;i<600;i++){now+=10;q.sample(now,true,{gpuMs:5});assert.equal(q.config(),FIXED_GRAPHICS);}
+ assert(q.view().stats.frameMs<11);assert.equal(q.view().stats.p95,10);
+ const ui=readFileSync(new URL('../study-session-games/crystal-arena-3d/src/ui/dialogs.js',import.meta.url),'utf8');assert(!ui.includes("choice('Graphics quality'"));assert(ui.includes('Refresh performance data'));
 });

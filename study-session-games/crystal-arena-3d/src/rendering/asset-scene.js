@@ -11,7 +11,7 @@ export function createTemple(layout){
  const r=layout.radius,c=[object('platform'+radiusKey(r))];
  for(let i=0;i<24;i++){const a=i*Math.PI/12,rr=r-.65;c.push(object('floorSeal',Math.cos(a)*rr,0,Math.sin(a)*rr,a));}
  c.push(object('goldRing',0,0,0,0,3,1,3),object('collectionRing',0,0,0,0,layout.waveRadius,1,layout.waveRadius),object('goldRing',0,0,0,0,r-.15,1,r-.15));
- for(let i=0;i<16;i++){const a=i*Math.PI/8,b=a+.12;c.push(object(i%2?'pillarShort':i%4===0?'pillarViolet':'pillarTall',Math.cos(a)*(r+.65),0,Math.sin(a)*(r+.65),a),object('floorFacet',Math.cos(b)*(r-2),0,Math.sin(b)*(r-2),-b));}
+ for(let i=0;i<16;i++){const b=i*Math.PI/8+.12;c.push(object('floorFacet',Math.cos(b)*(r-2),0,Math.sin(b)*(r-2),-b));}
  const tower=towerPosition(layout);c.push(object('tower',tower.x,0,tower.z),object('startRing',layout.start.x,0,layout.start.z));return c;
 }
 export function createAssetPresentation(meshes){

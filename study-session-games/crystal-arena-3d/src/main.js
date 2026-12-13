@@ -78,7 +78,7 @@ export function renderSession(ctx){
  function dispose(){if(disposed)return;disposed=true;transitionToken++;if(transitionFrame)cancelAnimationFrame(transitionFrame);unsubscribe?.();requests.dispose();controls?.release();controller?.dispose();renderer?.dispose();assets?.dispose();audio.dispose();abort.abort();root.remove();}
  listen(document,'visibilitychange',()=>{hidden=document.hidden;updatePause();});
  listen(root,'pointerdown',()=>audio.unlock());listen(root,'keydown',()=>audio.unlock());
- listen(ui('settings'),'click',()=>{if(!requests.pending()&&state)dialogs.settings(true,camera,patch=>{camera.set(patch);controller?.invalidate();},audio,preferences,quality,()=>controller?.invalidate());});
+ listen(ui('settings'),'click',()=>{if(!requests.pending()&&state)dialogs.settings(true,camera,patch=>{camera.set(patch);controller?.invalidate();},audio,preferences,quality);});
  listen(ui('question'),'click',openQuestion);listen(ui('info'),'click',openInfo);listen(ui('return'),'click',returnCrystal);
  listen(field,'pointerdown',e=>{if(!interactive()||!renderer)return;const pick=renderer.pick(e.clientX,e.clientY);if(pick&&state.select(pick.kind,pick.id)){controller?.invalidate();if(pick.kind==='energy'&&state.phase()==='complete'){e.preventDefault();finishArena();}}});
  async function start(){
