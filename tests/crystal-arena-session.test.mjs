@@ -100,9 +100,9 @@ test('open arena retains floor design and tower at every supported radius withou
  }
 });
 test('fixed graphics remain identical under sustained slow and fast samples and pauses',async()=>{
- const {createGraphicsQuality,FIXED_GRAPHICS}=await import('../study-session-games/crystal-arena-3d/src/rendering/graphics-quality.js');
- const q=createGraphicsQuality();assert(Object.isFrozen(FIXED_GRAPHICS));assert.deepEqual(q.config(),{name:'Fixed',scale:1,pixels:2000000,shadow:1024,shadowEvery:1,lod:16,staticLow:false});
- assert.equal(q.set,undefined);let now=0;
+ const {createGraphicsQuality,FIXED_GRAPHICS,renderSize}=await import('../study-session-games/crystal-arena-3d/src/rendering/graphics-quality.js');
+ const q=createGraphicsQuality();assert(Object.isFrozen(FIXED_GRAPHICS));assert.deepEqual(q.config(),{name:'Fixed Medium',scale:.75,pixels:1200000,shadow:512,shadowEvery:2,lod:30,staticLow:true});
+ assert.equal(q.set,undefined);assert.deepEqual(renderSize(800,600,1),{w:600,h:450});const large=renderSize(4000,3000,2,{width:1024,height:1024});assert(large.w*large.h<=1200000&&large.w<=1024&&large.h<=1024);let now=0;
  for(let i=0;i<600;i++){now+=50;q.sample(now,true,{gpuMs:45});assert.equal(q.config(),FIXED_GRAPHICS);}
  assert(q.view().stats.frameMs>40);q.sample(now+10000,false,{gpuMs:null});q.resetClock();now+=10000;
  for(let i=0;i<600;i++){now+=10;q.sample(now,true,{gpuMs:5});assert.equal(q.config(),FIXED_GRAPHICS);}

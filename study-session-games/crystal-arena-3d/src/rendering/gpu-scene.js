@@ -6,7 +6,7 @@ import {samplePalette} from './animation-playback.js';
 import {PART_FLOATS,PART_TEXELS,VERTEX_FLOATS,paletteTextureLayout} from './composite-format.js';
 import {createCrystalPresentation} from './crystal-visuals.js';
 import {lightMatrix} from './lighting.js';
-import {createGraphicsQuality} from './graphics-quality.js';
+import {createGraphicsQuality,renderSize} from './graphics-quality.js';
 import {meshRadii,sphere,unionBounds,frustum,chooseMesh,castsShadow} from './mesh-visibility.js';
 import {createGpuTimer} from './gpu-timer.js';
 const VS=`#version 300 es
@@ -159,6 +159,7 @@ export async function createGpuScene({canvas,labels,layout,assets,signal,onAvail
  camera=camera||createArenaCamera();quality=quality||createGraphicsQuality();
  let gl;try{gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true,powerPreference:'high-performance'});}catch{}if(!gl){reportGraphicsDiagnostic({code:'capability_unsupported',stage:'init',severity:'error',rendererKind:'webgl2',rendererSupport:'unsupported'});fail('webgl');}
  if(gl.isContextLost())fail('context');if(signal.aborted)fail('cancelled');
+ const viewportLimits=gl.getParameter(gl.MAX_VIEWPORT_DIMS),renderLimit=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),limits={width:Math.min(viewportLimits[0],renderLimit),height:Math.min(viewportLimits[1],renderLimit)};
  let staticCommands=createTemple(layout);const nodes=new Map(),coreLabelKey=Symbol('core-label'),startLabelKey=Symbol('start-label'),towerLabelKey=Symbol('tower-label'),crystalPresentation=createCrystalPresentation(assets.meshes),presentation=createAssetPresentation(assets.meshes);let engine=null,closed=false,reported=false,unavailable=false,lastReport=-Infinity;
  engine=backend(gl,assets,staticCommands,layout);
  reportGraphicsDiagnostic({code:'unknown_error',stage:'init',severity:'info',rendererKind:'webgl2',rendererSupport:'supported'});
@@ -193,8 +194,8 @@ export async function createGpuScene({canvas,labels,layout,assets,signal,onAvail
   if(closed||unavailable||!engine||gl.isContextLost())return;
   try{
    if(view.layout!==layout){layout=view.layout;staticCommands=createTemple(layout);engine.updateLayout(staticCommands,layout);crystalPresentation.clear();}
-   const now=performance.now(),config=quality.config(),w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),d=Math.min(1.6,window.devicePixelRatio||1,Math.sqrt(config.pixels/(w*h)))*config.scale;
-   const bw=Math.max(1,Math.round(w*d)),bh=Math.max(1,Math.round(h*d));if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
+   const now=performance.now(),config=quality.config(),w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
+   const {w:bw,h:bh}=renderSize(w,h,window.devicePixelRatio||1,limits);if(canvas.width!==bw)canvas.width=bw;if(canvas.height!==bh)canvas.height=bh;
    const cameraFrame=camera.frame(view,w,h),visuals=crystalPresentation.frame(view,cameraFrame.reduced);const report={...engine.draw(cameraFrame,presentation.frame(view,cameraFrame.reduced,visuals),config),backlogMs:view.presentation?.backlogMs??0,discardedMs:view.presentation?.discardedMs??0};quality.sample(now,view.phase==='playing'&&!view.paused&&!document.hidden,report);if(!reported||now-lastReport>=1000){checkGraphics(gl,'frame');reported=true;}
    if(now-lastReport>=1000){lastReport=now;const metrics={reportedGpuBytes:Math.max(0,report.residentBytes)};const frameMs=quality.view().stats?.frameMs;if(Number.isFinite(frameMs)&&frameMs>0&&!view.paused&&!document.hidden)metrics.fps=Math.min(240,1000/frameMs);reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics});}
    updateLabels(view,visuals,cameraFrame,w,h);

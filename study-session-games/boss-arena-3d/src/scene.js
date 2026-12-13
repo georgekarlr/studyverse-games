@@ -95,7 +95,7 @@ function createRenderer(canvas,assets){
   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
   let eye=[0,4,9],vp,lastTime=0,resizeCount=0;const motion=Object.fromEntries(Object.entries(assets.composites||{}).filter(([,a])=>a.motion).map(([k,a])=>[k,a.motion]));
   const animationAssets=Object.keys(motion).length,animationBytes=Object.values(assets.composites).reduce((n,a)=>n+(a.motion?.byteLength||0)+(a.body?.byteLength||0),0);
-  const cameraAnchor=createCameraAnchor(),bodyPlayback=createBodyPlayback(),framing=createCameraFraming();const quality='High',budget=getVisualBudget();
+  const cameraAnchor=createCameraAnchor(),bodyPlayback=createBodyPlayback(),framing=createCameraFraming();const quality='Medium',budget=getVisualBudget();
   function draw(shape,base,color,glow=0,metal=.2,ground=0){const level=actorLod,name=instances.resolve(shape,level),r=transformedSphereRadius(base,radii.get(name)||2);if(!frustum.visibleSphere(base[12],base[13],base[14],r)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground);}
   const composite=createCompositeRenderer(gl,scope,assets.composites,program,FRAGMENT,metrics);
   function visualDraw(shape,base,color,glow=0,metal=.2,ground=0){if(!composite.record(shape,base,color,-1,glow,metal,ground))draw(shape,base,color,glow,metal,ground);}
@@ -139,9 +139,9 @@ function createRenderer(canvas,assets){
    for(let i=0;i<count;i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('facet',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
   }
   function render(world,settings){
-    const size=viewportSize.read(),{w,h}=renderSize(size.width,size.height,size.dpr,quality,1,limits);
+    const size=viewportSize.read(),{w,h}=renderSize(size.width,size.height,size.dpr,quality,budget.scale,limits);
     let visibilityMs=0,assemblyMs=0,submissionMs=0,shieldShells=0,shieldFallbacks=0;metrics.begin();instances.begin();composite.begin(world.summons);beginMatrixFrame();try{
-    syncDetail(true);detailMap.setEnabled(true);
+    syncDetail(budget.materialStrength>0);detailMap.setEnabled(budget.materialStrength>0);
     const visualDt=Number.isFinite(world.presentationDt)?world.presentationDt:world.t-lastTime;world={...world,effectMotion:motion.effects};
     // One logical resize per selected target; do not assign unchanged dimensions.
     if(canvas.width!==w||canvas.height!==h){if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;resizeCount++;}
@@ -180,7 +180,7 @@ function createRenderer(canvas,assets){
     renderRadiance({world,draw,detail:budget.detail,compose:(key,run)=>compose('effects',key,()=>run(visualDraw))});
     });
     if(!world.reducedMotion)renderParticles(t,budget.particles);
-    const shield=shieldPlan.select({player,boss,guardianAegis:aegis,barrier:world.barrier,blockedFlash:world.blockedFlash,showGuardian:showAegis,t,reducedMotion:world.reducedMotion,quality,resolutionScale:1,available:Boolean(shieldRenderer),eye,width:w,height:h});
+    const shield=shieldPlan.select({player,boss,guardianAegis:aegis,barrier:world.barrier,blockedFlash:world.blockedFlash,showGuardian:showAegis,t,reducedMotion:world.reducedMotion,quality,resolutionScale:budget.scale,available:Boolean(shieldRenderer),eye,width:w,height:h});
     shieldShells=shield.shells.length;
     assemblyMs=performance.now()-assemblyStarted;const submissionStarted=performance.now();instances.renderOpaque();composite.render({vp,eye,player,boss,budget,detailMap,restoreWinding:instances.restoreWinding});shieldRenderer.render(shield.shells,vp,eye,instances.restoreWinding);submissionMs=performance.now()-submissionStarted;
 

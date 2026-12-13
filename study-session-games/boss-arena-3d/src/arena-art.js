@@ -18,10 +18,10 @@ export function guardianPoseTarget(world){
  return {arm:arm+pose.arm,lean:lean+pose.lean,knee:pose.knee,lift:pose.lift*2,stride,elbow};
 }
 // One fixed visual budget. Viewport and hardware limits alone determine the backing size.
-export const FIXED_GRAPHICS=Object.freeze({detail:2,particles:19,scale:1,pixels:2000000,materialStrength:.19,lighting:2});
+export const FIXED_GRAPHICS=Object.freeze({detail:1,particles:8,scale:.75,pixels:1200000,materialStrength:0,lighting:1});
 export function getVisualBudget(){return FIXED_GRAPHICS;}
 export function renderSize(width,height,dpr,_quality,_resolutionScale,limits=null){
- const w=Math.max(1,Math.round(width*Math.min(1.6,Math.max(1,dpr||1)))),h=Math.max(1,Math.round(height*Math.min(1.6,Math.max(1,dpr||1))));
+ const w=Math.max(1,Math.round(width*Math.min(1.6,Math.max(1,dpr||1))*FIXED_GRAPHICS.scale)),h=Math.max(1,Math.round(height*Math.min(1.6,Math.max(1,dpr||1))*FIXED_GRAPHICS.scale));
  const cap=Math.min(1,Math.sqrt(FIXED_GRAPHICS.pixels/(w*h)),(limits?.width||Infinity)/w,(limits?.height||Infinity)/h);
  return {w:Math.max(1,Math.floor(w*cap)),h:Math.max(1,Math.floor(h*cap))};
 }
