@@ -109,3 +109,10 @@ test('fixed graphics remain identical under sustained slow and fast samples and 
  assert(q.view().stats.frameMs<11);assert.equal(q.view().stats.p95,10);
  const ui=readFileSync(new URL('../study-session-games/crystal-arena-3d/src/ui/dialogs.js',import.meta.url),'utf8');assert(!ui.includes("choice('Graphics quality'"));assert(ui.includes('Refresh performance data'));
 });
+
+test('Crystal viewport invalidates layout and ring telemetry computes exact rolling quantiles',async()=>{
+ const {createCrystalViewport}=await import('../study-session-games/crystal-arena-3d/src/rendering/viewport.js');let reads=0,cb,disposed=false;
+ const canvas={get clientWidth(){reads++;return 390},get clientHeight(){reads++;return 844}},win={devicePixelRatio:2,addEventListener(){},removeEventListener(){}};class Observer{constructor(fn){cb=fn}observe(){}disconnect(){disposed=true}}
+ const v=createCrystalViewport(canvas,{Observer,win});v.read();for(let i=0;i<300;i++)v.read();assert.equal(reads,2);cb();v.read();assert.equal(reads,4);v.dispose();assert(disposed);
+ const {createGraphicsQuality}=await import('../study-session-games/crystal-arena-3d/src/rendering/graphics-quality.js');const q=createGraphicsQuality();let now=0;q.sample(now,true,{});const values=[];for(let i=0;i<600;i++){const dt=10+i%63;now+=dt;values.push(dt);q.sample(now,true,{});}const sorted=values.slice(-240).sort((a,b)=>a-b),s=q.view().stats;assert.equal(s.p50,sorted[119]);assert.equal(s.p95,sorted[227]);assert.equal(s.worst,sorted[239]);assert.equal(s.longFrames,sorted.filter(x=>x>=50).length);
+});

@@ -22,5 +22,5 @@ export function createFrameTelemetry(){
  cursor=(cursor+1)%size;count=Math.min(count+1,size);},
  view(){if(!count)return null;const values=Array.from(frame.subarray(0,count)).sort((a,b)=>a-b);let sum=0,loss=0,worstCpu=0,worstSimulation=0,worstHud=0,worstCallback=0,maxDebt=0,longFrames=0,worstVisibility=0,worstAssembly=0,worstSubmission=0;
  for(let i=0;i<count;i++){sum+=frame[i];loss+=dropped[i];worstCpu=Math.max(worstCpu,cpu[i]);worstSimulation=Math.max(worstSimulation,simulation[i]);worstHud=Math.max(worstHud,hud[i]);worstCallback=Math.max(worstCallback,callback[i]);maxDebt=Math.max(maxDebt,debt[i]);worstVisibility=Math.max(worstVisibility,visibility[i]);worstAssembly=Math.max(worstAssembly,assembly[i]);worstSubmission=Math.max(worstSubmission,submission[i]);if(frame[i]>=50)longFrames++;}
- return {fps:1000*count/sum,p95:values[Math.ceil(count*.95)-1],max:values.at(-1),worstCpu,worstSimulation,worstHud,worstCallback,maxDebt,longFrames,worstVisibility,worstAssembly,worstSubmission,dropped:loss,frames:count};}};
+ return {fps:1000*count/sum,p50:values[Math.ceil(count*.5)-1],p95:values[Math.ceil(count*.95)-1],max:values.at(-1),worstCpu,worstSimulation,worstHud,worstCallback,maxDebt,longFrames,worstVisibility,worstAssembly,worstSubmission,dropped:loss,frames:count};}};
 }

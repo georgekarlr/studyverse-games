@@ -116,16 +116,16 @@ export function createCompositeRenderer(gl,scope,assets,compile,fragment,metrics
   function issue(offset,count){gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,offset*2);metrics.draw(count);draws++;}
   function render({vp,eye,player,boss,budget,detailMap,restoreWinding}){
    if(!queue.length&&!environmentEnabled)return;
-   let activeProgram=null;function activate(p,uniforms){if(p===activeProgram)return;activeProgram=p;gl.useProgram(p);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform1f(uniforms.gridReady,detailMap.ready()?1:0);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);}gl.disable(gl.CULL_FACE);activate(program,u);
+   let activeProgram=null,activeVao=null;function bindVao(vao){if(vao!==activeVao){gl.bindVertexArray(vao);activeVao=vao;}}function activate(p,uniforms){if(p===activeProgram)return;activeProgram=p;gl.useProgram(p);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform1f(uniforms.gridReady,detailMap.ready()?1:0);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);}gl.disable(gl.CULL_FACE);activate(program,u);
    try{
-    if(environmentEnabled){gl.uniformMatrix4fv(u.actorPlacement,false,IDENTITY);gl.bindVertexArray(environment.vao);for(const ch of environment.chunks){if(!ch.ranges.length)continue;gl.bindBufferBase(gl.UNIFORM_BUFFER,0,ch.buffer);for(const r of ch.ranges){issue(r.offset,r.count);environmentDraws++;}}}
+    if(environmentEnabled){gl.uniformMatrix4fv(u.actorPlacement,false,IDENTITY);bindVao(environment.vao);for(const ch of environment.chunks){if(!ch.ranges.length)continue;gl.bindBufferBase(gl.UNIFORM_BUFFER,0,ch.buffer);for(const r of ch.ranges){issue(r.offset,r.count);environmentDraws++;}}}
     gl.bindBuffer(gl.UNIFORM_BUFFER,paletteBuffer);
     for(const s of queue){
      const uniforms=s.kind==='effects'?effectUniforms:u;activate(s.kind==='effects'?effectProgram:program,uniforms);gl.uniformMatrix4fv(uniforms.actorPlacement,false,s.placement);
      const n=s.variant.paletteFloats;
-     if(s.rotation<0||s.lastCount!==n||!same(s.previous,s.data,n)){s.rotation=(s.rotation+1)%3;s.previous.set(s.data.subarray(0,n));s.lastCount=n;const offset=(s.i*3+s.rotation)*stride;gl.bufferSubData(gl.UNIFORM_BUFFER,offset,s.data,0,n);uploads++;uploadBytes+=n*4;}else skips++;
+     if(s.rotation<0||s.lastCount!==n||!same(s.previous,s.data,n)){s.rotation=(s.rotation+1)%3;s.lastCount=n;const offset=(s.i*3+s.rotation)*stride;gl.bufferSubData(gl.UNIFORM_BUFFER,offset,s.data,0,n);const previous=s.previous;s.previous=s.data;s.data=previous;uploads++;uploadBytes+=n*4;}else skips++;
      gl.bindBufferRange(gl.UNIFORM_BUFFER,0,paletteBuffer,(s.i*3+s.rotation)*stride,BLOCK_BYTES);
-     gl.bindVertexArray(s.model.vao);issue(s.variant.offset,s.variant.count);
+     bindVao(s.model.vao);issue(s.variant.offset,s.variant.count);
      if(s.kind==='effects')effectDraws++;else actorDraws++;
     }
    }finally{gl.bindVertexArray(null);gl.bindBufferBase(gl.UNIFORM_BUFFER,0,null);gl.bindBuffer(gl.UNIFORM_BUFFER,null);restoreWinding();}

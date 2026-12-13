@@ -206,3 +206,7 @@ test('one attack has fixed simulation timing, one hit and no combo queue even wh
   for(let repeat=0;repeat<3;repeat++){assert.equal(m.attack(),true);assert.equal(m.attack(),false);for(let i=0;i<11;i++)m.step(1/60,{x:0,z:0});assert.equal(hits,repeat);m.step(1/60,{x:0,z:0});assert.equal(hits,repeat+1);assert.equal(m.view().swing.index,0);for(let i=12;i<26;i++)m.step(1/60,{x:0,z:0});assert.equal(m.view().swing,null);assert.equal(hits,repeat+1);}
  }
 });
+
+test('Boss telemetry reports median and tail frame cadence',async()=>{
+ const {createFrameTelemetry}=await import('../study-session-games/boss-arena-3d/src/arena-frame-telemetry.js');const t=createFrameTelemetry();for(const ms of [10,20,30,40,50])t.record(ms,2,0);const s=t.view();assert.equal(s.p50,30);assert.equal(s.p95,50);assert.equal(s.longFrames,1);
+});

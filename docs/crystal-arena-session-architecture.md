@@ -16,3 +16,5 @@ node --experimental-default-type=module --test tests/crystal-arena-session.test.
 The tests verify data and simulation invariants. The actual StudyVerse module compiler, mobile touch/visual presentation, real WebGL 2 startup/context restore, full session execution and device performance must be tested in the application. Mock/structural tests are not a substitute.
 
 Verification hardening: pending requests are superseded by host navigation, stale modal submissions are rejected against the displayed revision, and final-state hazard indicators are disabled. Host compiler defaults are assigned in the function body to avoid named import rewriting limitations.
+
+Rendering hot paths reuse frustum planes, culling bounds, grouped command lists, label membership and palette scratch buffers. Viewport measurements are cached until resize, with direct reads when ResizeObserver is unavailable. Frame percentiles are computed on diagnostic reads instead of every frame; GPU queries sample periodically and reuse query objects. These optimizations preserve the existing fixed Medium configuration and visual behavior.

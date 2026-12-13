@@ -95,7 +95,7 @@ function createRenderer(canvas,assets){
   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
   let eye=[0,4,9],vp,lastTime=0,resizeCount=0;const motion=Object.fromEntries(Object.entries(assets.composites||{}).filter(([,a])=>a.motion).map(([k,a])=>[k,a.motion]));
   const animationAssets=Object.keys(motion).length,animationBytes=Object.values(assets.composites).reduce((n,a)=>n+(a.motion?.byteLength||0)+(a.body?.byteLength||0),0);
-  const cameraAnchor=createCameraAnchor(),bodyPlayback=createBodyPlayback(),framing=createCameraFraming();const quality='Medium',budget=getVisualBudget();
+  const cameraAnchor=createCameraAnchor(),bodyPlayback=createBodyPlayback(),framing=createCameraFraming();const quality='Medium',budget=getVisualBudget(),lowActorBudget={...budget,detail:0};
   function draw(shape,base,color,glow=0,metal=.2,ground=0){const level=actorLod,name=instances.resolve(shape,level),r=transformedSphereRadius(base,radii.get(name)||2);if(!frustum.visibleSphere(base[12],base[13],base[14],r)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground);}
   const composite=createCompositeRenderer(gl,scope,assets.composites,program,FRAGMENT,metrics);
   function visualDraw(shape,base,color,glow=0,metal=.2,ground=0){if(!composite.record(shape,base,color,-1,glow,metal,ground))draw(shape,base,color,glow,metal,ground);}
@@ -132,14 +132,15 @@ function createRenderer(canvas,assets){
   const boundsCache=new Map();for(const g of groups)g.bounds=sceneryBounds(g.props,geometry,boundsCache);
   composite.configureEnvironment(groups.length);
   function captureOpaque(renderGroup,level='base'){
-   actorLod=level;actorBudget=level==='low'?{...budget,detail:0}:null;
+   actorLod=level;actorBudget=level==='low'?lowActorBudget:null;
    try{renderGroup();}finally{actorLod='base';actorBudget=null;}
   }
   function renderParticles(t,count){
    for(let i=0;i<count;i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('facet',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
   }
+  let lastWidth=0,lastHeight=0,lastDpr=0,backing=null;
   function render(world,settings){
-    const size=viewportSize.read(),{w,h}=renderSize(size.width,size.height,size.dpr,quality,budget.scale,limits);
+    const size=viewportSize.read();if(!backing||size.width!==lastWidth||size.height!==lastHeight||size.dpr!==lastDpr){lastWidth=size.width;lastHeight=size.height;lastDpr=size.dpr;backing=renderSize(lastWidth,lastHeight,lastDpr,quality,budget.scale,limits);}const {w,h}=backing;
     let visibilityMs=0,assemblyMs=0,submissionMs=0,shieldShells=0,shieldFallbacks=0;metrics.begin();instances.begin();composite.begin(world.summons);beginMatrixFrame();try{
     syncDetail(budget.materialStrength>0);detailMap.setEnabled(budget.materialStrength>0);
     const visualDt=Number.isFinite(world.presentationDt)?world.presentationDt:world.t-lastTime;world={...world,effectMotion:motion.effects};
@@ -193,18 +194,17 @@ function createRenderer(canvas,assets){
 
 // Validated launch assets are borrowed by each graphics generation.
 export function createScene(canvas,assets,onLost,onContext=()=>{}){
- let renderer=createRenderer(canvas,assets),disposed=false,lost=false,lastReport=-Infinity,gpuTiming=false;
+ let renderer=createRenderer(canvas,assets),disposed=false,lost=false,gpuTiming=false;
  reportGraphicsDiagnostic({code:'unknown_error',stage:'init',severity:'info',rendererKind:'webgl2',rendererSupport:'supported'});
  const recovery=attachContextLossHandler(canvas,{
   onLost(){if(disposed)return;lost=true;renderer?.dispose({lost:true});renderer=null;onContext(true);},
   onRebuildResources(){if(!disposed){renderer=createRenderer(canvas,assets);renderer.setGpuTiming(gpuTiming);}},
-  onRestored(){if(disposed)return;lost=false;lastReport=-Infinity;onContext(false);},
+  onRestored(){if(disposed)return;lost=false;onContext(false);},
   onRestoreFailed(){if(!disposed)onLost('Arena graphics could not recover. Reopen the encounter.');}
  });
  return {setGpuTiming(value){gpuTiming=Boolean(value);renderer?.setGpuTiming(gpuTiming);},performance:()=>renderer?.performance()??null,render(world,settings){
   if(lost||disposed||!renderer)return;
   renderer.render(world,settings);
-  const now=performance.now(),stats=renderer.performance();
-  if(stats&&now-lastReport>=1000){lastReport=now;reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics:{reportedGpuBytes:Math.max(0,stats.instanceBytes+stats.meshBytes+stats.materialBytes+(stats.shieldMeshBytes??0)+(stats.compositeGeometryBytes??0)+(stats.compositePaletteBytes??0))}});}
+  // Active-frame diagnostics are reported by the session loop from its existing telemetry.
  },dispose(){if(disposed)return;disposed=true;recovery.dispose();renderer?.dispose({lost});renderer=null;}};
 }

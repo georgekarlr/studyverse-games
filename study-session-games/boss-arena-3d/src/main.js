@@ -44,7 +44,7 @@ export function renderSession(ctx){
   const loadingNotice=element('div','ba-load-notice'),loadingText=element('p','','Preparing offline arena…'),loadingMeter=element('progress','');loadingMeter.max=15;loadingMeter.value=0;loadingMeter.setAttribute('aria-label','Arena resources loaded');loadingNotice.setAttribute('role','status');loadingNotice.append(loadingText,loadingMeter,button('Exit session',()=>exit()));root.append(loadingNotice);
   const onVisibility=()=>{settingsTransition.invalidatePreparation();prev=0;simulation.reset();framePacing.reset();lastHud=-Infinity;lastRenderedAt=lastPresentationAt=null;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;wasActive=false;if(document.hidden){input?.release();motion.stopMovement();}presentation.snap(t,motion.gaitView());};lifetime.listen(document,'visibilitychange',onVisibility);
   const encounter=createEncounter(),player={x:0,z:3.8,heading:Math.PI},boss={x:0,z:-1.8,heading:0};
-  const presentation=createArenaPresentationClock(player,boss),telemetry=createFrameTelemetry();
+  const presentation=createArenaPresentationClock(player,boss),telemetry=createFrameTelemetry();let lastDiagnostics=-Infinity;
   let scene=null,input=null,frame=0,latest=null,t=0,prev=0,lastHud=-Infinity,lastHudState='',lastRenderCost=0,lastRenderedAt=null,pendingDiscard=0,pendingSimulation=0,pendingHud=0,pendingGap=0,pendingDebt=0,lastPresentationAt=null,wasActive=false,gpuTiming=false;
   let paused=false,failed=false,graphicsLost=false,victoryTime=0,lastAnnouncedPhase=0,lastActiveDifficulty=DEFAULT_ARENA_DIFFICULTY;
   const finishHandoff=createFinishHandoff({getState:()=>latest,send:revision=>ctx.requestFinish(revision)});
@@ -228,7 +228,9 @@ export function renderSession(ctx){
         const visual=live?presentation.sample(simulation.alpha()):{player,boss,t},presentationDt=lastPresentationAt===null?0:Math.min(.1,Math.max(0,(now-lastPresentationAt)/1000));lastPresentationAt=now;
         scene.render({...snapshot.motion,...snapshot.skills,...visual,presentationDt,camera:camera.view(),reducedMotion,victory:victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},v);
         lastRenderCost=Math.max(0,(performance.now()-start)/1000);
-        if(live){const actionMask=frameActionMask(snapshot.motion,snapshot.skills);if(interval>0){telemetry.record(interval*1000,lastRenderCost*1000,pendingDiscard,pendingSimulation,pendingHud,pendingGap,pendingDebt,scene.performance(),(previousActionMask|actionMask)&~1||1);}previousActionMask=actionMask;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;lastRenderedAt=now;}
+        if(live){const actionMask=frameActionMask(snapshot.motion,snapshot.skills);if(interval>0){telemetry.record(interval*1000,lastRenderCost*1000,pendingDiscard,pendingSimulation,pendingHud,pendingGap,pendingDebt,scene.performance(),(previousActionMask|actionMask)&~1||1);}previousActionMask=actionMask;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;lastRenderedAt=now;
+         if(now-lastDiagnostics>=1000){const timing=telemetry.view(),stats=scene.performance();if(timing&&stats){lastDiagnostics=now;reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics:{fps:Math.min(500,timing.fps),frameIntervalP50Ms:timing.p50,frameIntervalP95Ms:timing.p95,worstFrameIntervalMs:timing.max,longFrameCount:timing.longFrames,cpuSubmissionMs:stats.submissionMs,gpuElapsedMs:stats.gpuMs,canvasWidth:stats.width,canvasHeight:stats.height,reportedGpuBytes:Math.max(0,stats.instanceBytes+stats.meshBytes+stats.materialBytes+(stats.shieldMeshBytes??0)+(stats.compositeGeometryBytes??0)+(stats.compositePaletteBytes??0))}});}}
+        }
       }
       catch(e){reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'error',rendererKind:'webgl2'});error('Unable to render arena. Return to StudyVerse and reopen the encounter.');}
     }
