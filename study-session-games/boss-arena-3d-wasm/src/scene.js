@@ -155,7 +155,7 @@ function createRenderer(canvas,assets){
     const size=viewportSize.read(),scale=budget.scale*display.scale;if(!backing||scale!==lastScale||size.width!==lastWidth||size.height!==lastHeight||size.dpr!==lastDpr){lastWidth=size.width;lastHeight=size.height;lastDpr=size.dpr;lastScale=scale;backing=renderSize(lastWidth,lastHeight,lastDpr,quality,scale,limits);}const {w,h}=backing;
     let visibilityMs=0,assemblyMs=0,submissionMs=0,shieldShells=0,shieldFallbacks=0;metrics.begin();instances.begin();composite.begin(world.summons);beginMatrixFrame();try{
     syncDetail(budget.materialStrength>0);detailMap.setEnabled(budget.materialStrength>0);
-    const visualDt=Number.isFinite(world.presentationDt)?world.presentationDt:world.t-lastTime;world={...world,effectMotion:motion.effects};
+    const visualDt=Number.isFinite(world.presentationDt)?world.presentationDt:world.t-lastTime;
     // One logical resize per selected target; do not assign unchanged dimensions.
     if(canvas.width!==w||canvas.height!==h){if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;resizeCount++;}
     const {player,boss,t,camera}=world;
@@ -163,6 +163,7 @@ function createRenderer(canvas,assets){
     framing.prepare(elapsed,world.reducedMotion);
     const placement=cameraPlacement(camera,anchor,boss,size.width<size.height,framing);eye=placement.eye;const target=placement.target;
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);frustum.update(vp);
+    display.begin();
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);
     gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform1f(uniforms.contactQuality,contactLevels[display.shadow]??2);gl.uniform1f(uniforms.gridReady,detailMap.ready()?1:0);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);
     const visibilityStarted=performance.now();const viewEye={x:eye[0],z:eye[2]},sameVisibility=visibilityKey.matches(eye[0],eye[1],eye[2],target.x,target.z,player.x,player.z,boss.x,boss.z,w/h,camera.mode==='guardian'?1:0);
@@ -193,14 +194,14 @@ function createRenderer(canvas,assets){
     for(const f of world.summons||[]){const level=lod.choose(f.id??f,f,eye,h,quality,1.8);captureOpaque(()=>bakedBody(familiarAsset(f),actorVariant(level,level==='low'?0:budget.detail),f,world,frustum.visibleSphere(f.x,1.2,f.z,2.6),'familiar:'+f.id),level);}
     captureOpaque(()=>{
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),w.id==='convergence'?'gold':'purple',1.2);}
-    renderRadiance({world,draw,detail:budget.detail,compose:(key,run)=>compose('effects',key,()=>run(visualDraw))});
+    renderRadiance({world,effectMotion:motion.effects,draw,detail:budget.detail,compose:(key,run)=>compose('effects',key,()=>run(visualDraw))});
     });
     if(!world.reducedMotion)renderParticles(t,budget.particles);
     const shield=shieldPlan.select({player,boss,guardianAegis:aegis,barrier:world.barrier,blockedFlash:world.blockedFlash,showGuardian:showAegis,t,reducedMotion:world.reducedMotion,quality,resolutionScale:budget.scale,available:Boolean(shieldRenderer),eye,width:w,height:h});
     shieldShells=shield.shells.length;
     assemblyMs=performance.now()-assemblyStarted;const submissionStarted=performance.now();instances.renderOpaque();composite.render({vp,eye,player,boss,budget,detailMap,restoreWinding:instances.restoreWinding});shieldRenderer.render(shield.shells,vp,eye,instances.restoreWinding);if(display.finish())instances.restoreWinding();submissionMs=performance.now()-submissionStarted;
 
-    }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,assemblyMs,submissionMs,matrixGrowth:matrixFrameGrowth(),animationAssets,animationBytes,...instances.stats(),...composite.stats(),shieldShells,shieldFallbacks,shieldAvailable:true,shieldMeshBytes:shieldRenderer.meshBytes,materialBytes:detailMap.residentBytes()+shieldRenderer.textureBytes,detailEnabled:Boolean(resident)});}
+    }finally{display.cancel();endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,assemblyMs,submissionMs,matrixGrowth:matrixFrameGrowth(),animationAssets,animationBytes,...instances.stats(),...composite.stats(),shieldShells,shieldFallbacks,shieldAvailable:true,shieldMeshBytes:shieldRenderer.meshBytes,materialBytes:detailMap.residentBytes()+shieldRenderer.textureBytes+display.bytes,detailEnabled:Boolean(resident)});}
   }
   let closed=false;
   return {gl,render,setGpuTiming:metrics.setEnabled,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;viewportSize?.dispose();metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};

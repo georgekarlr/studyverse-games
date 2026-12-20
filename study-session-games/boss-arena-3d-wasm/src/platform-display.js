@@ -35,8 +35,13 @@ function edgePass(gl){
     }
     color=vec4(mix(base,filtered,smoothstep(.055,.22,contrast)),1.);
   }`;
-  let program=null,texture=null,width=0,height=0;
-  function dispose(){if(texture)gl.deleteTexture(texture);if(program)gl.deleteProgram(program);}
+  let program=null,texture=null,target=null,depth=null,width=0,height=0;
+  function dispose(){
+    if(target)gl.deleteFramebuffer(target);
+    if(depth)gl.deleteRenderbuffer(depth);
+    if(texture)gl.deleteTexture(texture);
+    if(program)gl.deleteProgram(program);
+  }
   try{
     program=gl.createProgram();
     for(const [kind,source] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
@@ -48,42 +53,67 @@ function edgePass(gl){
     gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Edge filtering unavailable.');
     texture=gl.createTexture();
-    if(!texture)throw Error('Graphics resources unavailable.');
+    target=gl.createFramebuffer();
+    depth=gl.createRenderbuffer();
+    if(!texture||!target||!depth)throw Error('Graphics resources unavailable.');
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     const pixel=gl.getUniformLocation(program,'pixel'),detail=gl.getUniformLocation(program,'highDetail');
-    function draw(high){
+    // Render directly into the filter input. Only resize the attachments
+    // when the platform changes the actual backing resolution.
+    function begin(){
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
-      if(!w||!h)return;
-      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
+      if(!w||!h)return false;
+      gl.bindFramebuffer(gl.FRAMEBUFFER,target);
       if(width!==w||height!==h){
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,w,h,0,gl.RGB,gl.UNSIGNED_BYTE,null);
-        if(gl.getError()!==gl.NO_ERROR)throw Error("Edge filter allocation failed.");
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D,texture);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+        gl.bindTexture(gl.TEXTURE_2D,null);
+        gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
+        gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+        gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+        if(gl.getError()!==gl.NO_ERROR||gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
+          throw Error('Edge filter allocation failed.');
+        }
         width=w;height=h;
       }
-      gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h);
-      gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
-      gl.useProgram(program);gl.uniform2f(pixel,1/w,1/h);gl.uniform1i(detail,high?1:0);
-      gl.drawArrays(gl.TRIANGLES,0,3);
-      gl.enable(gl.DEPTH_TEST);gl.bindTexture(gl.TEXTURE_2D,null);
+      return true;
     }
-    return {draw,dispose,bytes:()=>width*height*4};
+    const depthOnly=[gl.DEPTH_ATTACHMENT];
+    function draw(high){
+      // Depth is never sampled by the full-screen pass.
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER,depthOnly);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+      try{
+        gl.useProgram(program);gl.uniform2f(pixel,1/width,1/height);gl.uniform1i(detail,high?1:0);
+        gl.drawArrays(gl.TRIANGLES,0,3);
+      }finally{
+        gl.enable(gl.DEPTH_TEST);gl.bindTexture(gl.TEXTURE_2D,null);
+      }
+    }
+    return {begin,draw,dispose,bytes:()=>width*height*8};
   }catch(error){dispose();throw error;}
 }
 
 function createDisplay(){
   let clock=null,viewport=null,unsubscribe=null,gl=null,filter=null,canvas=null;
   let ready=true,running=false,demand=false,scale=1,shadow=null,aa=null;
-  function lost(){filter=null;}
+  let filtering=false;
+  function lost(){filter=null;filtering=false;}
   function dispose(){
     clock?.dispose();viewport?.dispose();unsubscribe?.();
     canvas?.removeEventListener('webglcontextlost',lost);
     if(filter&&!gl.isContextLost())filter.dispose();
     filter=clock=viewport=unsubscribe=gl=canvas=null;
-    running=demand=false;ready=true;scale=1;shadow=aa=null;
+    running=demand=filtering=false;ready=true;scale=1;shadow=aa=null;
   }
   function attach(element,context,shadows=false){
     dispose();canvas=element;gl=context;
@@ -114,18 +144,29 @@ function createDisplay(){
     if(!ready)return false;
     ready=false;return true;
   }
-  function finish(){
+  function begin(){
     if(!aa||aa==='off'||!gl||gl.isContextLost())return;
     try{
       if(!filter)filter=edgePass(gl);
-      filter.draw(aa==='high');
-      return true;
+      filtering=filter.begin();
     }catch{
-      filter?.dispose();filter=null;aa=null;
-      gl.enable(gl.DEPTH_TEST);
+      // Fall back before clearing or drawing, so the same frame is visible.
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      filter?.dispose();filter=null;filtering=false;aa=null;
     }
   }
-  return {attach,dispose,due,finish,get scale(){return scale;},get shadow(){return shadow;},
+  function finish(){
+    if(!filtering)return false;
+    filter.draw(aa==='high');
+    filtering=false;
+    return true;
+  }
+  function cancel(){
+    if(!filtering)return;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    filtering=false;
+  }
+  return {attach,dispose,due,begin,finish,cancel,get scale(){return scale;},get shadow(){return shadow;},
     get bytes(){return filter?.bytes()||0;},get managed(){return !!viewport;}};
 }
 export const display=createDisplay();

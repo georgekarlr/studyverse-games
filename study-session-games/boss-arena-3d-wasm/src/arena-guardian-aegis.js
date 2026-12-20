@@ -14,6 +14,12 @@ export function createGuardianAegis(){
   }
  }
  function absorb(){if(!active)return false;flash=.24;return true;}
- function view(){const duration=active?GUARDIAN_AEGIS.active:GUARDIAN_AEGIS.recharge;return {active,remaining,duration,progress:active?remaining/duration:1-remaining/duration,flash,transition};}
+ function view(out={}){
+  const duration=active?GUARDIAN_AEGIS.active:GUARDIAN_AEGIS.recharge;
+  out.active=active;out.remaining=remaining;out.duration=duration;
+  out.progress=active?remaining/duration:1-remaining/duration;
+  out.flash=flash;out.transition=transition;
+  return out;
+ }
  return {tick,absorb,view,active:()=>active,clearFlash(){flash=0;}};
 }

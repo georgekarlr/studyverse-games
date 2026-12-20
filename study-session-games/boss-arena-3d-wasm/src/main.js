@@ -180,10 +180,10 @@ export function renderSession(ctx){
     else if((key==='p'||key==='i')&&!blocking()&&canUse()){e.preventDefault();key==='p'?showMenu():showInfo();}
   }
   root.classList.toggle('ba-reduced-motion',reducedMotion);lifetime.listen(root,'keydown',menuKey);
-  function drawHud(snapshot=null){
+  function drawHud(v=encounter.view(),world=null){
     lastHud=performance.now();const notice=announcements.view();const visible=!blocking()&&notice.visible;if(announcement.hidden===visible)announcement.hidden=!visible;if(announcement.textContent!==notice.text)announcement.textContent=notice.text;
-    const v=snapshot?.encounter??encounter.view(),mv=snapshot?.motion??motion.view();
-    const sk=snapshot?.skills??skills.view(),blocked=blocking()||!canUse();hud.update(v,latest,sk);skillBar.update(sk,blocked);pause.disabled=blocked;info.disabled=blocked;cameraButton.disabled=blocked&&!cameraOpen;
+    const mv=world??motion.view();
+    const sk=world??skills.view(),blocked=blocking()||!canUse();hud.update(v,latest,sk);skillBar.update(sk,blocked);pause.disabled=blocked;info.disabled=blocked;cameraButton.disabled=blocked&&!cameraOpen;
     encounterStatus.update(sk,mv.guardianAction);
     const victory=v.phase==='victory',defeat=v.phase==='defeat',terminal=victory||defeat,handoff=finishHandoff.view(t),defeatState=defeatHandoff.view(t);
     const cue=defeat?'Vitality depleted · '+(defeatState.pending||!defeatState.attempted?'Opening review confirmation…':typeof ctx.requestDefeatReview==='function'?'Finish & Review to continue':'Use StudyVerse menu: Finish & Review'):victory&&!failed&&!graphicsLost&&!latest?.encounter?.paused&&overlay.hidden?(handoff.pending||!handoff.attempted?'Opening StudyVerse results…':''):!blocking()&&contextHints?arenaCue.view(t):'';eventCue.hidden=!cue;if(eventCue.textContent!==cue)eventCue.textContent=cue;leftDock.hidden=terminal;skillBar.root.hidden=terminal;settings.hidden=terminal;
@@ -193,8 +193,13 @@ export function renderSession(ctx){
     defeatReviewButton.hidden=!defeat||Boolean(latest?.encounter?.defeatPending)||!defeatState.attempted||defeatState.pending||typeof ctx.requestDefeatReview!=='function';defeatReviewButton.disabled=Boolean(latest?.encounter?.paused);
     actions.hidden=perfectButton.hidden&&studyButton.hidden&&reviewButton.hidden&&defeatReviewButton.hidden;attackButton.disabled=blocked;
     const finishText=defeat?'Vitality depleted. '+(defeatState.pending?'Waiting for StudyVerse review confirmation.':typeof ctx.requestDefeatReview==='function'?'Use Finish & Review if the confirmation did not open.':'Use Finish & Review in the StudyVerse menu.'):victory&&handoff.attempted?(handoff.pending?'Waiting for StudyVerse confirmation.':'Continue to the official StudyVerse results.'):'';if(finishNotice.textContent!==finishText)finishNotice.textContent=finishText;
-    attackButton.classList.toggle('casting',!!mv.swing);attackButton.setAttribute('aria-label',mv.swing?'Attack in progress':'Attack');
+    const attackLabel=mv.swing?'Attack in progress':'Attack';
+    if(attackButton.getAttribute('aria-label')!==attackLabel)attackButton.setAttribute('aria-label',attackLabel);
+    attackButton.classList.toggle('casting',!!mv.swing);
   }
+  // One reusable, synchronous presentation snapshot per session. Menu and
+  // event handlers still use independent views, including during callbacks.
+  const frameWorld={};
   let previousActionMask=0;
   function loop(now){
     if(disposed)return;
@@ -221,21 +226,30 @@ export function renderSession(ctx){
     const phase=encounter.phase(),victory=phase==='victory',live=!blocking()&&canUse();
     const renderNeeded=scene&&!failed&&!graphicsLost&&!document.hidden&&framePacing.shouldRender(now,{active:live,cameraOpen,victory})&&(!live&&!cameraOpen&&!victory||gameDisplay.due());
     const hudState=phase+'|'+live+'|'+cameraOpen+'|'+failed+'|'+graphicsLost+'|'+Boolean(latest?.encounter?.paused),hudNeeded=!document.hidden&&(hudState!==lastHudState||(live||victory||phase==='defeat')&&now-lastHud>=1000/10-1);
-    const snapshot=renderNeeded||hudNeeded?{encounter:encounter.view(),motion:motion.view(),skills:skills.view()}:null;
+    const encounterView=renderNeeded||hudNeeded?encounter.view():null;
+    if(encounterView){
+      motion.view(frameWorld);
+      skills.view(frameWorld,hudNeeded);
+    }
     if(active){pendingDiscard+=simulation.discarded()*1000;pendingDebt=Math.max(pendingDebt,Math.max(0,simulation.debt()-1/60)*1000);}
     if(renderNeeded){
       try{const interval=lastRenderedAt===null?0:(now-lastRenderedAt)/1000,start=performance.now();
         if(!live)presentation.snap(t,motion.gaitView());
         const visual=live?presentation.sample(simulation.alpha()):{player,boss,t},presentationDt=lastPresentationAt===null?0:Math.min(.1,Math.max(0,(now-lastPresentationAt)/1000));lastPresentationAt=now;
-        scene.render({...snapshot.motion,...snapshot.skills,...visual,presentationDt,camera:camera.view(),reducedMotion,victory:victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},snapshot.encounter);
+        Object.assign(frameWorld,visual);
+        frameWorld.presentationDt=presentationDt;
+        frameWorld.camera=camera.view();
+        frameWorld.reducedMotion=reducedMotion;
+        frameWorld.victory=victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0;
+        scene.render(frameWorld,encounterView);
         lastRenderCost=Math.max(0,(performance.now()-start)/1000);
-        if(live){const actionMask=frameActionMask(snapshot.motion,snapshot.skills);if(interval>0){telemetry.record(interval*1000,lastRenderCost*1000,pendingDiscard,pendingSimulation,pendingHud,pendingGap,pendingDebt,scene.performance(),(previousActionMask|actionMask)&~1||1);}previousActionMask=actionMask;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;lastRenderedAt=now;
+        if(live){const actionMask=frameActionMask(frameWorld);if(interval>0){telemetry.record(interval*1000,lastRenderCost*1000,pendingDiscard,pendingSimulation,pendingHud,pendingGap,pendingDebt,scene.performance(),(previousActionMask|actionMask)&~1||1);}previousActionMask=actionMask;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;lastRenderedAt=now;
          if(now-lastDiagnostics>=1000){const timing=telemetry.view(),stats=scene.performance();if(timing&&stats){lastDiagnostics=now;reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics:{fps:Math.min(500,timing.fps),frameIntervalP50Ms:timing.p50,frameIntervalP95Ms:timing.p95,worstFrameIntervalMs:timing.max,longFrameCount:timing.longFrames,cpuSubmissionMs:stats.submissionMs,gpuElapsedMs:stats.gpuMs,canvasWidth:stats.width,canvasHeight:stats.height,reportedGpuBytes:Math.max(0,stats.instanceBytes+stats.meshBytes+stats.materialBytes+(stats.shieldMeshBytes??0)+(stats.compositeGeometryBytes??0)+(stats.compositePaletteBytes??0))}});}}
         }
       }
       catch(e){reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'error',rendererKind:'webgl2'});error('Unable to render arena. Return to StudyVerse and reopen the encounter.');}
     }
-    if(hudNeeded){const hudStart=performance.now();lastHudState=hudState;drawHud(snapshot);if(live)pendingHud+=performance.now()-hudStart;}
+    if(hudNeeded){const hudStart=performance.now();lastHudState=hudState;drawHud(encounterView,frameWorld);if(live)pendingHud+=performance.now()-hudStart;}
     if(!disposed)frame=requestAnimationFrame(loop);
   }
   function keytrap(e){if(e.key!=='Tab')return;const scope=!overlay.hidden?panel:cameraOpen?cameraPanel.root:null;if(!scope)return;const nodes=Array.from(scope.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,a[href],[tabindex="0"]')).filter(n=>!n.closest('[hidden]')&&n.getClientRects().length);if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes[nodes.length-1],focused=document.activeElement;if(e.shiftKey&&(focused===first||focused===scope||!scope.contains(focused))){e.preventDefault();last.focus();}else if(!e.shiftKey&&(focused===last||!scope.contains(focused))){e.preventDefault();first.focus();}}

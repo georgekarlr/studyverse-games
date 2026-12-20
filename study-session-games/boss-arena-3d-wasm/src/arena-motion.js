@@ -44,10 +44,32 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
     boss.z+=Math.cos(boss.heading)*amount;
     bound(boss,8.8);const travelled=Math.hypot(beforeX-boss.x,beforeZ-boss.z);bossMoving=dt>0?unit(travelled/(dt*pace)):0;gaitPhase=(gaitPhase+travelled*.42)%1;
   }
-  function view(){return {moving,bossMoving,gaitPhase,heroGaitPhase,
-    swing:swing?{index:swing.index,name:swing.name,progress:unit(swing.elapsed/swing.duration)}:null,
-    guardianAction:{kind:guardian.kind,progress:unit(guardian.elapsed/guardian.duration),target:guardian.target?{...guardian.target}:null,origin:guardian.origin?{...guardian.origin}:null,linked:guardian.linked||null,locked:guardian.locked===true,index:guardian.index||0,total:guardian.total||0},
-    projectiles:projectiles.map(p=>({x:p.x,z:p.z}))};}
+  // Ordinary view() callers get a detached snapshot. The frame loop owns
+  // its output and can reuse positions without retaining simulation objects.
+  function position(point,out){
+    if(!point)return null;
+    if(!out)out={};
+    out.x=point.x;out.z=point.z;
+    return out;
+  }
+  function view(out={}){
+    out.moving=moving;out.bossMoving=bossMoving;
+    out.gaitPhase=gaitPhase;out.heroGaitPhase=heroGaitPhase;
+    if(swing){
+      const cast=out.swing||(out.swing={});
+      cast.index=swing.index;cast.name=swing.name;cast.progress=unit(swing.elapsed/swing.duration);
+    }else out.swing=null;
+    const action=out.guardianAction||(out.guardianAction={});
+    action.kind=guardian.kind;action.progress=unit(guardian.elapsed/guardian.duration);
+    action.target=position(guardian.target,action.target);
+    action.origin=position(guardian.origin,action.origin);
+    action.linked=guardian.linked||null;action.locked=guardian.locked===true;
+    action.index=guardian.index||0;action.total=guardian.total||0;
+    const orbs=out.projectiles||(out.projectiles=[]);
+    for(let i=0;i<projectiles.length;i++)orbs[i]=position(projectiles[i],orbs[i]);
+    orbs.length=projectiles.length;
+    return out;
+  }
   function step(dt,input){
     dt=Math.max(0,Math.min(.05,Number.isFinite(dt)?dt:0));
     const dx=Number.isFinite(input.x)?input.x:0,dz=Number.isFinite(input.z)?input.z:0;

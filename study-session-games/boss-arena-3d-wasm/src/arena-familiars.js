@@ -50,5 +50,9 @@ export function createFamiliars({player,boss,onPulse=()=>true,onEffect=()=>{}}){
   }
   let kept=0;for(const f of items)if(f.state!=='disperse'||f.clock>0)items[kept++]=f;items.length=kept;return true;
  }
- return {spawn,trim,count,tick,nearest,dispel,clear(){items=[];},view:()=>items.map(f=>({...f}))};
+ return {spawn,trim,count,tick,nearest,dispel,clear(){items=[];},view(out=[]){
+  for(let i=0;i<items.length;i++)out[i]=Object.assign(out[i]||{},items[i]);
+  out.length=items.length;
+  return out;
+ }};
 }

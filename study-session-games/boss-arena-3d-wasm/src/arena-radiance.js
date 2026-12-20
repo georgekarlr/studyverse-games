@@ -5,14 +5,14 @@ import {transform} from './math3d.js';
 import {renderMobilityEcho} from './arena-mobility-visuals.js';
 const unit=x=>Math.max(0,Math.min(1,x||0));
 const tint=kind=>kind==='heal'||kind==='barrier'||kind==='dash'||kind==='blink'?'cyan':kind==='awakening'||kind==='convergence'?'gold':kind==='shieldImpact'?'violet':'ice';
-export function renderRadiance({world,draw,detail,compose}){
+export function renderRadiance({world,effectMotion=world.effectMotion,draw,detail,compose}){
  const {player,boss,t,reducedMotion}=world;
- const curve=(name,p)=>sampleMotionTrack(world.effectMotion.curves[name],p,curveScratch);
+ const curve=(name,p)=>sampleMotionTrack(effectMotion.curves[name],p,curveScratch);
  const phase=world.phase||1,transition=unit((world.phaseTransition||0)/1.2);
  const color=phase>=3?'gold':'violet';
  const spark=detail>1&&!reducedMotion;let echoCount=world.guardianAction?.kind==='blink_travel'?2:world.guardianAction?.kind==='dash_travel'?1:0;
  for(const e of world.effects||[])if(e.remaining>0&&(e.kind==='dash'||e.kind==='blink'||e.kind==='step'))echoCount++;
- function echo(kind,point,life,scale){if(spark&&echoCount===1&&life>0)compose('arc-spark',emit=>renderMobilityEcho(emit,kind,point,life,scale,reducedMotion,detail,world.effectMotion));else renderMobilityEcho(draw,kind,point,life,scale,reducedMotion,detail,world.effectMotion);}
+ function echo(kind,point,life,scale){if(spark&&echoCount===1&&life>0)compose('arc-spark',emit=>renderMobilityEcho(emit,kind,point,life,scale,reducedMotion,detail,effectMotion));else renderMobilityEcho(draw,kind,point,life,scale,reducedMotion,detail,effectMotion);}
  if(transition>0&&!world.victory){
   const row=curve('phase',transition),r=row[0],glow=row[1],sparkGlow=row[2];
   const decorated=detail>0&&!reducedMotion,run=emit=>{emit('energyArc',transform(boss.x,3.25,boss.z,r,r,r,0,Math.PI/2,reducedMotion?0:t*.8),color,glow,.2);
