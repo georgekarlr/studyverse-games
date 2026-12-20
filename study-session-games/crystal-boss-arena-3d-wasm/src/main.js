@@ -1,0 +1,169 @@
+import './styles/arena.css';
+import './session/study-standard.css';
+import {createLoop} from 'studyverse/sdk';
+import {createArenaAudio} from './audio/arena-audio.js';
+import {createDuel} from './gameplay/duel.js';
+import {createEncounter} from './session/encounter-state.js';
+import {createStudyFlow} from './session/study-flow.js';
+import {clearStudyPresentation} from './session/questions.js';
+import {createControls} from './ui/controls.js';
+import {createHud} from './ui/hud.js';
+import {loadArenaAssets} from './rendering/asset-loader.js';
+import {createPresentationClock} from './rendering/presentation-clock.js';
+import {createGpuScene} from './rendering/gpu-scene.js';
+import {safeArenaMessage} from './arena-errors.js';
+
+export function renderSession(ctx){
+  const ui=createHud(),{root,canvas,panel,overlay}=ui;
+  const lifetime=new AbortController(),signal=lifetime.signal;
+  const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal});
+  const encounter=createEncounter(),audio=createArenaAudio(signal);
+  const presentation=createPresentationClock();
+  const duel=createDuel(encounter,cue=>audio.play(cue));
+  let host=ctx.getState(),ready=false,blocked=false,disposed=false,started=false;
+  let renderer=null,unsubscribe=null,input=null,clock=null,live=false;
+  let debt=0,hudTime=0,finishTimer=0,menu=false;
+  ctx.container.append(root);
+  const supported=()=>host?.checkMode==='after_answering'&&['completion','mastery'].includes(host.encounter?.mode);
+  const enabled=()=>!disposed&&ready&&started&&!blocked&&!document.hidden&&overlay.hidden&&supported()
+    &&!host.encounter.paused&&encounter.phase()==='arena';
+  function sync(){
+    const running=enabled();
+    if(live===running)return;
+    live=running;debt=hudTime=0;presentation.reset();
+    audio.pause(!running);
+    if(!running){input?.release();duel.halt();clock?.stop();}
+    else clock?.start();
+  }
+  function open(){
+    overlay.hidden=false;ui.hud.inert=true;canvas.inert=true;sync();
+    panel.focus({preventScroll:true});
+  }
+  function close(){
+    clearStudyPresentation(panel);panel.replaceChildren();
+    menu=false;overlay.hidden=true;ui.hud.inert=false;canvas.inert=false;
+    canvas.focus({preventScroll:true});sync();
+  }
+  function notice(title,body,options){
+    menu=false;clearStudyPresentation(panel);ui.notice(title,body,options);panel.scrollTop=0;open();
+  }
+  function exit(){if(!disposed)ctx.requestExit(ctx.getState().revision);}
+  function guide(){
+    if(disposed||!ready||blocked||encounter.phase()!=='arena'||host?.encounter?.paused)return;
+    const relaxed=encounter.view().relaxed;
+    notice(started?'Duel paused':'The Crown Warden',
+      'Land five strikes to open a question. Correct answers heal you and strengthen your attacks. The Warden holds at 1 HP until StudyVerse clears your study goal.\n\nMove with the stick or WASD. Strike with F or Space. Dash with Shift, blink with E and guard with Q. Leave the ring before it fills and dodge the lines of fire. Press H to pause.',
+      [[started?'Resume duel':'Enter arena',()=>{started=true;close();}],
+       [relaxed?'Practice · no damage':'Challenge · take damage',()=>{encounter.setRelaxed(!relaxed);guide();}],
+       [audio.view().enabled?'Sound on':'Sound off',()=>{audio.set({enabled:!audio.view().enabled});guide();}],
+       ['Exit',exit]]);
+    menu=true;
+  }
+  function review(){
+    if(disposed||finishTimer)return;
+    const s=ctx.getState(),won=encounter.phase()==='victory';
+    if(s.encounter?.defeatPending||won&&!s.encounter?.eligible)return;
+    const request=won?ctx.requestFinish:ctx.requestDefeatReview;
+    if(typeof request!=='function')return;
+    finishTimer=window.setTimeout(()=>{finishTimer=0;},1200);
+    try{request.call(ctx,s.revision);}catch{clearTimeout(finishTimer);finishTimer=0;}
+  }
+  function terminal(){
+    const won=encounter.phase()==='victory';
+    notice(won?'Crown shattered':'Vitality depleted',won
+      ?'The Warden has fallen. Your study goal is complete.'
+      :'StudyVerse keeps your accepted answers. Open the review confirmation to finish this attempt.',
+      [['Finish & Review',review]]);
+    if(!won)review();
+  }
+  const flow=createStudyFlow({ctx,encounter,panel,getState:()=>host,open,
+    close(){duel.resumeRound();close();},notice,exit});
+  function receive(snapshot){
+    if(disposed||!snapshot||snapshot.revision<host.revision)return;
+    host=snapshot;
+    if(!ready)return;
+    if(!supported()){
+      notice('Choose a continuous session','Select Completion or Mastery with Check After Answering.',[['Exit',exit]]);
+      return;
+    }
+    encounter.configure(host.encounter);
+    if(!host.encounter.paused){
+      if(!started&&!menu){
+        if(flow.restoreAnswer(host))started=true;
+        else guide();
+      }
+      flow.onState(host);
+    }
+    sync();
+  }
+  function draw(){
+    const view=duel.view();
+    renderer.draw(presentation.frame(view,debt*60));
+    if(hudTime<=0||encounter.phase()!=='arena'){
+      ui.update(view,encounter.view(),host,duel.cooldowns());hudTime=.1;
+    }
+  }
+  function frame(dt){
+    if(disposed)return;
+    if(!root.isConnected){dispose();return;}
+    if(!enabled()){sync();return;}
+    // One platform-paced renderer, with at most six fixed physics steps per frame.
+    debt=Math.min(.1,debt+dt);hudTime-=dt;
+    while(debt>=1/60&&encounter.phase()==='arena'){
+      duel.step(1/60,presentation.capture);debt-=1/60;
+    }
+    draw();
+    if(encounter.phase()==='question'){sync();flow.question();}
+    else if(encounter.phase()!=='arena')terminal();
+  }
+  function dispose(){
+    if(disposed)return;disposed=true;
+    clearTimeout(finishTimer);unsubscribe?.();flow.dispose();input?.release();
+    clock?.dispose();renderer?.dispose();audio.dispose();lifetime.abort();root.remove();
+  }
+  listen(document,'visibilitychange',sync);
+  listen(window,'blur',()=>{if(enabled())guide();});
+  listen(root,'pointerdown',audio.unlock);listen(root,'keydown',audio.unlock);
+  listen(ui.menu,'click',guide);
+  listen(ui.finisher,'click',()=>{
+    if(enabled()&&encounter.finishPerfect()){draw();terminal();}
+  });
+  listen(panel,'keydown',event=>{
+    if(event.key==='Escape'&&menu&&started){event.preventDefault();close();return;}
+    if(event.key!=='Tab')return;
+    const fields=Array.from(panel.querySelectorAll('button,input,select,textarea,[tabindex="0"]')).filter(el=>!el.disabled&&!el.hidden&&el.getClientRects().length);
+    if(!fields.length){event.preventDefault();return;}
+    const first=fields[0],last=fields[fields.length-1];
+    if(event.shiftKey&&(document.activeElement===first||document.activeElement===panel)){event.preventDefault();last.focus();}
+    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+  });
+  async function start(){
+    try{
+      const assets=await loadArenaAssets(signal,(done,total)=>{
+        if(!disposed)ui.loading.textContent='Preparing arena · '+done+' / '+total;
+      });
+      if(disposed)return;
+      renderer=await createGpuScene({assets,canvas,layout:duel.layout,signal,onAvailability(ok,message){
+        if(disposed)return;
+        blocked=!ok;ui.loading.hidden=ok;ui.loading.textContent=message;
+        if(ok&&ready)draw();
+        sync();
+      }});
+      if(disposed){renderer.dispose();return;}
+      const activate=key=>key==='attack'?duel.strike():duel.skill(key);
+      input=createControls({joystick:ui.joystick,thumb:ui.thumb,field:canvas,
+        onMove:duel.move,onQuestion:guide,onInfo:guide,onSkill:duel.skill,onAttack:duel.strike,
+        onInteract:()=>duel.skill('guard'),enabled,signal,
+        actions:Object.entries(ui.actions).map(([key,button])=>({button,activate:()=>activate(key)}))});
+      clock=createLoop(frame,{maxDt:.1});
+      ready=true;ui.loading.hidden=true;
+      draw();receive(ctx.getState());
+    }catch(error){
+      if(disposed)return;
+      blocked=true;ui.loading.hidden=true;
+      notice('Arena unavailable',safeArenaMessage(error,'startup'),[['Exit',exit]]);
+    }
+  }
+  unsubscribe=ctx.subscribe(receive);void start();
+  return dispose;
+}
