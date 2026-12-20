@@ -1,3 +1,4 @@
+import {physics} from '../visibility.js';
 // Fictional game-space movement, animations and abstract vitality effects.
 // The trusted study controller continues to own answers and victory eligibility.
 import {guardianPacing} from './arena-difficulty.js';
@@ -49,9 +50,12 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
     projectiles:projectiles.map(p=>({x:p.x,z:p.z}))};}
   function step(dt,input){
     dt=Math.max(0,Math.min(.05,Number.isFinite(dt)?dt:0));
-    const dx=Number.isFinite(input.x)?input.x:0,dz=Number.isFinite(input.z)?input.z:0,n=Math.max(1,Math.hypot(dx,dz));
+    const dx=Number.isFinite(input.x)?input.x:0,dz=Number.isFinite(input.z)?input.z:0;
     const pacing=getPlayerPacing(),moveScale=Number.isFinite(pacing.move)?Math.max(1,Math.min(1.2,pacing.move)):1;
-    const beforeX=player.x,beforeZ=player.z,tx=dx/n,tz=dz/n,deltaX=tx-velocity.x,deltaZ=tz-velocity.z,delta=Math.hypot(deltaX,deltaZ),a=delta?Math.min(1,(Math.hypot(dx,dz)>.06?29:38)/5*dt/delta):0;velocity.x+=deltaX*a;velocity.z+=deltaZ*a;if(Math.hypot(velocity.x,velocity.z)<.012)velocity.x=velocity.z=0;player.x+=velocity.x*dt*5*moveScale;player.z+=velocity.z*dt*5*moveScale;bound(player,10.3);const travelled=Math.hypot(beforeX-player.x,beforeZ-player.z);moving=dt>0?Math.min(1,travelled/(dt*5*moveScale)):0;heroGaitPhase=(heroGaitPhase+travelled*.58)%1;
+    const {data,kernel}=physics();
+    const travelled=kernel.hero(player.x,player.z,velocity.x,velocity.z,dx,dz,dt,moveScale);
+    player.x=data[0];player.z=data[1];velocity.x=data[2];velocity.z=data[3];
+    moving=dt>0?Math.min(1,travelled/(dt*5*moveScale)):0;heroGaitPhase=(heroGaitPhase+travelled*.58)%1;
     if(Math.hypot(dx,dz)>.04&&!swing){const desired=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(desired-player.heading),Math.cos(desired-player.heading));player.heading+=Math.max(-14*dt,Math.min(14*dt,delta));}
     if(swing){
       const target=distance(player,boss)<=3.25?null:getFamiliarTarget();
@@ -112,10 +116,21 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
     }
     const separation=distance(player,boss);
     if(separation<1.65){const a=separation>.0001?heading(boss,player):0;player.x=boss.x+Math.sin(a)*1.65;player.z=boss.z+Math.cos(a)*1.65;bound(player,10.3);}
-    for(const p of projectiles){
-      p.age+=dt;p.x+=p.dx*p.speed*dt;p.z+=p.dz*p.speed*dt;
-      if(p.age>8||Math.hypot(p.x,p.z)>12){p.remove=true;continue;}
-      if(distance(p,player)<.7){p.remove=true;if(onDamage(7)===false){resetActions();return;}}
+    // Six retained projectiles plus at most one new orb. Apply hits in order.
+    if(projectiles.length){
+      for(let i=0;i<projectiles.length;i++){
+        const p=projectiles[i],at=i*6;
+        data[at]=p.x;data[at+1]=p.z;data[at+2]=p.dx*p.speed;
+        data[at+3]=p.dz*p.speed;data[at+4]=p.age;
+      }
+      kernel.orbs(projectiles.length,dt,player.x,player.z);
+      for(let i=0;i<projectiles.length;i++){
+        const p=projectiles[i],at=i*6;
+        p.x=data[at];p.z=data[at+1];p.age=data[at+4];
+        const outcome=data[at+5];
+        if(outcome)p.remove=true;
+        if(outcome===2&&onDamage(7)===false){resetActions();return;}
+      }
     }
     let kept=0;for(const p of projectiles)if(!p.remove)projectiles[kept++]=p;const excess=Math.max(0,kept-6);if(excess)projectiles.copyWithin(0,excess,kept);projectiles.length=kept-excess;
   }

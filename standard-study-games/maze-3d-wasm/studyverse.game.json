@@ -1,7 +1,7 @@
 {
   "name": "Maze Quest 3D WASM",
   "bundle_name": "Standard Study Games 3D WASM",
-  "description": "Explore a maze and explicitly confirm your selected answer gate. Offline WASM edition with camera visibility calculations in WebAssembly.",
+  "description": "Explore a maze and explicitly confirm your selected answer gate. Offline WASM edition with movement and visibility calculations, plus automatic SIMD support on compatible devices.",
   "game_type": "standard_study",
   "framework": "vanilla",
   "supported_types": [

@@ -1,6 +1,9 @@
 // One fixed-size workspace per standalone game sandbox. The host owns
 // compilation and fetches the binary from the game's offline asset store.
-const batchSize=1600;
+import * as sdk from 'studyverse/sdk';
+const batchSize=1280;
+let simulation;
+export function physics(){return simulation;}
 let loading;
 export function loadVisibility(){
   if(!loading)loading=prepareVisibility();
@@ -9,8 +12,15 @@ export function loadVisibility(){
 async function prepareVisibility(){
   const api=window.StudyVerseAssets;
   if(!api?.instantiateWasm)throw Error('Open the WASM edition in an updated StudyVerse player.');
-  const {instance}=await api.instantiateWasm('assets/visibility.wasm');
+  let loaded;
+  if(sdk.supportsWasmSimd?.()){
+    try{loaded=await api.instantiateWasm('assets/vector.wasm');}
+    catch{ /* A restricted runtime may only allow the scalar build. */ }
+  }
+  const {instance}=loaded||await api.instantiateWasm('assets/visibility.wasm');
   const kernel=instance.exports;
+  // No physics data overlaps the camera or the 1,280 rendering records.
+  simulation={kernel,data:new Float64Array(kernel.memory.buffer,52224)};
   const matrix=new Float64Array(kernel.memory.buffer,0,16);
   const records=new Float64Array(kernel.memory.buffer,512,batchSize*5);
   const flags=new Uint32Array(kernel.memory.buffer,512,batchSize*10);

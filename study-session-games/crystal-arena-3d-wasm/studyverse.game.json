@@ -2,7 +2,7 @@
   "game_type": "study_session",
   "name": "Crystal Arena 3D — Session WASM",
   "bundle_name": null,
-  "description": "Persistent crystal collection arena with seven question-specific study encounters. Offline WASM edition with camera visibility calculations in WebAssembly.",
+  "description": "Persistent crystal collection arena with seven question-specific study encounters. Offline WASM edition with movement and visibility calculations, plus automatic SIMD support on compatible devices.",
   "framework": "vanilla",
   "entry_file": "src/main.js",
   "supported_types": [

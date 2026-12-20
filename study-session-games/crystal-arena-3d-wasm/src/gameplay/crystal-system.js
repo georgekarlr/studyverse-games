@@ -1,5 +1,5 @@
 import {distance} from './arena-layout.js';
-import {GOLEM_RULES,boundGolem,resetGolem,moveGolem} from './golem-movement.js';
+import {GOLEM_RULES,boundGolem,resetGolem,moveGolems} from './golem-movement.js';
 import {CAST_COMBO,CAST_BUFFER,CAST_RESET} from './attack-combo.js';
 // Two states: world golem or automatically deposited answer.
 const R=GOLEM_RULES,copy=c=>c?{...c}:null;
@@ -53,7 +53,11 @@ export function createCrystalSystem(options,layout,holders=[]){
   if(deposited.length)revision++;
   return deposited.length;
  }
- function tick(dt,player){if(!Number.isFinite(dt)||dt<=0)return;clock+=dt;const world=crystals.filter(c=>c.owner==='world');for(const c of world)moveGolem(c,player,dt,clock,layout,world);if(pulse&&clock>=pulse.until)pulse=null;if(queued&&clock+1e-8>=attackAt){const next=queued;queued=null;attackEvents.push(execute(player,next.id));}}
+ const activeGolems=[];
+ function tick(dt,player){if(!Number.isFinite(dt)||dt<=0)return;clock+=dt;activeGolems.length=0;
+  for(const c of crystals)if(c.owner==='world')activeGolems.push(c);
+  moveGolems(activeGolems,player,dt,clock,layout);
+  if(pulse&&clock>=pulse.until)pulse=null;if(queued&&clock+1e-8>=attackAt){const next=queued;queued=null;attackEvents.push(execute(player,next.id));}}
  return {selected:()=>core().map(copy),snapshot,allSelected:()=>crystals.every(c=>c.owner==='holder'),carried:()=>copy(carried()),occupant:id=>copy(occupant(id)),place,returnCarried,restore,selectAttack,attackTarget,strike,tick,resetDeposits,
   cancelAttack,drainAttacks(){const events=attackEvents;attackEvents=[];return events;},attackRemaining:()=>Math.max(0,attackAt-clock),attackDuration:()=>pulse?pulse.until-pulse.start:R.cooldown,queued:()=>!!queued,pulse:()=>pulse?{from:{...pulse.from},to:{...pulse.to},combo:pulse.combo,progress:Math.max(0,Math.min(1,(clock-pulse.start)/(pulse.until-pulse.start)))}:null,
   revision:()=>revision,view:()=>crystals.map(c=>({...c,flash:c.flashUntil>clock}))};

@@ -1,7 +1,7 @@
 {
   "name": "Car Parking 3D WASM",
   "bundle_name": "Standard Study Games 3D WASM",
-  "description": "Drive into a numbered bay to submit a multiple-choice answer. Offline WASM edition with camera visibility calculations in WebAssembly.",
+  "description": "Drive into a numbered bay to submit a multiple-choice answer. Offline WASM edition with movement and visibility calculations, plus automatic SIMD support on compatible devices.",
   "game_type": "standard_study",
   "framework": "vanilla",
   "supported_types": [

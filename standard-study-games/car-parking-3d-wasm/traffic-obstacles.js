@@ -1,3 +1,4 @@
+import {physics} from './visibility.js';
 // Pure, composable world-space NPC traffic: no DOM, SDK or answer access.
 export const TRAFFIC_CAR_COUNT = 5;
 const ROAD_BANDS = [335,430,525,620,715];
@@ -20,36 +21,32 @@ export function createTraffic(track,rng=Math.random) {
   }));
 }
 
-// Car speeds, turn intervals and gentle lane drift independently change over time.
-// Reflection at the road edges preserves all three cars and avoids teleporting.
-export function stepTraffic(cars,seconds,track,rng=Math.random) {
-  const dt=clamp(Number.isFinite(seconds)?seconds:0,0,0.05);
-  if(dt===0)return cars;
-  return cars.map(car=>{
-    let {x,y,direction,speed,targetY,turnIn}=car;
-    turnIn-=dt;
-    if(turnIn<=0){
-      direction=rng()<0.23?-direction:direction;
-      speed=randomBetween(rng,48,105);
-      targetY=car.laneY+randomBetween(rng,-8,8);
-      turnIn=randomBetween(rng,1.4,3.6);
+// Update traffic and check all five padded envelopes in one WASM call.
+// Random decisions stay in car order. The five car objects persist across frames.
+export function moveTraffic(cars,seconds,track,player,rng=Math.random) {
+  const {data,kernel}=physics();
+  const dt=clamp(Number.isFinite(seconds)?seconds:0,0,.05);
+  for(let i=0;i<cars.length;i++){
+    const car=cars[i],at=i*6;
+    car.turnIn-=dt;
+    if(dt>0&&car.turnIn<=0){
+      if(rng()<.23)car.direction=-car.direction;
+      car.speed=randomBetween(rng,48,105);
+      car.targetY=car.laneY+randomBetween(rng,-8,8);
+      car.turnIn=randomBetween(rng,1.4,3.6);
     }
-    x+=direction*speed*dt;
-    const right=track.width-SIDE_MARGIN;
-    if(x<SIDE_MARGIN){x=SIDE_MARGIN+(SIDE_MARGIN-x);direction=1;}
-    if(x>right){x=right-(x-right);direction=-1;}
-    y=clamp(y+clamp(targetY-y,-18*dt,18*dt),car.laneY-8,car.laneY+8);
-    return {...car,x,y,direction,speed,targetY,turnIn};
-  });
-}
-
-// Axis-aligned envelopes of the oriented player and horizontal traffic models;
-// padding prevents harmless near-misses from resetting the car.
-export function hitTraffic(player,cars) {
-  if(!player)return false;
-  const angle=player.heading*Math.PI/180;
-  const c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
-  const halfWidth=25*c+41*s,halfHeight=25*s+41*c;
-  return cars.some(car=>Math.abs(player.x-car.x)<halfWidth+37 &&
-    Math.abs(player.y-car.y)<halfHeight+21);
+    data[at]=car.x;data[at+1]=car.y;
+    data[at+2]=car.direction*car.speed;
+    data[at+3]=dt?clamp((car.targetY-car.y)/dt,-18,18):0;
+    data[at+4]=car.direction;
+  }
+  const angle=player.heading*Math.PI/180,c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
+  kernel.traffic(cars.length,dt,track.width-SIDE_MARGIN,player.x,player.y,25*c+41*s+37,25*s+41*c+21);
+  let hit=false;
+  for(let i=0;i<cars.length;i++){
+    const car=cars[i],at=i*6;
+    car.x=data[at];car.y=clamp(data[at+1],car.laneY-8,car.laneY+8);car.direction=data[at+4];
+    if(data[at+5])hit=true;
+  }
+  return hit;
 }

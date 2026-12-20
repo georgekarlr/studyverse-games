@@ -1,4 +1,4 @@
-import {loadVisibility} from './visibility.js';
+import {loadVisibility,physics} from './visibility.js';
 import {display} from './platform-display.js';
 import {createMazeScene} from './maze-scene.js';
 import {gameplayKey,nativeActivation,restoreGameFocus} from './keyboard-controls.js';
@@ -132,8 +132,9 @@ function createArrowHazard(){
     arrow.previousX=arrow.x;arrow.previousY=arrow.y;
     arrow.age+=dt;
     const fraction=Math.min(1,arrow.age/ARROW_FLIGHT_MS);
-    arrow.x=arrow.start.x+(arrow.end.x-arrow.start.x)*fraction;
-    arrow.y=arrow.start.y+(arrow.end.y-arrow.start.y)*fraction;
+    const {data,kernel}=physics();
+    kernel.flight(arrow.start.x,arrow.start.y,arrow.end.x,arrow.end.y,fraction);
+    arrow.x=data[0];arrow.y=data[1];
     if(fraction===1)arrow=null;
    }
    elapsed+=dt;
@@ -147,10 +148,7 @@ function createArrowHazard(){
    if(!arrow)return false;
    // Generous arcade overlap check, including positions between game frames.
    const px=swept?arrow.previousX:arrow.x,py=swept?arrow.previousY:arrow.y;
-   const dx=arrow.x-px,dy=arrow.y-py;
-   const n=dx*dx+dy*dy;
-   const t=n?Math.max(0,Math.min(1,((p.x-px)*dx+(p.y-py)*dy)/n)):0;
-   return Math.abs(p.x-(px+dx*t))<0.42&&Math.abs(p.y-(py+dy*t))<0.42;
+   return Boolean(physics().kernel.overlap(px,py,arrow.x,arrow.y,p.x,p.y));
   }
  };
 }

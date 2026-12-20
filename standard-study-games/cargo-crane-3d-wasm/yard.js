@@ -1,3 +1,4 @@
+import {physics} from './visibility.js';
 export function shuffleEntries(entries,rng=Math.random){
   const copy=entries.map(e=>({id:e.id,label:e.label}));
   for(let i=copy.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}
@@ -87,16 +88,14 @@ export function withinBay(a,b){return !!a&&!!b&&Math.abs(a.x-b.x)<=.14&&Math.abs
 
 export function advanceCrane(run,dx,dy,dt){
   if(run.submitted)return "";
-  const seconds=Math.max(0,Math.min(.05,dt)),length=Math.hypot(dx,dy)||1,speed=run.holding===null?3.7:2.7,blend=Math.min(1,seconds*10);
-  run.vx+=(dx/length*speed-run.vx)*blend;run.vy+=(dy/length*speed-run.vy)*blend;
-  if(Math.abs(run.vx)<.012)run.vx=0;if(Math.abs(run.vy)<.012)run.vy=0;
-  const next={x:Math.max(0,Math.min(run.yard.width-1,run.crane.x+run.vx*seconds)),y:Math.max(0,Math.min(run.yard.height-1,run.crane.y+run.vy*seconds))};
-  const blocked=p=>run.yard.blocks.some(b=>Math.abs(b.x-p.x)<.78&&Math.abs(b.y-p.y)<.78);
-  const old={...run.crane};
-  if(!blocked({x:next.x,y:old.y}))run.crane.x=next.x;else run.vx=0;
-  if(!blocked({x:run.crane.x,y:next.y}))run.crane.y=next.y;else run.vy=0;
-  run.moves+=Math.hypot(run.crane.x-old.x,run.crane.y-old.y);
-  if(run.holding!==null)run.positions.set(run.holding,{...run.crane});
+  const {data,kernel}=physics(),yard=run.yard;
+  run.moves+=kernel.crane(run.crane.x,run.crane.y,run.vx,run.vy,dx,dy,
+    Math.max(0,Math.min(.05,dt)),run.holding===null?3.7:2.7,yard.width-1,yard.height-1,yard.lane);
+  run.crane.x=data[0];run.crane.y=data[1];run.vx=data[2];run.vy=data[3];
+  if(run.holding!==null){
+    const cargo=run.positions.get(run.holding);
+    cargo.x=run.crane.x;cargo.y=run.crane.y;
+  }
   return hitForklift(run)?"Forklift crossing! Cargo returned to its pickup point.":"";
 }
 

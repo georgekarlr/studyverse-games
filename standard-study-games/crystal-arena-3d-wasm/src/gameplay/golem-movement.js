@@ -1,3 +1,4 @@
+import {physics} from '../../visibility.js';
 import {CORE_RADIUS,distance} from './arena-layout.js';
 // Passive, non-attacking magical constructs. All timers are simulation time.
 export const GOLEM_RULES=Object.freeze({hits:5,range:3.4,cooldown:.26,patrolSpeed:1.15,fleeSpeed:2.1,fleeRange:4.1,retreat:2.2,grace:.65,inner:CORE_RADIUS+.85,margin:.62});
@@ -9,20 +10,35 @@ export function boundGolem(p,layout,slot=0){
 export function resetGolem(c,clock,retreat=false){
  c.heading=Math.atan2(-c.z,c.x);c.gait=0;c.flashUntil=0;c.retreatUntil=retreat?clock+R.retreat:0;
 }
-export function moveGolem(c,player,dt,clock,layout,neighbors){
+// Keep one packed world snapshot and patch it in movement order. The current
+// golem contributes zero separation to itself. Deposited golems are excluded.
+const directions=[0,.65,-.65,1.3,-1.3,Math.PI/2,-Math.PI/2,Math.PI];
+export function moveGolems(world,player,dt,clock,layout){
+ if(!world.length)return;
+ const {kernel,data}=physics();
+ if(world.length>768)throw Error('Too many active golems for this arena.');
+ for(let i=0;i<world.length;i++){
+  data[2+i*2]=world[i].x;data[3+i*2]=world[i].z;
+ }
+ for(let i=0;i<world.length;i++){
+  const c=world[i];
+  kernel.separate(world.length,c.x,c.z);
+  moveGolem(c,player,dt,clock,layout,data[0],data[1]);
+  data[2+i*2]=c.x;data[3+i*2]=c.z;
+ }
+}
+function moveGolem(c,player,dt,clock,layout,dx,dz){
  const d=distance(c,player),flee=d<R.fleeRange||clock<c.retreatUntil,radial=Math.atan2(c.z,c.x),side=c.slot%2?1:-1;
  const patrol=radial+side*Math.PI/2+Math.sin(clock*.7+c.slot*.81)*.3;
  let desired=flee?(d>.001?Math.atan2(c.z-player.z,c.x-player.x):radial):patrol;
- let dx=0,dz=0;
- for(const o of neighbors){if(o===c)continue;const x=c.x-o.x,z=c.z-o.z,s=x*x+z*z;if(s>1e-6&&s<1.15*1.15){const k=(1.15-Math.sqrt(s))/Math.sqrt(s);dx+=x*k;dz+=z*k;}}
  const sep=Math.hypot(dx,dz);if(sep>.001){const w=Math.min(.65,sep*.42);desired=Math.atan2(Math.sin(desired)+dz/sep*w,Math.cos(desired)+dx/sep*w);}
- const step=(flee?R.fleeSpeed:R.patrolSpeed)*dt;let best=null,score=-Infinity;
- for(const offset of [0,.65,-.65,1.3,-1.3,Math.PI/2,-Math.PI/2,Math.PI]){
-  const a=desired+offset,q={x:c.x+Math.cos(a)*step,z:c.z+Math.sin(a)*step},rr=Math.hypot(q.x,q.z);
+ const step=(flee?R.fleeSpeed:R.patrolSpeed)*dt;let bestX,bestZ,score=-Infinity;
+ for(const offset of directions){
+  const a=desired+offset,x=c.x+Math.cos(a)*step,z=c.z+Math.sin(a)*step,rr=Math.hypot(x,z);
   if(rr<R.inner||rr>layout.waveRadius-R.margin)continue;
-  const value=(flee?(distance(q,player)-d)/Math.max(step,.00001)*2:0)+Math.cos(offset)*.65+Math.cos(a-patrol)*.12;
-  if(value>score){best=q;score=value;}
+  const value=(flee?(Math.hypot(x-player.x,z-player.z)-d)/Math.max(step,.00001)*2:0)+Math.cos(offset)*.65+Math.cos(a-patrol)*.12;
+  if(value>score){bestX=x;bestZ=z;score=value;}
  }
- if(!best)return;
- const moved=distance(c,best);c.heading=Math.atan2(best.x-c.x,best.z-c.z);c.x=best.x;c.z=best.z;c.gait=(c.gait+moved*5)%(Math.PI*2);
+ if(bestX===undefined)return;
+ const moved=Math.hypot(c.x-bestX,c.z-bestZ);c.heading=Math.atan2(bestX-c.x,bestZ-c.z);c.x=bestX;c.z=bestZ;c.gait=(c.gait+moved*5)%(Math.PI*2);
 }

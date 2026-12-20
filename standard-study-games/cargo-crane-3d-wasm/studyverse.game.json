@@ -1,7 +1,7 @@
 {
   "name": "Cargo Crane 3D WASM",
   "bundle_name": "Standard Study Games 3D WASM",
-  "description": "Operate a crane and deliver cargo to matching answer bays. Offline WASM edition with camera visibility calculations in WebAssembly.",
+  "description": "Operate a crane and deliver cargo to matching answer bays. Offline WASM edition with movement and visibility calculations, plus automatic SIMD support on compatible devices.",
   "game_type": "standard_study",
   "framework": "vanilla",
   "supported_types": [

@@ -2,7 +2,7 @@
   "game_type": "study_session",
   "name": "Boss Arena 3D WASM",
   "bundle_name": null,
-  "description": "Persistent 3D fantasy arena with continuous study questions. Offline WASM edition with camera visibility calculations in WebAssembly.",
+  "description": "Persistent 3D fantasy arena with continuous study questions. Offline WASM edition with movement and visibility calculations, plus automatic SIMD support on compatible devices.",
   "framework": "vanilla",
   "entry_file": "src/main.js",
   "supported_types": [

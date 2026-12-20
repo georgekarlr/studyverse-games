@@ -1,7 +1,7 @@
-// World-space driving uses the original physics, traffic and parking rules.
+// Steering and parking rules run locally. WASM advances traffic and checks impacts.
 // Rendering is separate from the simulation and StudyVerse answer contract.
 import {buildTrack,startingCar,stepDriving,parkingStatus,assistedRoute,driveAssisted} from './driving-physics.js';
-import {createTraffic,stepTraffic,hitTraffic} from './traffic-obstacles.js';
+import {createTraffic,moveTraffic} from './traffic-obstacles.js';
 import {display} from './platform-display.js';
 import {createScene3D} from './scene-3d.js';
 
@@ -48,13 +48,12 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
     if(locked||paused||!graphicsReady||!track||!vehicle)return;
     const dt=Math.min((now-(previousFrame||now))/1000,.05);
     previousFrame=now;visualDt=Math.min(.1,visualDt+Math.max(0,dt));
-    movingCars=stepTraffic(movingCars,dt,track);
     if(waypoints.length){
       const next=driveAssisted(vehicle,waypoints,dt);
       vehicle=next.car;waypoints=next.waypoints;if(!waypoints.length)assistedIndex=-1;
     }else vehicle=stepDriving(vehicle,input,dt,track);
     wheelPhase=(wheelPhase+vehicle.speed*dt/8)%(Math.PI*2);
-    if(hitTraffic(vehicle,movingCars)){
+    if(moveTraffic(movingCars,dt,track,vehicle)){
       vehicle=startingCar(track);resetView=true;wheelPhase=0;clearInput();waypoints=[];assistedIndex=-1;onCollision?.();
     }
     if(display.due())render(now);
