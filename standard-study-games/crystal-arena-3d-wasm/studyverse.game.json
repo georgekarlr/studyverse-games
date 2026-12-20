@@ -1,0 +1,11 @@
+{
+  "name": "Crystal Arena 3D WASM",
+  "bundle_name": "Standard Study Games 3D WASM",
+  "description": "Collect and select answer crystals in a celestial arena. Offline WASM edition with camera visibility calculations in WebAssembly.",
+  "game_type": "standard_study",
+  "framework": "vanilla",
+  "supported_types": [
+    "multiple_select"
+  ],
+  "entry_file": "index.html"
+}

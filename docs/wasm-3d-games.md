@@ -1,0 +1,30 @@
+# Playing the 3D WASM editions
+
+These six games install separately alongside the originals. Choose a WASM edition to use WebAssembly for camera visibility and drawing detail. The games keep their original controls, study rules and graphics menus. Performance depends on the device, camera view and chosen graphics settings.
+
+## Import and play
+
+1. Open the **Standard Study** or **Study Session** game IDE and start a new project. Keep your existing game if you want both editions.
+2. Choose **Import from GitHub**, enter `https://github.com/georgekarlr/studyverse-games` and choose `main`.
+3. Select one complete game folder from the table. Keep the source, metadata and offline assets together.
+4. Save it as a separate module. Choose its **WASM** title when configuring a compatible study session.
+5. On the final configuration step, choose your graphics settings. For a lighter workload, try 30 FPS with dynamic resolution enabled and anti-aliasing off.
+
+| Game | Study mode and item type | Complete folder |
+| --- | --- | --- |
+| Car Parking 3D WASM | Standard, multiple choice | [Parking](../standard-study-games/car-parking-3d-wasm) |
+| Cargo Crane 3D WASM | Standard, matching | [Cargo](../standard-study-games/cargo-crane-3d-wasm) |
+| Maze Quest 3D WASM | Standard, multiple choice | [Maze](../standard-study-games/maze-3d-wasm) |
+| Crystal Arena 3D WASM | Standard, multiple select | [Crystal Arena](../standard-study-games/crystal-arena-3d-wasm) |
+| Crystal Arena 3D — Session WASM | Session, seven study item types | [Session Crystal Arena](../study-session-games/crystal-arena-3d-wasm) |
+| Boss Arena 3D WASM | Session, continuous encounters with immediate checking | [Boss Arena](../study-session-games/boss-arena-3d-wasm) |
+
+## Offline use and compatibility
+
+Use an updated StudyVerse player with packaged WebAssembly support. Each project includes the compiled module and runs without a compiler or external download after import. The 3D renderers use WebGL 2. Maze retains its software drawing fallback. If the player cannot load the WASM module, import the complete folder again or choose the original edition.
+
+WebAssembly checks which objects are in view. Parking, Cargo and Maze also use it to estimate projected size. Maze checks polygon visibility. Both Crystal Arena editions process groups of objects to choose mesh detail, and Boss Arena checks scenery bounds and moving actors. JavaScript still handles input, game logic and StudyVerse integration. WebGL draws the 3D scene.
+
+## Rebuilding the editions
+
+Maintainers can run `node tools/wasm-3d/build.mjs` from the repository root to compile the shared module and distribute its loader to all six copies. Each module has a fixed 64 KiB memory and no imports. Keep the build tools outside the game folders. Existing installations and marketplace releases remain separate.

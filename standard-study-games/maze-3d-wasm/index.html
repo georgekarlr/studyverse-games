@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+ <title>Maze Quest 3D WASM</title>
+ <link rel="stylesheet" href="./styles.css">
+ <link rel="stylesheet" href="./explorer-ui.css">
+<link rel="stylesheet" href="./graphics-quality.css"></head>
+<body>
+<main class="game" id="game-screen" aria-label="Maze Quest 3D WASM">
+ <div id="viewport-probe" class="probe" aria-hidden="true"></div>
+ <section class="field" id="maze-field" tabindex="0" aria-label="Maze playfield. Arrow keys or WASD move. Enter confirms the current gate. I opens question, M opens map, R resets.">
+  <canvas id="maze-world" class="world-3d" aria-hidden="true"></canvas>
+ </section>
+ <header class="hud">
+  <div class="brand"><span class="maze-emblem" aria-hidden="true">◇</span><div><h1>MAZE QUEST 3D WASM</h1><small id="progress">Preparing maze</small></div></div>
+  <div class="menu">
+   <button id="info" aria-keyshortcuts="I" class="glass" type="button" aria-label="Read question and answers" disabled>Q&amp;A</button>
+   <button id="map" aria-keyshortcuts="M" class="glass" type="button" disabled>Map</button>
+   <button id="exit" class="glass" type="button" aria-label="Exit to Study Standard" disabled>Exit</button>
+  </div>
+ </header>
+ <aside class="maze-navigation" aria-label="Maze navigation"><div class="maze-compass" aria-hidden="true"><span>N</span><span id="compass-needle">↑</span></div><div class="maze-route"><strong id="route-title">Choose a gate</strong><span id="route-detail">Open Q&amp;A to track a destination</span></div><div class="maze-exploration"><span>EXPLORED</span><progress id="exploration-meter" max="1" value="0" aria-label="Maze area explored"></progress></div></aside>
+ <p class="status" id="status" role="status" aria-live="polite">Connecting to StudyVerse...</p>
+ <section id="play-area" class="play-area" hidden>
+  <div class="dpad" aria-label="Directional movement controls">
+   <div class="control-row"><button id="up" class="direction" type="button" aria-label="Move up">&#8593;</button></div>
+   <div class="control-row">
+    <button id="left" class="direction" type="button" aria-label="Move left">&#8592;</button>
+    <button id="down" class="direction" type="button" aria-label="Move down">&#8595;</button>
+    <button id="right" class="direction" type="button" aria-label="Move right">&#8594;</button>
+   </div>
+  </div>
+  <div class="gate-actions" aria-label="Gate actions">
+   <button id="confirm" aria-keyshortcuts="Enter" class="enter" type="button" disabled>Enter gate</button>
+   <button id="reset" aria-keyshortcuts="R" class="glass" type="button" aria-label="Return to start">Reset</button>
+  </div>
+ </section>
+ <section id="question-modal" class="modal" role="dialog" aria-modal="true" aria-label="Question and answer gates" hidden>
+  <div class="modal-head"><h2>Choose your destination</h2><button id="close-question" class="glass" type="button" aria-label="Return to maze">Close</button></div>
+  <p class="maze-kicker">STUDY QUESTION</p><p class="question" id="question"></p><p class="maze-kicker">ANSWER GATES · TRACKING DOES NOT SUBMIT</p>
+  <p id="page-info"></p>
+  <div id="options" class="choices" aria-label="Track a gate without submitting"></div>
+  <div class="page-controls">
+   <button id="previous" class="glass" type="button">Previous gates</button>
+   <button id="next" class="glass" type="button">Next gates</button>
+  </div>
+  <p class="help">Choose an answer to track its gate. Follow the compass and step count, or explore freely. Raised stone walls block movement; dark floor tiles are walkable. The numbered gates are raised purple portals. An amber arcade hazard moves across the maze every two seconds. Dodge it using the movement controls. Contact returns you to START with zero moves. START and answer gates are safe. Arrows pause in Q&A and Map. Open Map to see discovered corridors. Reach your chosen gate and tap Enter gate to confirm. Keyboard: arrows or WASD move, I opens Q&amp;A, M opens Map, R resets, Enter confirms at a gate, and Esc closes the overlay. Focused buttons retain their normal Enter/Space actions. StudyVerse handles checking and the next item.</p>
+  <section class="graphics-settings" aria-label="Graphics settings"><label>Graphics quality <select data-graphics-quality aria-label="Graphics quality"><option>Auto</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><p data-graphics-report>Rendering diagnostics appear after gameplay begins.</p><p>Changes apply when play resumes. Diagnostics describe the last rendered frames; GPU time is available only on supported devices.</p></section><button id="resume" class="enter" type="button">Explore maze</button>
+ </section>
+ <section id="map-modal" class="modal" role="dialog" aria-modal="true" aria-label="Explored maze map" hidden>
+  <div class="modal-head"><h2>Explored maze</h2><button id="close-map" class="glass" type="button" aria-label="Return to maze">Close</button></div>
+  <p class="help">P = you | S = start | numbers = gates | # = wall | . = floor | ? = unexplored. Arrows/WASD move, I opens Q&amp;A, M opens map, R resets, Enter confirms a gate, Esc closes.</p>
+  <pre id="map-view" class="map-view" aria-label="Explored maze grid"></pre>
+  <button id="new-maze" class="glass" type="button">Generate new maze</button>
+  <button id="map-resume" class="enter" type="button">Back to maze</button>
+ </section>
+</main>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
