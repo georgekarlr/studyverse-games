@@ -25,25 +25,42 @@ async function start(){
   }
   const forklift=make('div','cc-forklift','▰'),crane=make('div','cc-crane');
   crane.append(make('div','cc-beam'),make('div','cc-hook','+'));world.append(forklift,crane);
+  const driveButtons=root.querySelectorAll('[data-move],[data-ui="reset"]');
   function announce(message){if(message)status.textContent=message;}
-  function paint(){
-    world.style.width=yard.width*tile+'px';world.style.height=yard.height*tile+'px';
-    world.style.backgroundSize=tile+'px '+tile+'px';
-    lane.style.top=yard.lane*tile+'px';lane.style.height=tile+'px';
-    for(const [n,p] of blocks)place(n,p);
-    for(const b of yard.bays){const n=bayNodes.get(b.id);place(n,b);n.classList.toggle('cc-target',b.id===target);}
+  let paintedTile=0,craneX,craneY,lastHolding;
+  function paint(motionOnly=false){
+    const resized=tile!==paintedTile;
+    const trafficOnly=motionOnly&&!resized&&craneX===run.crane.x&&craneY===run.crane.y&&lastHolding===run.holding;
+    if(!trafficOnly){
+      craneX=run.crane.x;craneY=run.crane.y;lastHolding=run.holding;
+      const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+      const axis=(viewport,extent,coordinate)=>extent<=viewport?(viewport-extent)/2:clamp(viewport/2-(coordinate+.5)*tile,viewport-extent,0);
+      const x=axis(field.clientWidth,yard.width*tile,craneX),y=axis(field.clientHeight,yard.height*tile,craneY);
+      world.style.transform='translate('+x+'px,'+y+'px)';
+    }
+    forklift.style.transform='translate3d('+(run.forkX*tile)+'px,0,0)';
+    if(trafficOnly)return;
+    if(resized){
+      paintedTile=tile;
+      world.style.width=yard.width*tile+'px';world.style.height=yard.height*tile+'px';
+      world.style.backgroundSize=tile+'px '+tile+'px';
+      lane.style.top=yard.lane*tile+'px';lane.style.height=tile+'px';
+      for(const [n,p] of blocks)place(n,p);
+      for(const b of yard.bays)place(bayNodes.get(b.id),b);
+      place(forklift,{x:0,y:yard.lane});
+    }
+    if(!motionOnly)for(const b of yard.bays)bayNodes.get(b.id).classList.toggle('cc-target',b.id===target);
     for(const c of yard.cargo){const n=nodes.get(c.id);place(n,run.positions.get(c.id));n.classList.toggle('cc-lifted',run.holding===c.id);}
-    place(forklift,{x:run.forkX,y:yard.lane});place(crane,run.crane);
-    const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-    const axis=(viewport,extent,coordinate)=>extent<=viewport?(viewport-extent)/2:clamp(viewport/2-(coordinate+.5)*tile,viewport-extent,0);
-    world.style.transform='translate('+axis(field.clientWidth,yard.width*tile,run.crane.x)+'px,'+axis(field.clientHeight,yard.height*tile,run.crane.y)+'px)';
+    place(crane,run.crane);
     const pairs=currentPairs(run);
     for(const b of yard.bays)bayNodes.get(b.id).classList.toggle('cc-occupied',pairs.some(p=>p.right===b.id));
-    progress.textContent='Delivered '+pairs.length+'/'+yard.cargo.length+' · Distance '+Math.floor(run.moves);
-    grab.textContent=run.holding===null?'Grab cargo':'Release cargo';
+    const label='Delivered '+pairs.length+'/'+yard.cargo.length+' · Distance '+Math.floor(run.moves);
+    if(progress.textContent!==label)progress.textContent=label;
+    const action=run.holding===null?'Grab cargo':'Release cargo';
+    if(grab.textContent!==action)grab.textContent=action;
     const aligned=run.holding===null?yard.cargo.some(c=>withinBay(run.positions.get(c.id),run.crane)):yard.bays.some(b=>withinBay(b,run.crane)&&!pairs.some(p=>p.right===b.id))||withinBay(yard.cargo.find(c=>c.id===run.holding),run.crane);
     grab.disabled=run.submitted;grab.classList.toggle('cc-ready',aligned);send.disabled=run.submitted||run.holding!==null||pairs.length!==yard.cargo.length;
-    root.querySelectorAll('[data-move],[data-ui="reset"]').forEach(n=>n.disabled=run.submitted);
+    if(!motionOnly)driveButtons.forEach(n=>n.disabled=run.submitted);
   }
   function fitCodeLabels(){
     for(const [collection,inset,limit] of [[nodes,14,30],[bayNodes,16,26]]){
@@ -127,11 +144,13 @@ async function start(){
     if(!root.isConnected){stopHold();observer?.disconnect();window.removeEventListener('resize',fit);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',stopHold);window.removeEventListener('pagehide',stopHold);for(const type of ['pointerup','pointercancel'])window.removeEventListener(type,releasePointer);document.removeEventListener('visibilitychange',stopHold);return;}
     const dt=lastTime===null?0:Math.min(.05,(now-lastTime)/1000);lastTime=now;
     if(playable()){
-      const vectors=[...Array.from(heldKeys,k=>keys[k]),...pointers.values()];
-      const dx=Math.sign(vectors.reduce((n,v)=>n+v[0],0)),dy=Math.sign(vectors.reduce((n,v)=>n+v[1],0));
+      let horizontal=0,vertical=0;
+      for(const k of heldKeys){horizontal+=keys[k][0];vertical+=keys[k][1];}
+      for(const direction of pointers.values()){horizontal+=direction[0];vertical+=direction[1];}
+      const dx=Math.sign(horizontal),dy=Math.sign(vertical);
       const msg=brakePointers.size?(brakeCrane(run),null):advanceCrane(run,dx,dy,dt);
       if(msg){stopHold();announce(msg);}if(tickTraffic(run,dt)){stopHold();announce('Forklift crossing! Cargo returned to its pickup point.');}
-      paint();
+      paint(true);
     }
     if(!run.submitted)requestAnimationFrame(animate);
   }

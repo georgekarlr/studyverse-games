@@ -3,6 +3,7 @@ import {multiply,multiplyFixed,transform,viewProjection,beginMatrixFrame,endMatr
 import {sceneryObstructsView} from './arena-motion.js';
 import {createCameraAnchor} from './arena-ux.js';
 import {cameraPlacement,createCameraFraming} from './arena-camera.js';
+import {display} from './platform-display.js';
 import {getVisualBudget,renderSize} from './arena-art.js';
 import {createBodyPlayback,bodyPartMatrix} from './arena-body-palettes.js';
 import {groupArenaEnvironment} from './arena-environment.js';
@@ -51,7 +52,7 @@ flat in vec4 colorGlow;
 flat in vec2 params;
 uniform vec3 eye;
 uniform highp sampler2DArray detailMap;
-uniform float detailStrength,lightingQuality,gridReady;
+uniform float detailStrength,lightingQuality,gridReady,contactQuality;
 uniform vec4 contactActors;
 out vec4 frag;
 void main(){
@@ -66,7 +67,17 @@ void main(){
  if(ground>.5){float seam=texture(detailMap,vec3(world.xz*.65,4.)).r;base*=1.-seam*.26;}
  float bounce=lightingQuality>0.?max(0.,dot(N,vec3(.61,.38,-.70))):0.;
  vec3 lit=base*(.35+.69*diff)+base*vec3(.20,.28,.45)*bounce+vec3(.40,.61,1.)*rim*.16+vec3(1.,.87,.64)*spec*(.09+metal*.58)+color*glow;
- if(ground>.5&&lightingQuality>0.){float hero=1.-smoothstep(.20,.95,length(world.xz-contactActors.xy));float guardian=1.-smoothstep(.5,2.0,length(world.xz-contactActors.zw));lit*=1.-max(hero*.24,guardian*.35);}
+ if(ground>.5&&contactQuality>0.){
+   vec2 a=world.xz-contactActors.xy,b=world.xz-contactActors.zw;
+   float hero=1.-smoothstep(.04,.9,dot(a,a)),guardian=1.-smoothstep(.25,4.,dot(b,b));
+   float shadow=max(hero*.21,guardian*.31);
+   if(contactQuality>1.)shadow+=.07*max(hero*hero,guardian*guardian);
+   if(contactQuality>2.){
+     vec2 offset=world.xz-contactActors.zw-vec2(.4,-.65);
+     shadow+=.08*(1.-smoothstep(.1,3.,dot(offset,offset)));
+   }
+   lit*=1.-shadow;
+ }
  float fog=smoothstep(28.,85.,length(eye-world));
  frag=vec4(mix(lit,vec3(.045,.075,.13),fog*.65),1.);
 }`;
@@ -83,7 +94,7 @@ function createRenderer(canvas,assets){
   const viewport=gl.getParameter(gl.MAX_VIEWPORT_DIMS),renderbuffer=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),limits={width:Math.min(viewport[0],renderbuffer),height:Math.min(viewport[1],renderbuffer)};
   let instances=null,viewportSize=null;
   try{
-  viewportSize=createArenaViewport(canvas);const p=scope.program(program(gl)),uniforms=Object.fromEntries(['vp','eye','lightingQuality','contactActors','gridReady'].map(k=>[k,gl.getUniformLocation(p,k)]));
+  viewportSize=createArenaViewport(canvas);const p=scope.program(program(gl)),uniforms=Object.fromEntries(['vp','eye','lightingQuality','contactQuality','contactActors','gridReady'].map(k=>[k,gl.getUniformLocation(p,k)]));
   assertGpuUpload(gl,'Arena shader setup');
   const detailMap=createMaterialDetail(gl,scope);detailMap.upload(assets.material);
   const geometry={...assets.base,...Object.fromEntries(Object.entries(assets.high).map(([name,m])=>['high_'+name,m]))};
@@ -138,9 +149,10 @@ function createRenderer(canvas,assets){
   function renderParticles(t,count){
    for(let i=0;i<count;i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('facet',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
   }
-  let lastWidth=0,lastHeight=0,lastDpr=0,backing=null;
+  const contactLevels={off:0,low:1,medium:2,high:3};
+  let lastScale=0,lastWidth=0,lastHeight=0,lastDpr=0,backing=null;
   function render(world,settings){
-    const size=viewportSize.read();if(!backing||size.width!==lastWidth||size.height!==lastHeight||size.dpr!==lastDpr){lastWidth=size.width;lastHeight=size.height;lastDpr=size.dpr;backing=renderSize(lastWidth,lastHeight,lastDpr,quality,budget.scale,limits);}const {w,h}=backing;
+    const size=viewportSize.read(),scale=budget.scale*display.scale;if(!backing||scale!==lastScale||size.width!==lastWidth||size.height!==lastHeight||size.dpr!==lastDpr){lastWidth=size.width;lastHeight=size.height;lastDpr=size.dpr;lastScale=scale;backing=renderSize(lastWidth,lastHeight,lastDpr,quality,scale,limits);}const {w,h}=backing;
     let visibilityMs=0,assemblyMs=0,submissionMs=0,shieldShells=0,shieldFallbacks=0;metrics.begin();instances.begin();composite.begin(world.summons);beginMatrixFrame();try{
     syncDetail(budget.materialStrength>0);detailMap.setEnabled(budget.materialStrength>0);
     const visualDt=Number.isFinite(world.presentationDt)?world.presentationDt:world.t-lastTime;world={...world,effectMotion:motion.effects};
@@ -152,7 +164,7 @@ function createRenderer(canvas,assets){
     const placement=cameraPlacement(camera,anchor,boss,size.width<size.height,framing);eye=placement.eye;const target=placement.target;
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);frustum.update(vp);
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);
-    gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform1f(uniforms.gridReady,detailMap.ready()?1:0);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);
+    gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform1f(uniforms.contactQuality,contactLevels[display.shadow]??2);gl.uniform1f(uniforms.gridReady,detailMap.ready()?1:0);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);
     const visibilityStarted=performance.now();const viewEye={x:eye[0],z:eye[2]},sameVisibility=visibilityKey.matches(eye[0],eye[1],eye[2],target.x,target.z,player.x,player.z,boss.x,boss.z,w/h,camera.mode==='guardian'?1:0);
     if(!sameVisibility){visibleGroups.length=0;hiddenProps=0;
     for(const group of groups){
@@ -183,18 +195,19 @@ function createRenderer(canvas,assets){
     if(!world.reducedMotion)renderParticles(t,budget.particles);
     const shield=shieldPlan.select({player,boss,guardianAegis:aegis,barrier:world.barrier,blockedFlash:world.blockedFlash,showGuardian:showAegis,t,reducedMotion:world.reducedMotion,quality,resolutionScale:budget.scale,available:Boolean(shieldRenderer),eye,width:w,height:h});
     shieldShells=shield.shells.length;
-    assemblyMs=performance.now()-assemblyStarted;const submissionStarted=performance.now();instances.renderOpaque();composite.render({vp,eye,player,boss,budget,detailMap,restoreWinding:instances.restoreWinding});shieldRenderer.render(shield.shells,vp,eye,instances.restoreWinding);submissionMs=performance.now()-submissionStarted;
+    assemblyMs=performance.now()-assemblyStarted;const submissionStarted=performance.now();instances.renderOpaque();composite.render({vp,eye,player,boss,budget,detailMap,restoreWinding:instances.restoreWinding});shieldRenderer.render(shield.shells,vp,eye,instances.restoreWinding);if(display.finish())instances.restoreWinding();submissionMs=performance.now()-submissionStarted;
 
     }finally{endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,assemblyMs,submissionMs,matrixGrowth:matrixFrameGrowth(),animationAssets,animationBytes,...instances.stats(),...composite.stats(),shieldShells,shieldFallbacks,shieldAvailable:true,shieldMeshBytes:shieldRenderer.meshBytes,materialBytes:detailMap.residentBytes()+shieldRenderer.textureBytes,detailEnabled:Boolean(resident)});}
   }
   let closed=false;
-  return {render,setGpuTiming:metrics.setEnabled,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;viewportSize?.dispose();metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};
+  return {gl,render,setGpuTiming:metrics.setEnabled,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;viewportSize?.dispose();metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};
   }catch(error){viewportSize?.dispose();metrics.dispose();instances?.dispose();scope.dispose({lost:gl.isContextLost()});throw error;}
 }
 
 // Validated launch assets are borrowed by each graphics generation.
 export function createScene(canvas,assets,onLost,onContext=()=>{}){
  let renderer=createRenderer(canvas,assets),disposed=false,lost=false,gpuTiming=false;
+ display.attach(canvas,renderer.gl,true);
  reportGraphicsDiagnostic({code:'unknown_error',stage:'init',severity:'info',rendererKind:'webgl2',rendererSupport:'supported'});
  const recovery=attachContextLossHandler(canvas,{
   onLost(){if(disposed)return;lost=true;renderer?.dispose({lost:true});renderer=null;onContext(true);},
@@ -206,5 +219,5 @@ export function createScene(canvas,assets,onLost,onContext=()=>{}){
   if(lost||disposed||!renderer)return;
   renderer.render(world,settings);
   // Active-frame diagnostics are reported by the session loop from its existing telemetry.
- },dispose(){if(disposed)return;disposed=true;recovery.dispose();renderer?.dispose({lost});renderer=null;}};
+ },dispose(){if(disposed)return;disposed=true;display.dispose();recovery.dispose();renderer?.dispose({lost});renderer=null;}};
 }

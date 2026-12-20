@@ -11,6 +11,7 @@ import {createArenaAnnouncements,createFinishHandoff,createArenaCue} from './are
 import {createArenaSkills,createSkillBar,DIFFICULTIES,HERO_SKILLS} from './arena-skills.js';
 import {createEncounter,QUESTION_CHARGE_REQUIRED} from './encounter-state.js';
 import {createControls} from './controls.js';
+import {display as gameDisplay} from './platform-display.js';
 import {createScene} from './scene.js';
 import {loadArenaAssets} from './arena-asset-store.js';
 import {createStudyFlow} from './study-flow.js';
@@ -145,7 +146,7 @@ export function renderSession(ctx){
     const options=createArenaMenuSections();menuOptions=options.root;
     const gameplay=options.add('gameplay','Gameplay'),display=options.add('display','Display'),layout=options.add('controls','Controls');
     gameplay.append(renderSessionOverview(latest,encounter.view(),skills.view()));
-    display.append(element('p','ba-ux-muted','Fixed Medium graphics · 75% resolution scale, up to 1.2 million pixels.'));
+    display.append(element('p','ba-ux-muted','Medium scene detail · up to 1.2 million pixels. Adjust FPS, resolution, contact shadows and edge smoothing in the StudyVerse game menu.'));
     display.append(element('p','ba-ux-muted','3D detail is fixed. The interface, controls, icons and text retain native screen resolution. Detailed HUD is enabled by default and can be changed independently.'));
     const timing=telemetry.view();if(timing){display.append(element('p','ba-ux-muted',`Recent active frames (${timing.frames} samples): ${timing.fps.toFixed(1)} FPS · p95 ${timing.p95.toFixed(1)} ms · worst ${timing.max.toFixed(1)} ms · ${timing.longFrames} frames ≥50 ms.`),element('p','ba-ux-muted',`Worst renderer CPU ${timing.worstCpu.toFixed(1)} ms · simulation ${timing.worstSimulation.toFixed(1)} ms · HUD ${timing.worstHud.toFixed(1)} ms · callback gap ${timing.worstCallback.toFixed(1)} ms · simulation backlog ${timing.maxDebt.toFixed(1)} ms · discarded ${timing.dropped.toFixed(1)} ms.`),element('p','ba-ux-muted',`Worst scenery visibility ${timing.worstVisibility.toFixed(1)} ms · character/effect assembly ${timing.worstAssembly.toFixed(1)} ms · batch upload and draw submission ${timing.worstSubmission.toFixed(1)} ms.`));}
     const actionStats=telemetry.actions();if(actionStats.length){const details=element('details'),summary=element('summary','','Frame stability by action');details.append(summary,element('p','ba-ux-muted','Action groups overlap. Each row shows session samples since the last display change; intervals include browser scheduling, not just graphics. Worst values may come from different frames.'));for(const a of actionStats)details.append(element('p','ba-ux-muted',a.label+' · '+a.frames+' frames · '+a.longFrames+' long · worst '+a.worst.toFixed(1)+' ms · CPU '+a.cpu.toFixed(1)+' · assembly '+a.assembly.toFixed(1)+' · submit '+a.submission.toFixed(1)+' · simulation '+a.simulation.toFixed(1)+' · backlog '+a.debt.toFixed(1)+' ms · max '+a.draws+' draws · '+(a.uploads/1024).toFixed(1)+' KiB upload · '+a.growth+' buffer/scratch growth'));display.append(details);}
@@ -210,23 +211,23 @@ export function renderSession(ctx){
       if(!blocking()){skills.tick(dt,encounter.guardianRatio(),motion.actionKind());const phase=skills.phase();if(phase!==lastAnnouncedPhase){if(lastAnnouncedPhase>0){arenaCue.show(phase===2?'Awakened Guardian':'Celestial Ascension',t,2.0,2);}lastAnnouncedPhase=phase;}announcements.update(phase,dt);}
       if(encounter.phase()==='defeat'){motion.resetActions();skills.resetTransient();input?.release();requestDefeatReview();}
       presentation.end(t,motion.gaitView());return !blocking()&&canUse();
-    },()=>performance.now()-simStart<4);}else if(encounter.view().phase==='defeat'&&!document.hidden&&!latest?.encounter?.paused){
+    },()=>performance.now()-simStart<4);}else if(encounter.phase()==='defeat'&&!document.hidden&&!latest?.encounter?.paused){
       t+=dt;if(!defeatHandoff.view(t).attempted)requestDefeatReview();
-    }else if(encounter.view().phase==='victory'&&!document.hidden&&!latest?.encounter?.paused&&!failed&&!graphicsLost){
+    }else if(encounter.phase()==='victory'&&!document.hidden&&!latest?.encounter?.paused&&!failed&&!graphicsLost){
       t+=dt;
       if((reducedMotion||t-victoryTime>.9)&&overlay.hidden&&!finishHandoff.view(t).attempted){requestVictory();}
     }
     if(active){pendingSimulation+=performance.now()-simStart;pendingGap=Math.max(pendingGap,elapsed*1000);}
-    const v=encounter.view(),victory=v.phase==='victory',live=!blocking()&&canUse();
-    const renderNeeded=scene&&!failed&&!graphicsLost&&!document.hidden&&framePacing.shouldRender(now,{active:live,cameraOpen,victory});
-    const hudState=v.phase+'|'+live+'|'+cameraOpen+'|'+failed+'|'+graphicsLost+'|'+Boolean(latest?.encounter?.paused),hudNeeded=!document.hidden&&(hudState!==lastHudState||(live||victory||v.phase==='defeat')&&now-lastHud>=1000/10-1);
-    const snapshot=renderNeeded||hudNeeded?{encounter:v,motion:motion.view(),skills:skills.view()}:null;
+    const phase=encounter.phase(),victory=phase==='victory',live=!blocking()&&canUse();
+    const renderNeeded=scene&&!failed&&!graphicsLost&&!document.hidden&&framePacing.shouldRender(now,{active:live,cameraOpen,victory})&&(!live&&!cameraOpen&&!victory||gameDisplay.due());
+    const hudState=phase+'|'+live+'|'+cameraOpen+'|'+failed+'|'+graphicsLost+'|'+Boolean(latest?.encounter?.paused),hudNeeded=!document.hidden&&(hudState!==lastHudState||(live||victory||phase==='defeat')&&now-lastHud>=1000/10-1);
+    const snapshot=renderNeeded||hudNeeded?{encounter:encounter.view(),motion:motion.view(),skills:skills.view()}:null;
     if(active){pendingDiscard+=simulation.discarded()*1000;pendingDebt=Math.max(pendingDebt,Math.max(0,simulation.debt()-1/60)*1000);}
     if(renderNeeded){
       try{const interval=lastRenderedAt===null?0:(now-lastRenderedAt)/1000,start=performance.now();
         if(!live)presentation.snap(t,motion.gaitView());
         const visual=live?presentation.sample(simulation.alpha()):{player,boss,t},presentationDt=lastPresentationAt===null?0:Math.min(.1,Math.max(0,(now-lastPresentationAt)/1000));lastPresentationAt=now;
-        scene.render({...snapshot.motion,...snapshot.skills,...visual,presentationDt,camera:camera.view(),reducedMotion,victory:victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},v);
+        scene.render({...snapshot.motion,...snapshot.skills,...visual,presentationDt,camera:camera.view(),reducedMotion,victory:victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0},snapshot.encounter);
         lastRenderCost=Math.max(0,(performance.now()-start)/1000);
         if(live){const actionMask=frameActionMask(snapshot.motion,snapshot.skills);if(interval>0){telemetry.record(interval*1000,lastRenderCost*1000,pendingDiscard,pendingSimulation,pendingHud,pendingGap,pendingDebt,scene.performance(),(previousActionMask|actionMask)&~1||1);}previousActionMask=actionMask;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;lastRenderedAt=now;
          if(now-lastDiagnostics>=1000){const timing=telemetry.view(),stats=scene.performance();if(timing&&stats){lastDiagnostics=now;reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics:{fps:Math.min(500,timing.fps),frameIntervalP50Ms:timing.p50,frameIntervalP95Ms:timing.p95,worstFrameIntervalMs:timing.max,longFrameCount:timing.longFrames,cpuSubmissionMs:stats.submissionMs,gpuElapsedMs:stats.gpuMs,canvasWidth:stats.width,canvasHeight:stats.height,reportedGpuBytes:Math.max(0,stats.instanceBytes+stats.meshBytes+stats.materialBytes+(stats.shieldMeshBytes??0)+(stats.compositeGeometryBytes??0)+(stats.compositePaletteBytes??0))}});}}

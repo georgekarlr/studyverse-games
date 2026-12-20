@@ -1,3 +1,4 @@
+import {display} from '../platform-display.js';
 import {attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
 import {fail,checkGraphics,safeArenaMessage} from '../arena-errors.js';
 import {createArenaCamera,projectLabel} from './camera.js';
@@ -161,19 +162,20 @@ function backend(gl,assets,staticCommands,layout){
 }
 export async function createGpuScene({canvas,labels,layout,assets,signal,onAvailability,camera,quality}){
  camera=camera||createArenaCamera();quality=quality||createGraphicsQuality();
- let gl;try{gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true,powerPreference:'high-performance'});}catch{}if(!gl){reportGraphicsDiagnostic({code:'capability_unsupported',stage:'init',severity:'error',rendererKind:'webgl2',rendererSupport:'unsupported'});fail('webgl');}
+ let gl;try{gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:false,powerPreference:'high-performance'});}catch{}if(!gl){reportGraphicsDiagnostic({code:'capability_unsupported',stage:'init',severity:'error',rendererKind:'webgl2',rendererSupport:'unsupported'});fail('webgl');}
  if(gl.isContextLost())fail('context');if(signal.aborted)fail('cancelled');
  const viewportLimits=gl.getParameter(gl.MAX_VIEWPORT_DIMS),renderLimit=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),limits={width:Math.min(viewportLimits[0],renderLimit),height:Math.min(viewportLimits[1],renderLimit)};
  let staticCommands=createTemple(layout);const nodes=new Map(),coreLabelKey=Symbol('core-label'),startLabelKey=Symbol('start-label'),towerLabelKey=Symbol('tower-label'),crystalPresentation=createCrystalPresentation(assets.meshes),presentation=createAssetPresentation(assets.meshes);let engine=null,closed=false,reported=false,unavailable=false,lastReport=-Infinity;
  engine=backend(gl,assets,staticCommands,layout);const viewport=createCrystalViewport(canvas),seenLabels=new Set();
  reportGraphicsDiagnostic({code:'unknown_error',stage:'init',severity:'info',rendererKind:'webgl2',rendererSupport:'supported'});
+ display.attach(canvas,gl,true);
  const recovery=attachContextLossHandler(canvas,{
   onLost(){if(closed)return;quality.resetClock();engine?.dispose(true);engine=null;unavailable=true;for(const n of nodes.values())n.hidden=true;onAvailability(false,'3D graphics interrupted. Waiting for WebGL 2 to recover.');},
   onRebuildResources(){if(!closed&&!signal.aborted)engine=backend(gl,assets,staticCommands,layout);},
   onRestored(){if(closed||signal.aborted)return;quality.resetClock();reported=false;lastReport=-Infinity;unavailable=false;onAvailability(true,'3D graphics restored.');},
   onRestoreFailed(error){if(closed)return;unavailable=true;onAvailability(false,safeArenaMessage(error,'render')+' Return to Study Standard.');}
  });
- const cancelRecovery=()=>{viewport.dispose();recovery.dispose();};signal.addEventListener('abort',cancelRecovery,{once:true});
+ const cancelRecovery=()=>{display.dispose();viewport.dispose();recovery.dispose();};signal.addEventListener('abort',cancelRecovery,{once:true});
  function updateLabels(view,visuals,camera,w,h){
   const seen=seenLabels;seen.clear();
   function label(id,text,point,tone){
@@ -194,16 +196,24 @@ export async function createGpuScene({canvas,labels,layout,assets,signal,onAvail
   label(towerLabelKey,'FIREBALL TOWER',{x:view.hazards.tower.x,y:2.75,z:view.hazards.tower.z},'core');
   for(const [id,n] of nodes)if(!seen.has(id)){n.remove();nodes.delete(id);}
  }
+ const shadowLevels={off:0,low:512,medium:1024,high:1536};
+ function frameQuality(){
+   const base=quality.config(),level=display.shadow;
+   // Local geometry and pixel budgets remain upper bounds.
+   return {...base,scale:base.scale*display.scale,
+     shadow:level?shadowLevels[level]:base.shadow,
+     shadowEvery:level?(level==='low'?2:1):base.shadowEvery};
+ }
  function draw(view){
   if(closed||unavailable||!engine||gl.isContextLost())return;
   try{
    if(view.layout!==layout){layout=view.layout;staticCommands=createTemple(layout);engine.updateLayout(staticCommands,layout);crystalPresentation.clear();}
-   const now=performance.now(),config=quality.config(),{width:w,height:h,dpr}=viewport.read();
-   const {w:bw,h:bh}=renderSize(w,h,dpr,limits);if(canvas.width!==bw)canvas.width=bw;if(canvas.height!==bh)canvas.height=bh;
-   const cameraFrame=camera.frame(view,w,h),visuals=crystalPresentation.frame(view,cameraFrame.reduced);const report={...engine.draw(cameraFrame,presentation.frame(view,cameraFrame.reduced,visuals),config),backlogMs:view.presentation?.backlogMs??0,discardedMs:view.presentation?.discardedMs??0};quality.sample(now,view.phase==='playing'&&!view.paused&&!document.hidden,report);if(!reported||now-lastReport>=1000){checkGraphics(gl,'frame');reported=true;}
+   const now=performance.now(),config=frameQuality(),{width:w,height:h,dpr}=viewport.read();
+   const {w:bw,h:bh}=renderSize(w,h,dpr,limits,config.scale);if(canvas.width!==bw)canvas.width=bw;if(canvas.height!==bh)canvas.height=bh;
+   const cameraFrame=camera.frame(view,w,h),visuals=crystalPresentation.frame(view,cameraFrame.reduced);const report={...engine.draw(cameraFrame,presentation.frame(view,cameraFrame.reduced,visuals),config),backlogMs:view.presentation?.backlogMs??0,discardedMs:view.presentation?.discardedMs??0};display.finish();report.residentBytes+=display.bytes;quality.sample(now,view.phase==='playing'&&!view.paused&&!document.hidden,report);if(!reported||now-lastReport>=1000){checkGraphics(gl,'frame');reported=true;}
    if(now-lastReport>=1000){lastReport=now;const s=quality.view().stats,metrics={reportedGpuBytes:Math.max(0,report.residentBytes),canvasWidth:report.width,canvasHeight:report.height,cpuSubmissionMs:report.cpuMs,gpuElapsedMs:report.gpuMs};const frameMs=s?.frameMs;if(Number.isFinite(frameMs)&&frameMs>0&&!view.paused&&!document.hidden){metrics.fps=Math.min(240,1000/frameMs);metrics.frameIntervalP50Ms=s.p50;metrics.frameIntervalP95Ms=s.p95;metrics.worstFrameIntervalMs=s.worst;metrics.longFrameCount=s.longFrames;}reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics});}
    updateLabels(view,visuals,cameraFrame,w,h);
   }catch(error){if(gl.isContextLost())return;unavailable=true;quality.resetClock();engine?.dispose();engine=null;for(const n of nodes.values())n.hidden=true;onAvailability(false,safeArenaMessage(error,'render')+' Return to Study Standard.');}
  }
- return {draw,pick(x,y){let best=null,d=36;for(const [id,n] of nodes){if(n.hidden||id===startLabelKey||id===towerLabelKey)continue;const r=n.getBoundingClientRect(),a=Math.hypot(x-r.left-r.width/2,y-r.top-r.height/2);if(a<d){d=a;best=id===coreLabelKey?{kind:'energy',id:'central'}:String(id).startsWith('holder:')?{kind:'holder',id:String(id).slice(7)}:{kind:'attack',id:String(id).slice(6)};}}return best;},dispose(){if(closed)return;closed=true;viewport.dispose();signal.removeEventListener('abort',cancelRecovery);recovery.dispose();engine?.dispose(gl.isContextLost());engine=null;labels.replaceChildren();nodes.clear();crystalPresentation.clear();}};
+ return {draw,pick(x,y){let best=null,d=36;for(const [id,n] of nodes){if(n.hidden||id===startLabelKey||id===towerLabelKey)continue;const r=n.getBoundingClientRect(),a=Math.hypot(x-r.left-r.width/2,y-r.top-r.height/2);if(a<d){d=a;best=id===coreLabelKey?{kind:'energy',id:'central'}:String(id).startsWith('holder:')?{kind:'holder',id:String(id).slice(7)}:{kind:'attack',id:String(id).slice(6)};}}return best;},dispose(){if(closed)return;closed=true;display.dispose();viewport.dispose();signal.removeEventListener('abort',cancelRecovery);recovery.dispose();engine?.dispose(gl.isContextLost());engine=null;labels.replaceChildren();nodes.clear();crystalPresentation.clear();}};
 }

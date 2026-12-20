@@ -41,10 +41,24 @@ let targetId=null,targetDistances=new Map();
 let held=null,frame=null,frameCount=0;
 const keyOf=(x,y)=>x+','+y;
 const activeOptions=()=>options.slice(page*pageSize,(page+1)*pageSize);
-function atGate(x,y){return world.gates.findIndex(g=>g.x===x&&g.y===y);}
-function currentOption(){return activeOptions()[atGate(position.x,position.y)]||null;}
+const activeCount=()=>Math.max(0,Math.min(pageSize,options.length-page*pageSize));
+function atGate(x,y){
+ for(let i=0;i<world.gates.length;i++){
+  const gate=world.gates[i];
+  if(gate.x===x&&gate.y===y)return i;
+ }
+ return -1;
+}
+function currentOption(){
+ const index=atGate(position.x,position.y);
+ return index>=0&&index<activeCount()?options[page*pageSize+index]:null;
+}
 function gateNumber(i){return page*pageSize+i+1;}
-function targetIndex(){return activeOptions().findIndex(option=>option.id===targetId);}
+function targetIndex(){
+ const count=activeCount(),start=page*pageSize;
+ for(let i=0;i<count;i++)if(options[start+i].id===targetId)return i;
+ return -1;
+}
 function targetGate(){return world.gates[targetIndex()]||null;}
 // Navigation distance only; never read an answer key or judge correctness.
 function distanceField(grid,goal){
@@ -144,16 +158,13 @@ function arrowViewport(){
 }
 function renderProjectiles(){
  const a=arrows.current(),v=arrowViewport();
- if(!a||!v||!position){ui.projectile.hidden=true;return;}
+ if(!a||!v||!position){if(!ui.projectile.hidden)ui.projectile.hidden=true;return;}
  const x=v.pixelWidth/2+(a.x-position.x)*v.cell;
  const y=v.pixelHeight/2+(a.y-position.y)*v.cell;
- if(Math.abs(x)>9000||Math.abs(y)>9000){ui.projectile.hidden=true;return;}
- ui.projectile.hidden=false;
- const size=Math.max(30,Math.min(58,v.cell*0.78));
- const left=x.toFixed(2)+'px',top=y.toFixed(2)+'px',width=size.toFixed(2)+'px';
- const transform='translate(-50%, -50%) rotate('+a.rotation+'deg)';
- if(ui.projectile.style.left!==left)ui.projectile.style.left=left;
- if(ui.projectile.style.top!==top)ui.projectile.style.top=top;
+ if(Math.abs(x)>9000||Math.abs(y)>9000){if(!ui.projectile.hidden)ui.projectile.hidden=true;return;}
+ if(ui.projectile.hidden)ui.projectile.hidden=false;
+ const size=Math.max(30,Math.min(58,v.cell*0.78)),width=size.toFixed(2)+'px';
+ const transform='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0) translate(-50%, -50%) rotate('+a.rotation+'deg)';
  if(ui.projectile.style.width!==width)ui.projectile.style.width=width;
  if(ui.projectile.style.transform!==transform)ui.projectile.style.transform=transform;
 }
@@ -304,7 +315,7 @@ function tileView(x,y,includePlayer=true){
  if(includePlayer&&x===position.x&&y===position.y)return ['player','P'];
  if(kind==='#')return [world.grid[y+1]?.[x]==='#'?'stone':'wall',''];
  const index=atGate(x,y);
- if(index>=0&&index<activeOptions().length)return [index===targetIndex()?'target':'gate',String(gateNumber(index))];
+ if(index>=0&&index<activeCount())return [index===targetIndex()?'target':'gate',String(gateNumber(index))];
  if(kind==='S')return ['start','S'];
  return ['floor',''];
 }
@@ -336,7 +347,7 @@ function paintMap(){
   const line=[];
   for(let x=0;x<world.size;x++){
    const gate=atGate(x,y);
-   if(!explored.has(keyOf(x,y))){line.push(gate>=0&&gate<activeOptions().length?String(gateNumber(gate)).padEnd(2,' '):'? ');continue;}
+   if(!explored.has(keyOf(x,y))){line.push(gate>=0&&gate<activeCount()?String(gateNumber(gate)).padEnd(2,' '):'? ');continue;}
    const [name,label]=tileView(x,y);line.push(label?label.padEnd(2,' '):name==='wall'||name==='stone'?'# ':'. ');
   }
   lines.push(line.join(''));
@@ -351,7 +362,7 @@ function paintControls(){
  updateText(ui.confirm,choice?'Enter gate '+gateNumber(atGate(position.x,position.y)):'Reach a gate');
  setDisabled(ui.info,phase!=='playing'||!!overlay);setDisabled(ui.map,phase!=='playing'||!!overlay);
  setDisabled(ui.exit,phase==='submitting'||phase==='exiting'||phase==='exited'||!!overlay);
- updateText(ui.progress,'Moves '+moves+' | '+(targetIndex()>=0?'Target '+gateNumber(targetIndex()):'Gates '+(page*pageSize+1)+'-'+(page*pageSize+activeOptions().length)));
+ updateText(ui.progress,'Moves '+moves+' | '+(targetIndex()>=0?'Target '+gateNumber(targetIndex()):'Gates '+(page*pageSize+1)+'-'+(page*pageSize+activeCount())));
 }
 function draw(){paintMaze();paintOptions();paintControls();paintMap();}
 function stopHold(){

@@ -86,7 +86,7 @@ h2{margin:0;color:#99f6e4;font-size:clamp(16px,4.5vw,23px);line-height:1.2}
 
 /* Independent decorative sprite above the field, beneath the HUD and dialogs. */
 .projectile-layer{position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none}
-.flying-arrow{position:absolute;width:44px;height:14px;pointer-events:none;transform-origin:center;filter:drop-shadow(0 2px 2px #07131c)}
+.flying-arrow{position:absolute;left:0;top:0;width:44px;height:14px;pointer-events:none;transform-origin:center;filter:drop-shadow(0 2px 2px #07131c)}
 .arrow-shaft{position:absolute;left:8%;right:14%;top:6px;height:3px;background-color:#f5d69b;border-radius:2px;box-shadow:0 0 3px #241b10}
 .arrow-head{position:absolute;right:0;top:2px;width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:10px solid #f8fafc}
 .arrow-feathers{position:absolute;left:0;top:2px;width:12px;height:10px;background-color:#e6a54f;border:1px solid #ffdb92;border-radius:2px;transform:rotate(-15deg)}

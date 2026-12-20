@@ -6,10 +6,9 @@ export function createParkingLot({bays,lot,car,traffic,scroller,onChange,onAssis
   let track=null,vehicle=null,options=[],buttons=[],locked=true,paused=false;
   let waypoints=[],assistedIndex=-1,raf=0,previousFrame=0,previousReport=0,lastGuide='',lastReady=false;
   let movingCars=[],trafficNodes=[];
-  const input=new Map([
-    ['forward',false],['reverse',false],['left',false],['right',false],['brake',false]
-  ]);
-  const clearInput=()=>{for(const key of input.keys())input.set(key,false);};
+  const input={forward:false,reverse:false,left:false,right:false,brake:false};
+  const commands=Object.keys(input);
+  const clearInput=()=>{for(const key of commands)input[key]=false;};
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   function snapshot(){
     const parking=track&&vehicle?parkingStatus(vehicle,track):{index:-1,ready:false,reason:'Start a drive to begin.'};
@@ -31,23 +30,25 @@ export function createParkingLot({bays,lot,car,traffic,scroller,onChange,onAssis
       clamp(height/2-vehicle.y*scale,height-worldHeight,0);
     lot.style.transform='translate3d('+offsetX.toFixed(1)+'px,'+offsetY.toFixed(1)+'px,0) scale('+scale.toFixed(4)+')';
   }
+  let highlighted=-1;
+  function placeCar(node,pose,heading){
+    const transform='translate3d('+pose.x.toFixed(2)+'px,'+pose.y.toFixed(2)+'px,0) translate(-50%,-50%) rotate('+heading+'deg)';
+    if(node.style.transform!==transform)node.style.transform=transform;
+  }
   function render(now=0){
     if(!track||!vehicle)return;
-    car.style.left=(vehicle.x/track.width*100)+'%';
-    car.style.setProperty('--vehicle-y',(vehicle.y/TRACK_HEIGHT*100)+'%');
-    car.style.transform='translate(-50%,-50%) rotate('+vehicle.heading.toFixed(1)+'deg)';
-    movingCars.forEach((npc,index)=>{
-      const node=trafficNodes.at(index);
-      node.style.left=(npc.x/track.width*100)+'%';
-      node.style.setProperty('--vehicle-y',(npc.y/TRACK_HEIGHT*100)+'%');
-      node.style.transform='translate(-50%,-50%) rotate('+(npc.direction>0?90:-90)+'deg)';
-    });
     positionCamera();
+    placeCar(car,vehicle,vehicle.heading.toFixed(1));
+    for(let i=0;i<movingCars.length;i++){
+      const npc=movingCars[i];
+      placeCar(trafficNodes[i],npc,npc.direction>0?90:-90);
+    }
     const parking=parkingStatus(vehicle,track);
-    buttons.forEach((button,index)=>{
-      button.classList.toggle('is-ready',parking.index===index&&parking.ready);
-      button.classList.toggle('is-near',parking.index===index&&!parking.ready);
-    });
+    if(highlighted!==parking.index||lastReady!==parking.ready){
+      buttons[highlighted]?.classList.remove('is-ready','is-near');
+      highlighted=parking.index;
+      buttons[highlighted]?.classList.add(parking.ready?'is-ready':'is-near');
+    }
     const guide=waypoints.length?'Driving to Bay '+(assistedIndex+1)+'. Press an arrow to take control.':parking.reason;
     if(guide!==lastGuide||parking.ready!==lastReady||now-previousReport>125){
       lastGuide=guide;lastReady=parking.ready;previousReport=now;
@@ -64,10 +65,7 @@ export function createParkingLot({bays,lot,car,traffic,scroller,onChange,onAssis
       const next=driveAssisted(vehicle,waypoints,dt);
       vehicle=next.car;waypoints=next.waypoints;
       if(!waypoints.length)assistedIndex=-1;
-    }else vehicle=stepDriving(vehicle,{
-      forward:input.get('forward'),reverse:input.get('reverse'),left:input.get('left'),
-      right:input.get('right'),brake:input.get('brake')
-    },dt,track);
+    }else vehicle=stepDriving(vehicle,input,dt,track);
     if(hitTraffic(vehicle,movingCars)){
       vehicle=startingCar(track);
       clearInput();waypoints=[];assistedIndex=-1;
@@ -106,6 +104,7 @@ export function createParkingLot({bays,lot,car,traffic,scroller,onChange,onAssis
       button.addEventListener('click',()=>assistTo(index));
       return button;
     });
+    highlighted=-1;
     bays.replaceChildren(...buttons);
     locked=false;
     lastGuide='';previousReport=0;lastReady=false;assistedIndex=-1;
@@ -122,9 +121,9 @@ export function createParkingLot({bays,lot,car,traffic,scroller,onChange,onAssis
     return true;
   }
   function setDrive(key,held){
-    if(!input.has(key))return;
-    if(locked||paused){input.set(key,false);return;}
-    input.set(key,Boolean(held));
+    if(!Object.hasOwn(input,key))return;
+    if(locked||paused){input[key]=false;return;}
+    input[key]=Boolean(held);
     if(held&&waypoints.length){waypoints=[];assistedIndex=-1;}
     render();
   }

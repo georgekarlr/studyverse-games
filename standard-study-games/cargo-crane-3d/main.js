@@ -1,3 +1,4 @@
+import {display} from './platform-display.js';
 import * as startup from './startup-errors.js';
 // Supported Study Item Type: matching
 import * as operatorModule1 from './studyverse-session.js';
@@ -22,20 +23,25 @@ async function start(){
   let graphicsReady=false,started=false,failed=false;const field=$('.cc-field'),scene=createCargoScene($('.world-3d'),(ready,message)=>{graphicsReady=ready;stopHold();lastTime=null;if(!ready)announce(message,'Graphics paused');else announce('Graphics ready. Continue operating.');if(started&&ready)paint();}),dialog=$('.cc-dialog'),body=$('.cc-dialog-body');
   const progress=$('.cc-progress'),status=$('.cc-status'),grab=$('[data-ui="grab"]'),send=$('[data-ui="submit"]');
   const make=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+  const driveButtons=root.querySelectorAll('[data-move],[data-ui="reset"]');
   function announce(message,brief=''){if(!message)return;setText(status,message);const notice=$('.cc-notice');setText(notice,brief);notice.hidden=!brief;}
+  const meter=$('#delivery-meter'),loadLabel=$('#cc-load'),targetLabel=$('#cc-target'),alignmentLabel=$('#cc-alignment-text'),alignmentNode=$('#cc-alignment');
   function paint(dt=0){
     if(failed)return false;
     const pairs=currentPairs(run);
     let rendered=false;
     try{if(graphicsReady)rendered=scene({yard,run,target,pairs,cell:tile,dt})===true;}catch(error){failed=true;graphicsReady=false;stopHold();scene.dispose();const message=startup.reportFailure(error,'render','supported');startup.showStartupFailure(root,message);announce(message,'Unable to render yard');return false;}
-    setText(progress,'Delivered '+pairs.length+'/'+yard.cargo.length);setMeter($('#delivery-meter'),pairs.length,yard.cargo.length);
+    setText(progress,'Delivered '+pairs.length+'/'+yard.cargo.length);setMeter(meter,pairs.length,yard.cargo.length);
     setText(grab,run.holding===null?'Lift cargo':'Lower cargo');
     const alignment=cargoAlignment(run),aligned=alignment.ready;
     const cargo=yard.cargo.find(c=>c.id===run.holding),destination=yard.bays.find(b=>b.id===target);
-    setText($('#cc-load'),cargo?'C'+cargo.number:'Empty');setText($('#cc-target'),destination?'B'+destination.number:'—');
-    setText($('#cc-alignment-text'),run.submitted?'Submitted':aligned?(cargo?'Lower ready':'Lift ready'):(alignment.occupied?'Bay occupied':cargo?'Align with bay':'Align with cargo'));setTone($('#cc-alignment'),aligned?'ready':alignment.occupied?'attention':'neutral');
-    grab.disabled=run.submitted||!graphicsReady;grab.classList.toggle('cc-ready',aligned);send.disabled=!graphicsReady||run.submitted||run.holding!==null||pairs.length!==yard.cargo.length;
-    root.querySelectorAll('[data-move],[data-ui="reset"]').forEach(n=>n.disabled=run.submitted||!graphicsReady);
+    setText(loadLabel,cargo?'C'+cargo.number:'Empty');setText(targetLabel,destination?'B'+destination.number:'—');
+    setText(alignmentLabel,run.submitted?'Submitted':aligned?(cargo?'Lower ready':'Lift ready'):(alignment.occupied?'Bay occupied':cargo?'Align with bay':'Align with cargo'));setTone(alignmentNode,aligned?'ready':alignment.occupied?'attention':'neutral');
+    const disabled=run.submitted||!graphicsReady,blockSend=disabled||run.holding!==null||pairs.length!==yard.cargo.length;
+    if(grab.disabled!==disabled)grab.disabled=disabled;
+    grab.classList.toggle('cc-ready',aligned);
+    if(send.disabled!==blockSend)send.disabled=blockSend;
+    for(const button of driveButtons)if(button.disabled!==disabled)button.disabled=disabled;
     return rendered;
   }
   function fit(){
@@ -125,16 +131,20 @@ async function start(){
   window.addEventListener('blur',stopHold);window.addEventListener('pagehide',pageHide);document.addEventListener('visibilitychange',stopHold);
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(fit):null;
   if(observer)observer.observe(field);else window.addEventListener('resize',fit);
+  let pendingVisual=0;
   function animate(now){
     if(!root.isConnected){stopHold();scene.dispose();observer?.disconnect();window.removeEventListener('resize',fit);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',stopHold);window.removeEventListener('pagehide',pageHide);for(const type of ['pointerup','pointercancel'])window.removeEventListener(type,releasePointer);document.removeEventListener('visibilitychange',stopHold);return;}
     const dt=lastTime===null?0:Math.min(.05,(now-lastTime)/1000);lastTime=now;
     if(playable()){
-      const vectors=[...Array.from(heldKeys,k=>keys[k]),...pointers.values()];
-      const dx=Math.sign(vectors.reduce((n,v)=>n+v[0],0)),dy=Math.sign(vectors.reduce((n,v)=>n+v[1],0));
+      let horizontal=0,vertical=0;
+      for(const k of heldKeys){horizontal+=keys[k][0];vertical+=keys[k][1];}
+      for(const direction of pointers.values()){horizontal+=direction[0];vertical+=direction[1];}
+      const dx=Math.sign(horizontal),dy=Math.sign(vertical);
       const msg=brakePointers.size?(brakeCrane(run),null):advanceCrane(run,dx,dy,dt);
       if(msg){stopHold();scene.resetMotion();announce(msg,'Back to START');}if(tickTraffic(run,dt)){stopHold();scene.resetMotion();announce('Forklift crossing! Cargo returned to its pickup point.','Back to START');}
-      paint(dt);
-    }
+      pendingVisual=Math.min(.1,pendingVisual+dt);
+      if(display.due()){paint(pendingVisual);pendingVisual=0;}
+    }else pendingVisual=0;
     if(!run.submitted&&!failed)requestAnimationFrame(animate);
   }
   paint();if(!await scene.prepare())return;

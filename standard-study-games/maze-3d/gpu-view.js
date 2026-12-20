@@ -1,3 +1,4 @@
+import {display} from './platform-display.js';
 // Standalone WebGL2 renderer. The original Canvas2D canvas is retained as an overlay/fallback.
 // World axes: x east, y south, z up. No SDK or gameplay state enters this module.
 import {createStudyAssetSource} from './study-assets.js';
@@ -163,22 +164,22 @@ export function createGpuView(overlay){
  function hide(){if(canvas)canvas.style.display='none';}
  function lost(e){e.preventDefault();backend?.dispose(true);backend=null;hide();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
  function restored(){if(closed||failed||!gl)return;try{backend=makeBackend(gl);reported=false;}catch{fail();}}
- function fail(){if(failed)return;failed=true;assets.dispose();backend?.dispose(Boolean(gl?.isContextLost?.()));backend=null;hide();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
+ function fail(){if(failed)return;failed=true;display.dispose();assets.dispose();backend?.dispose(Boolean(gl?.isContextLost?.()));backend=null;hide();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
  try{
   if(!overlay.parentNode)throw Error('Missing graphics surface.');
   canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');
   Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',display:'none',pointerEvents:'none'});
   // Insert below the original canvas; it remains the label layer and software fallback.
   overlay.parentNode.insertBefore(canvas,overlay);
-  gl=canvas.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'});
+  gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,powerPreference:'high-performance'});
   if(!gl||typeof gl.drawArraysInstanced!=='function')throw Error('WebGL2 unavailable.');
-  backend=makeBackend(gl);canvas.addEventListener('webglcontextlost',lost);canvas.addEventListener('webglcontextrestored',restored);
- }catch{failed=true;backend?.dispose();backend=null;remove();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
+  backend=makeBackend(gl);display.attach(overlay,gl);canvas.addEventListener('webglcontextlost',lost);canvas.addEventListener('webglcontextrestored',restored);
+ }catch{failed=true;display.dispose();backend?.dispose();backend=null;remove();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
  function begin(matrix,background){
-  if(closed)return false;settings=graphics.frame();if(failed||!backend||gl.isContextLost()){hide();graphics.publish({renderer:'Canvas2D'});return false;}
+  if(closed)return false;settings=graphics.frame(display.scale,display.managed);if(failed||!backend||gl.isContextLost()){hide();graphics.publish({renderer:'Canvas2D'});return false;}
   try{const w=Math.max(1,Math.round(overlay.width*settings.scale)),h=Math.max(1,Math.round(overlay.height*settings.scale));if(!overlay.width||!overlay.height)return false;if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;assets.request();backend.syncAssets(assets.view());backend.begin(matrix,background,settings);canvas.style.display='block';return true;}catch{fail();return false;}
  }
- return {begin,quality:()=>settings,motion:t=>assets.motion(t),box(...a){backend?.box(...a);},polygon(...a){backend?.polygon(...a);},end(){if(!backend||gl.isContextLost()){hide();return false;}try{const stats=backend.end();if(gl.isContextLost()){hide();return false;}if(!reported){reported=true;if(gl.getError()!==gl.NO_ERROR){fail();return false;}}graphics.publish({...stats,renderer:'WebGL 2',scale:settings.scale});return true;}catch{fail();return false;}},dispose(){if(closed)return;closed=true;graphics.dispose();assets.dispose();backend?.dispose(Boolean(gl?.isContextLost?.()));backend=null;remove();}};
+ return {begin,quality:()=>settings,motion:t=>assets.motion(t),box(...a){backend?.box(...a);},polygon(...a){backend?.polygon(...a);},end(){if(!backend||gl.isContextLost()){hide();return false;}try{const stats=backend.end();display.finish();if(gl.isContextLost()){hide();return false;}if(!reported){reported=true;if(gl.getError()!==gl.NO_ERROR){fail();return false;}}graphics.publish({...stats,renderer:'WebGL 2',scale:settings.scale});return true;}catch{fail();return false;}},dispose(){if(closed)return;closed=true;display.dispose();graphics.dispose();assets.dispose();backend?.dispose(Boolean(gl?.isContextLost?.()));backend=null;remove();}};
 }
 // Preserve the exact Canvas2D projection for world labels and directional inputs.
 export function orthographicMatrix(cx,cy,w,h,scale){

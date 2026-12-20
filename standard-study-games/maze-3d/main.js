@@ -1,3 +1,4 @@
+import {display} from './platform-display.js';
 import {createMazeScene} from './maze-scene.js';
 import {gameplayKey,nativeActivation,restoreGameFocus} from './keyboard-controls.js';
 // Maze Quest: renderer-only Multiple Choice module. Host owns checking and feedback.
@@ -46,10 +47,24 @@ let targetId=null,targetDistances=new Map();
 let held=null,frame=null,frameCount=0;
 const keyOf=(x,y)=>x+','+y;
 const activeOptions=()=>options.slice(page*pageSize,(page+1)*pageSize);
-function atGate(x,y){return world.gates.findIndex(g=>g.x===x&&g.y===y);}
-function currentOption(){return activeOptions()[atGate(position.x,position.y)]||null;}
+const activeCount=()=>Math.max(0,Math.min(pageSize,options.length-page*pageSize));
+function atGate(x,y){
+ for(let i=0;i<world.gates.length;i++){
+  const gate=world.gates[i];
+  if(gate.x===x&&gate.y===y)return i;
+ }
+ return -1;
+}
+function currentOption(){
+ const index=atGate(position.x,position.y);
+ return index>=0&&index<activeCount()?options[page*pageSize+index]:null;
+}
 function gateNumber(i){return page*pageSize+i+1;}
-function targetIndex(){return activeOptions().findIndex(option=>option.id===targetId);}
+function targetIndex(){
+ const count=activeCount(),start=page*pageSize;
+ for(let i=0;i<count;i++)if(options[start+i].id===targetId)return i;
+ return -1;
+}
 function targetGate(){return world.gates[targetIndex()]||null;}
 // Navigation distance only; never read an answer key or judge correctness.
 function distanceField(grid,goal){
@@ -156,12 +171,14 @@ function projectileHit(swept=false){
  // Retain the protected START and answer gates from the previous version.
  return world.grid[position.y]?.[position.x]==='.'&&arrows.hit(position,swept);
 }
+let pendingVisualMs=0;
 function tickHazards(dt){
  const v=arrowViewport();
  if(!v||!canMove()||document.hidden)return;
  arrows.step(dt,position,v);
  if(projectileHit(true)){resetPlayer('Arrow hit — back to START. Moves reset to 0.');return;}
- renderProjectiles(dt);
+ pendingVisualMs=Math.min(100,pendingVisualMs+dt);
+ if(display.due()){renderProjectiles(pendingVisualMs);pendingVisualMs=0;}
 }
 function hazardAnimation(stamp){
  hazardFrame=null;
@@ -185,6 +202,7 @@ function scheduleHazards(){
 }
 function startHazards(){scheduleHazards();}
 function stopHazards(){
+ pendingVisualMs=0;
  if(hazardFrame!==null){window.cancelAnimationFrame(hazardFrame);hazardFrame=null;}
  hazardLast=null;
 }
@@ -280,7 +298,7 @@ function tileView(x,y,includePlayer=true){
  if(includePlayer&&x===position.x&&y===position.y)return ['player','P'];
  if(kind==='#')return [world.grid[y+1]?.[x]==='#'?'stone':'wall',''];
  const index=atGate(x,y);
- if(index>=0&&index<activeOptions().length)return [index===targetIndex()?'target':'gate',String(gateNumber(index))];
+ if(index>=0&&index<activeCount())return [index===targetIndex()?'target':'gate',String(gateNumber(index))];
  if(kind==='S')return ['start','S'];
  return ['floor',''];
 }
@@ -305,7 +323,7 @@ function paintMap(){
   const line=[];
   for(let x=0;x<world.size;x++){
    const gate=atGate(x,y);
-   if(!explored.has(keyOf(x,y))){line.push(gate>=0&&gate<activeOptions().length?String(gateNumber(gate)).padEnd(2,' '):'? ');continue;}
+   if(!explored.has(keyOf(x,y))){line.push(gate>=0&&gate<activeCount()?String(gateNumber(gate)).padEnd(2,' '):'? ');continue;}
    const [name,label]=tileView(x,y);line.push(label?label.padEnd(2,' '):name==='wall'||name==='stone'?'# ':'. ');
   }
   lines.push(line.join(''));
@@ -320,7 +338,7 @@ function paintControls(){
  updateText(ui.confirm,choice?'Enter gate '+gateNumber(atGate(position.x,position.y)):'Reach a gate');
  setDisabled(ui.info,phase!=='playing'||!!overlay);setDisabled(ui.map,phase!=='playing'||!!overlay);
  setDisabled(ui.exit,phase==='submitting'||phase==='exiting'||phase==='exited'||!!overlay);
- updateText(ui.progress,'Moves '+moves+' · '+(targetIndex()>=0?'Gate '+gateNumber(targetIndex()):'Gates '+(page*pageSize+1)+'–'+(page*pageSize+activeOptions().length)));
+ updateText(ui.progress,'Moves '+moves+' · '+(targetIndex()>=0?'Gate '+gateNumber(targetIndex()):'Gates '+(page*pageSize+1)+'–'+(page*pageSize+activeCount())));
  const gate=targetGate(),at=atGate(position.x,position.y),direction=gate?bearing(gate):'',remaining=gate?targetDistances.get(keyOf(position.x,position.y)):null;
  const degrees={N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315};
  const needle=get('compass-needle');needle.style.transform='rotate('+(degrees[direction]??0)+'deg)';needle.style.opacity=gate&&direction!=='HERE'?'1':'.4';

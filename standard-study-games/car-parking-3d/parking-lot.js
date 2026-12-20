@@ -2,6 +2,7 @@
 // Rendering is separate from the simulation and StudyVerse answer contract.
 import {buildTrack,startingCar,stepDriving,parkingStatus,assistedRoute,driveAssisted} from './driving-physics.js';
 import {createTraffic,stepTraffic,hitTraffic} from './traffic-obstacles.js';
+import {display} from './platform-display.js';
 import {createScene3D} from './scene-3d.js';
 
 export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onCollision,onGraphics}){
@@ -9,8 +10,9 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
   const scene=createScene3D(canvas,(ready,message)=>{graphicsReady=ready;clearInput();if(!ready)stopFrame();else if(!paused&&!locked){render();startFrame();}if(graphicsReady===ready)onGraphics?.(ready,message);});
   let track=null,vehicle=null,options=[],buttons=[],movingCars=[],locked=true,paused=false,cameraMode='chase',visualDt=0,resetView=true,wheelPhase=0;
   let waypoints=[],assistedIndex=-1,raf=0,previousFrame=0,previousReport=0,lastGuide='',lastReady=false;
-  const input=new Map(['forward','reverse','left','right','brake'].map(command=>[command,false]));
-  const clearInput=()=>{for(const key of input.keys())input.set(key,false);};
+  const input={forward:false,reverse:false,left:false,right:false,brake:false};
+  const commands=Object.keys(input);
+  const clearInput=()=>{for(const key of commands)input[key]=false;};
   function snapshot(){
     const parking=track&&vehicle?parkingStatus(vehicle,track):{index:-1,ready:false,reason:'Start a drive to begin.'};
     return {car:vehicle,parking,assistedIndex,assisted:waypoints.length>0,locked,paused};
@@ -18,16 +20,22 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
   function render(now=0){
     if(!track||!vehicle)return;
     const parking=parkingStatus(vehicle,track);
-    const anchors=scene.draw(track,vehicle,movingCars,parking,{dt:visualDt,reset:resetView,mode:cameraMode,braking:input.get('brake'),steer:Number(input.get('right'))-Number(input.get('left')),wheelPhase});visualDt=0;resetView=false;
+    const anchors=scene.draw(track,vehicle,movingCars,parking,{dt:visualDt,reset:resetView,mode:cameraMode,braking:input.brake,steer:Number(input.right)-Number(input.left),wheelPhase});visualDt=0;resetView=false;
     const visible=[];
     buttons.forEach((button,index)=>{
       const point=anchors[index];
       const show=point&&!visible.some(p=>Math.abs(p.x-point.x)<45&&Math.abs(p.y-point.y)<45);
-      button.hidden=!show;
-      if(show){visible.push(point);button.style.left=point.x+'px';button.style.top=point.y+'px';}
+      if(button.hidden!==!show)button.hidden=!show;
+      if(show){
+        visible.push(point);
+        const left=point.x+'px',top=point.y+'px';
+        if(button.style.left!==left)button.style.left=left;
+        if(button.style.top!==top)button.style.top=top;
+      }
       button.classList.toggle('is-ready',parking.index===index&&parking.ready);
       button.classList.toggle('is-near',parking.index===index&&!parking.ready);
-      button.disabled=locked||paused||!graphicsReady;
+      const disabled=locked||paused||!graphicsReady;
+      if(button.disabled!==disabled)button.disabled=disabled;
     });
     const guide=waypoints.length?'Driving to Bay '+(assistedIndex+1)+'. Move the joystick to take control.':parking.reason;
     if(guide!==lastGuide||parking.ready!==lastReady||now-previousReport>125){
@@ -39,19 +47,20 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
     raf=0;
     if(locked||paused||!graphicsReady||!track||!vehicle)return;
     const dt=Math.min((now-(previousFrame||now))/1000,.05);
-    previousFrame=now;visualDt=Math.max(0,dt);
+    previousFrame=now;visualDt=Math.min(.1,visualDt+Math.max(0,dt));
     movingCars=stepTraffic(movingCars,dt,track);
     if(waypoints.length){
       const next=driveAssisted(vehicle,waypoints,dt);
       vehicle=next.car;waypoints=next.waypoints;if(!waypoints.length)assistedIndex=-1;
-    }else vehicle=stepDriving(vehicle,Object.fromEntries(input),dt,track);
+    }else vehicle=stepDriving(vehicle,input,dt,track);
     wheelPhase=(wheelPhase+vehicle.speed*dt/8)%(Math.PI*2);
     if(hitTraffic(vehicle,movingCars)){
       vehicle=startingCar(track);resetView=true;wheelPhase=0;clearInput();waypoints=[];assistedIndex=-1;onCollision?.();
     }
-    render(now);startFrame();
+    if(display.due())render(now);
+    startFrame();
   }
-  function stopFrame(){if(raf)cancelAnimationFrame(raf);raf=0;previousFrame=0;}
+  function stopFrame(){if(raf)cancelAnimationFrame(raf);raf=0;previousFrame=0;visualDt=0;}
   function startFrame(){if(!raf&&!locked&&!paused&&graphicsReady)raf=requestAnimationFrame(frame);}
   function mount(offeredOptions){
     lock();options=[...offeredOptions];track=buildTrack(options.length);vehicle=startingCar(track);resetView=true;wheelPhase=0;
@@ -72,9 +81,9 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
     onAssist(index+1);render();startFrame();return true;
   }
   function setDrive(key,held){
-    if(!input.has(key))return;
-    if(locked||paused||!graphicsReady){input.set(key,false);return;}
-    input.set(key,Boolean(held));
+    if(!Object.hasOwn(input,key))return;
+    if(locked||paused||!graphicsReady){input[key]=false;return;}
+    input[key]=Boolean(held);
     if(held&&waypoints.length){waypoints=[];assistedIndex=-1;}
     // The single animation loop renders the complete merged input state.
   }

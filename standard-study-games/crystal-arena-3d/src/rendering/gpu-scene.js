@@ -1,3 +1,4 @@
+import {display} from '../platform-display.js';
 import {attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
 import {fail,checkGraphics,safeArenaMessage} from '../arena-errors.js';
 import {createArenaCamera,projectLabel} from './camera.js';
@@ -7,8 +8,9 @@ import {PART_FLOATS,PART_TEXELS,VERTEX_FLOATS,paletteTextureLayout} from './comp
 import {createCrystalPresentation} from './crystal-visuals.js';
 import {lightMatrix} from './lighting.js';
 import {createGraphicsQuality} from './graphics-quality.js';
-import {meshRadii,sphere,unionBounds,frustum,chooseMesh,castsShadow} from './mesh-visibility.js';
+import {meshRadii,sphere,unionBounds,createFrustum,chooseMesh,castsShadow} from './mesh-visibility.js';
 import {createGpuTimer} from './gpu-timer.js';
+import {createCrystalViewport} from './viewport.js';
 const VS=`#version 300 es
 precision highp float;
 precision highp int;
@@ -53,6 +55,7 @@ void main(){vec3 N=normalize(n),L=normalize(vec3(-.48,.84,.34)),V=normalize(eye-
 const STRIDE=15;
 function backend(gl,assets,staticCommands,layout){
  const cleanup=new Map(),groups=new Map(),radii=meshRadii(assets.meshes),timer=createGpuTimer(gl);
+ const viewFrustum=createFrustum(),boundsScratch={},dynamic=new Map(),offscreen=new Map();let residentBaseBytes=0;
  let closed=false,frame=0,shadowSize=-1,shadowFrame=-Infinity,staticKey='',staticGroups=new Map(),uploadBytes=0,uploads=0,skips=0;
  function own(obj,del){if(!obj)fail('allocation');cleanup.set(obj,()=>del.call(gl,obj));return obj;}
  function release(obj){const fn=cleanup.get(obj);if(fn){fn();cleanup.delete(obj);}}
@@ -65,7 +68,8 @@ function backend(gl,assets,staticCommands,layout){
  const program=makeProgram(VS,FS),depthProgram=makeProgram(VS,`#version 300 es
  precision highp float;
  void main(){}`);checkGraphics(gl,'shader');
- const vp=gl.getUniformLocation(program,'vp'),eye=gl.getUniformLocation(program,'eye'),atlas=gl.getUniformLocation(program,'atlas'),lightVP=gl.getUniformLocation(program,'lightVP'),shadowUniform=gl.getUniformLocation(program,'shadowDepth'),shadowMode=gl.getUniformLocation(program,'shadowMode'),light=lightMatrix(layout.radius),depthVP=gl.getUniformLocation(depthProgram,'vp');
+ const vp=gl.getUniformLocation(program,'vp'),eye=gl.getUniformLocation(program,'eye'),atlas=gl.getUniformLocation(program,'atlas'),lightVP=gl.getUniformLocation(program,'lightVP'),shadowUniform=gl.getUniformLocation(program,'shadowDepth'),shadowMode=gl.getUniformLocation(program,'shadowMode'),depthVP=gl.getUniformLocation(depthProgram,'vp');
+ let light=lightMatrix(layout.radius);
  const poseUniform=gl.getUniformLocation(program,'poses'),depthPose=gl.getUniformLocation(depthProgram,'poses');if(poseUniform===null||depthPose===null||gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)<1)fail('allocation');
  const depth=own(gl.createTexture(),gl.deleteTexture),framebuffer=own(gl.createFramebuffer(),gl.deleteFramebuffer);
  function resizeShadow(size){
@@ -99,8 +103,8 @@ function backend(gl,assets,staticCommands,layout){
   const n=b.count*STRIDE,pn=b.count*b.m.slots*PART_FLOATS;pack(commands,b.scratch);
   for(let i=0;i<b.count;i++)samplePalette(b.m,commands[i],b.poseScratch,i*b.m.slots*PART_FLOATS);
   const changed=b.lastCount!==b.count,instanceChanged=changed||!same(b.data,b.scratch,n),poseChanged=changed||!same(b.palette,b.poseScratch,pn);
-  if(instanceChanged){gl.bindBuffer(gl.ARRAY_BUFFER,b.instances);gl.bufferSubData(gl.ARRAY_BUFFER,0,b.scratch,0,n);if(b.lastCount<0)checkGraphics(gl,'instance');[b.data,b.scratch]=[b.scratch,b.data];uploadBytes+=n*4;uploads++;}else skips++;
-  if(poseChanged){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,b.poseTexture);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,b.width,b.count,gl.RGBA,gl.FLOAT,b.poseScratch.subarray(0,pn));if(b.lastCount<0)checkGraphics(gl,'palette_upload');[b.palette,b.poseScratch]=[b.poseScratch,b.palette];uploadBytes+=pn*4;uploads++;}else skips++;
+  if(instanceChanged){gl.bindBuffer(gl.ARRAY_BUFFER,b.instances);gl.bufferSubData(gl.ARRAY_BUFFER,0,b.scratch,0,n);if(b.lastCount<0)checkGraphics(gl,'instance');const previous=b.data;b.data=b.scratch;b.scratch=previous;uploadBytes+=n*4;uploads++;}else skips++;
+  if(poseChanged){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,b.poseTexture);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,b.width,b.count,gl.RGBA,gl.FLOAT,b.poseScratch,0);if(b.lastCount<0)checkGraphics(gl,'palette_upload');const previous=b.palette;b.palette=b.poseScratch;b.poseScratch=previous;uploadBytes+=pn*4;uploads++;}else skips++;
   b.lastCount=b.count;
  }
  function acquire(name){
@@ -112,6 +116,7 @@ function backend(gl,assets,staticCommands,layout){
  }
  // Every required object and authored detail variant is resident before gameplay.
  for(const name of Object.keys(assets.meshes))acquire(name);
+ residentBaseBytes=Math.ceil(assets.material.byteLength*4/3);for(const g of groups.values()){residentBaseBytes+=g.bytes;for(const b of [g.static,g.dynamic,g.offscreen])residentBaseBytes+=b.data.byteLength+b.palette.byteLength;}
  function prepareStatic(config){
   const key=String(config.staticLow);if(key===staticKey)return;
   staticKey=key;staticGroups=new Map();shadowFrame=-Infinity;
@@ -125,17 +130,18 @@ function backend(gl,assets,staticCommands,layout){
   frame++;uploadBytes=uploads=skips=0;const start=performance.now(),gpuMs=timer.poll();timer.begin();
   let calls=0,triangles=0,shadowCalls=0,shadowTriangles=0,culled=0,simplified=0;
   try{
-   resizeShadow(config.shadow);prepareStatic(config);const visible=frustum(camera.vp),dynamic=new Map(),offscreen=new Map();
+   resizeShadow(config.shadow);prepareStatic(config);viewFrustum.update(camera.vp);const visible=viewFrustum.visible;
+   for(const list of dynamic.values())list.length=0;for(const list of offscreen.values())list.length=0;
    const updateShadow=config.shadow>0&&(frame-shadowFrame>=config.shadowEvery);
    for(const c of commands){
-    const b=sphere(c,radii),shown=visible(b);
+    const b=sphere(c,radii,boundsScratch),shown=visible(b);
     if(!shown){culled++;if(!updateShadow||!castsShadow(c.mesh))continue;}
-    const name=chooseMesh(c,assets.meshes,radii,config,camera.vp,gl.drawingBufferHeight);
+    const name=chooseMesh(c,assets.meshes,radii,config,camera.vp,gl.drawingBufferHeight,b);
     if(name!==c.mesh)simplified++;push(shown?dynamic:offscreen,name,c);
    }
    for(const g of groups.values()){g.dynamic.count=0;g.offscreen.count=0;}
-   for(const [name,list] of dynamic)upload(acquire(name).dynamic,list);
-   for(const [name,list] of offscreen)upload(acquire(name).offscreen,list);
+   for(const [name,list] of dynamic)if(list.length)upload(acquire(name).dynamic,list);
+   for(const [name,list] of offscreen)if(list.length)upload(acquire(name).offscreen,list);
    function drawBatch(g,b,shadow){if(!b.count)return;gl.bindVertexArray(b.vao);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,b.poseTexture);gl.drawElementsInstanced(gl.TRIANGLES,g.count,gl.UNSIGNED_INT,0,b.count);if(shadow){shadowCalls++;shadowTriangles+=g.count/3*b.count;}else{calls++;triangles+=g.count/3*b.count;}}
    if(updateShadow){
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);gl.viewport(0,0,config.shadow,config.shadow);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.3,2.);gl.useProgram(depthProgram);gl.uniformMatrix4fv(depthVP,false,light);gl.uniform1i(depthPose,2);
@@ -147,28 +153,30 @@ function backend(gl,assets,staticCommands,layout){
     drawBatch(g,g.dynamic,false);
    }
    gl.bindVertexArray(null);
-   let residentBytes=Math.ceil(assets.material.byteLength*4/3)+Math.max(1,shadowSize)**2*4;for(const g of groups.values()){residentBytes+=g.bytes;for(const b of [g.static,g.dynamic,g.offscreen])residentBytes+=b.data.byteLength+b.palette.byteLength;}
+   const residentBytes=residentBaseBytes+Math.max(1,shadowSize)**2*4;
    return {calls,triangles,shadowCalls,shadowTriangles,culled,simplified,residentBytes,uploads,uploadBytes,skips,meshes:groups.size,gpuMs,cpuMs:performance.now()-start,width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,shadow:config.shadow,tier:config.name};
   }finally{timer.end();}
  }
- return {draw,dispose};
+ return {draw,dispose,updateLayout(commands,next){staticCommands=commands;light=lightMatrix(next.radius);staticKey='';shadowFrame=-Infinity;}};
  }catch(e){dispose();throw e;}
 }
 export async function createGpuScene({canvas,labels,layout,assets,signal,onAvailability,camera=createArenaCamera(),quality=createGraphicsQuality()}){
- let gl;try{gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true,powerPreference:'high-performance'});}catch{}if(!gl){reportGraphicsDiagnostic({code:'capability_unsupported',stage:'init',severity:'error',rendererKind:'webgl2',rendererSupport:'unsupported'});fail('webgl');}
+ let gl;try{gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:false,powerPreference:'high-performance'});}catch{}if(!gl){reportGraphicsDiagnostic({code:'capability_unsupported',stage:'init',severity:'error',rendererKind:'webgl2',rendererSupport:'unsupported'});fail('webgl');}
  if(gl.isContextLost())fail('context');if(signal.aborted)fail('cancelled');
  const staticCommands=createTemple(layout),nodes=new Map(),coreLabelKey=Symbol('core-label'),startLabelKey=Symbol('start-label'),towerLabelKey=Symbol('tower-label'),crystalPresentation=createCrystalPresentation(assets.meshes),presentation=createAssetPresentation();let engine=null,closed=false,reported=false,unavailable=false,lastReport=-Infinity;
- engine=backend(gl,assets,staticCommands,layout);
+ engine=backend(gl,assets,staticCommands,layout);const viewport=createCrystalViewport(canvas);
  reportGraphicsDiagnostic({code:'unknown_error',stage:'init',severity:'info',rendererKind:'webgl2',rendererSupport:'supported'});
+ display.attach(canvas,gl,true);
  const recovery=attachContextLossHandler(canvas,{
   onLost(){if(closed)return;quality.resetClock();engine?.dispose(true);engine=null;unavailable=true;for(const n of nodes.values())n.hidden=true;onAvailability(false,'3D graphics interrupted. Waiting for WebGL 2 to recover.');},
   onRebuildResources(){if(!closed&&!signal.aborted)engine=backend(gl,assets,staticCommands,layout);},
   onRestored(){if(closed||signal.aborted)return;quality.resetClock();reported=false;lastReport=-Infinity;unavailable=false;onAvailability(true,'3D graphics restored.');},
   onRestoreFailed(error){if(closed)return;unavailable=true;onAvailability(false,safeArenaMessage(error,'render')+' Return to Study Standard.');}
  });
- const cancelRecovery=()=>recovery.dispose();signal.addEventListener('abort',cancelRecovery,{once:true});
+ const cancelRecovery=()=>{display.dispose();viewport.dispose();recovery.dispose();};signal.addEventListener('abort',cancelRecovery,{once:true});
+ const seen=new Set();
  function updateLabels(view,visuals,camera,w,h){
-  const seen=new Set();
+  seen.clear();
   function label(id,text,point,tone){
    const p=projectLabel(camera.vp,point.x,point.y,point.z,w,h);if(!p)return;seen.add(id);let n=nodes.get(id);
    if(!n){n=document.createElement('span');n.className='ca-world-label';n.textContent=text;labels.append(n);nodes.set(id,n);}if(n.textContent!==text)n.textContent=text;
@@ -186,15 +194,23 @@ export async function createGpuScene({canvas,labels,layout,assets,signal,onAvail
   label(towerLabelKey,'FIREBALL TOWER',{x:view.hazards.tower.x,y:2.75,z:view.hazards.tower.z},'core');
   for(const [id,n] of nodes)if(!seen.has(id))n.hidden=true;
  }
+ const shadowLevels={off:0,low:512,medium:1024,high:1536};
+ function frameQuality(){
+   const base=quality.config(),level=display.shadow;
+   // Local geometry and pixel budgets remain upper bounds.
+   return {...base,scale:base.scale*display.scale,
+     shadow:level?shadowLevels[level]:base.shadow,
+     shadowEvery:level?(level==='low'?2:1):base.shadowEvery};
+ }
  function draw(view){
   if(closed||unavailable||!engine||gl.isContextLost())return;
   try{
-   const now=performance.now(),config=quality.config(),w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),d=Math.min(1.6,window.devicePixelRatio||1,Math.sqrt(config.pixels/(w*h)))*config.scale;
+   const now=performance.now(),config=frameQuality(),{width:w,height:h,dpr}=viewport.read(),d=Math.min(1.6,dpr,Math.sqrt(config.pixels/(w*h)))*config.scale;
    const bw=Math.max(1,Math.round(w*d)),bh=Math.max(1,Math.round(h*d));if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
-   const cameraFrame=camera.frame(view,w,h),visuals=crystalPresentation.frame(view,cameraFrame.reduced);const report={...engine.draw(cameraFrame,presentation.frame(view,cameraFrame.reduced,visuals),config),backlogMs:view.presentation?.backlogMs??0,discardedMs:view.presentation?.discardedMs??0};quality.sample(now,view.phase==='playing'&&!view.paused&&!document.hidden,report);if(!reported||now-lastReport>=1000){checkGraphics(gl,'frame');reported=true;}
+   const cameraFrame=camera.frame(view,w,h),visuals=crystalPresentation.frame(view,cameraFrame.reduced);const report={...engine.draw(cameraFrame,presentation.frame(view,cameraFrame.reduced,visuals),config),backlogMs:view.presentation?.backlogMs??0,discardedMs:view.presentation?.discardedMs??0};display.finish();report.residentBytes+=display.bytes;quality.sample(now,view.phase==='playing'&&!view.paused&&!document.hidden,report,display.managed);if(!reported||now-lastReport>=1000){checkGraphics(gl,'frame');reported=true;}
    if(now-lastReport>=1000){lastReport=now;const metrics={reportedGpuBytes:Math.max(0,report.residentBytes)};const frameMs=quality.view().stats?.frameMs;if(Number.isFinite(frameMs)&&frameMs>0&&!view.paused&&!document.hidden)metrics.fps=Math.min(240,1000/frameMs);reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics});}
    updateLabels(view,visuals,cameraFrame,w,h);
   }catch(error){if(gl.isContextLost())return;unavailable=true;quality.resetClock();engine?.dispose();engine=null;for(const n of nodes.values())n.hidden=true;onAvailability(false,safeArenaMessage(error,'render')+' Return to Study Standard.');}
  }
- return {draw,dispose(){if(closed)return;closed=true;signal.removeEventListener('abort',cancelRecovery);recovery.dispose();engine?.dispose(gl.isContextLost());engine=null;labels.replaceChildren();nodes.clear();crystalPresentation.clear();}};
+ return {draw,dispose(){if(closed)return;closed=true;display.dispose();viewport.dispose();signal.removeEventListener('abort',cancelRecovery);recovery.dispose();engine?.dispose(gl.isContextLost());engine=null;labels.replaceChildren();nodes.clear();crystalPresentation.clear();}};
 }
