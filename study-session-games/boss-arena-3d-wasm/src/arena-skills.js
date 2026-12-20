@@ -3,7 +3,7 @@ import {DIFFICULTIES,guardianPacing,DEFAULT_ARENA_DIFFICULTY} from './arena-diff
 import {arenaIcon} from './arena-icons.js';
 import {createFamiliars} from './arena-familiars.js';
 import {createGuardianAegis} from './arena-guardian-aegis.js';
-import {GUARDIAN_MOBILITY} from './arena-guardian-mobility.js';
+import {GUARDIAN_MOBILITY,limitGuardianMove} from './arena-guardian-mobility.js';
 export {DIFFICULTIES};
 export const ABILITY_RULES=Object.freeze({barrierDuration:3,awakenDuration:6,awakenHeal:15,awakenPower:1.5,awakenMove:1.15,awakenTempo:1.2});
 export const HERO_SKILLS=[
@@ -53,10 +53,19 @@ export function createArenaSkills({player,boss,heal=()=>{},damage=()=>true}){
      const choices=PHASE_CHOICES[phase-1];
      for(let i=0;i<choices.length;i++){const id=choices[(cycle+i)%choices.length];if(!guardian.ready(id)||((id==='summon'||id==='convergence')&&familiars.count()>=config().cap))continue;cycle=(cycle+i+1)%choices.length;pending={id,left:1,x:boss.x,z:boss.z};elapsed=0;break;}
    }
-   if(pending&&(pending.left-=dt)<=0){
+   // Don't let Celestial Step and the travel animation overwrite each
+   // other's position on consecutive ticks. Keep its warning until landing.
+   if(pending)pending.left=Math.max(0,pending.left-dt);
+   const movingBoss=basicAction==='dash_travel'||basicAction==='blink_travel';
+   if(pending&&pending.left===0&&!(pending.id==='step'&&movingBoss)){
      const p=pending;pending=null;markGuardian(p.id);
-     if(p.id==='step'){const origin={x:boss.x,z:boss.z},a=elapsed+cycle*2;boss.x+=Math.sin(a)*1.5;boss.z+=Math.cos(a)*1.5;bound(boss,8.8);effect('step',origin,.35);effect('step',boss,.45);}
-     else effect(p.id,p,1);
+     if(p.id==='step'){
+       const origin={x:boss.x,z:boss.z},a=elapsed+cycle*2;
+       boss.x+=Math.sin(a)*1.5;boss.z+=Math.cos(a)*1.5;
+       bound(boss,8.8);
+       limitGuardianMove(origin,boss,player,true);
+       effect('step',origin,.35);effect('step',boss,.45);
+     }else effect(p.id,p,1);
      if(p.id==='summon')familiars.spawn(config().cap,{phase});
      if(p.id==='convergence')familiars.spawn(config().cap,{phase:3,one:true});
    }

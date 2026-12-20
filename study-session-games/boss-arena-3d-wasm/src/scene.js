@@ -159,22 +159,37 @@ function createRenderer(canvas,assets){
     // One logical resize per selected target; do not assign unchanged dimensions.
     if(canvas.width!==w||canvas.height!==h){if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;resizeCount++;}
     const {player,boss,t,camera}=world;
-    const elapsed=visualDt,anchor=camera.mode==='follow'?player:cameraAnchor.update(player,elapsed,world.reducedMotion);lastTime=t;
-    framing.prepare(elapsed,world.reducedMotion);
+    const follow=camera.mode==='follow',guardianFocus=camera.mode==='guardian';
+    if(follow)cameraAnchor.reset();
+    const anchor=follow?player:cameraAnchor.update(player,visualDt,world.reducedMotion);
+    lastTime=t;
+    framing.prepare(visualDt,world.reducedMotion,camera.mode);
     const placement=cameraPlacement(camera,anchor,boss,size.width<size.height,framing);eye=placement.eye;const target=placement.target;
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);frustum.update(vp);
     display.begin();
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);
     gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform1f(uniforms.contactQuality,contactLevels[display.shadow]??2);gl.uniform1f(uniforms.gridReady,detailMap.ready()?1:0);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);
-    const visibilityStarted=performance.now();const viewEye={x:eye[0],z:eye[2]},sameVisibility=visibilityKey.matches(eye[0],eye[1],eye[2],target.x,target.z,player.x,player.z,boss.x,boss.z,w/h,camera.mode==='guardian'?1:0);
-    if(!sameVisibility){visibleGroups.length=0;hiddenProps=0;
-    for(const group of groups){
-     if(!frustum.visibleBox(group.bounds)){hiddenProps+=group.count;continue;}
-     const o=group.obstruction;
-     if(o){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);if(hide){hiddenProps+=group.count;continue;}}
-     visibleGroups.push(group);
-    }
-    composite.setEnvironment(visibleGroups,budget.detail);
+    const visibilityStarted=performance.now();
+    // Only Guardian focus checks scenery against the guardian directly.
+    const sameVisibility=visibilityKey.matches(eye[0],eye[1],eye[2],target.x,target.z,
+      player.x,player.z,guardianFocus?boss.x:0,guardianFocus?boss.z:0,w/h,guardianFocus?1:0);
+    if(!sameVisibility){
+      const viewEye={x:eye[0],z:eye[2]};
+      visibleGroups.length=0;hiddenProps=0;
+      for(const group of groups){
+        if(!frustum.visibleBox(group.bounds)){hiddenProps+=group.count;continue;}
+        const o=group.obstruction;
+        if(o){
+          const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);
+          const hide=sceneryObstructsView(o,viewEye,player,radius)||
+            (!follow&&sceneryObstructsView(o,viewEye,target,radius))||
+            (guardianFocus&&sceneryObstructsView(o,viewEye,boss,radius));
+          occluded.set(o,hide);
+          if(hide){hiddenProps+=group.count;continue;}
+        }
+        visibleGroups.push(group);
+      }
+      composite.setEnvironment(visibleGroups,budget.detail);
     }
     metrics.cull(hiddenProps);
     visibilityMs=performance.now()-visibilityStarted;const assemblyStarted=performance.now();

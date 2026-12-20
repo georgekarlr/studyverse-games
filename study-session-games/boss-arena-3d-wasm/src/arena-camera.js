@@ -19,14 +19,50 @@ export function cameraRelativeMovement(x,z,orbit,out={}){
   const c=Math.cos(orbit),s=Math.sin(orbit);out.x=x*c+z*s;out.z=-x*s+z*c;return out;
 }
 export function cameraPlacement(settings,anchor,boss,portrait,framing=null){
-  const separation=Math.hypot(boss.x-anchor.x,boss.z-anchor.z),auto=settings.mode==='auto';
-  const desired=auto?{blend:clamp(.18+separation*.045,.18,.50),extra:clamp((separation-2)*.38,0,5)}:settings.mode==='guardian'?{blend:.64,extra:clamp(separation*.43,0,6)}:{blend:settings.mode==='frame'?.5:settings.mode==='free'?0:.12,extra:settings.mode==='frame'?Math.min(5,separation*.3):0};
-  const framed=framing?framing.update(desired):desired,blend=framed.blend;
-  const target={x:anchor.x+(boss.x-anchor.x)*blend,z:anchor.z+(boss.z-anchor.z)*blend};
-  const distance=(portrait?8.8:7.3)*settings.distance/100+framed.extra;
+  // Follow stays locked to the interpolated hero. Only the three views
+  // that explicitly frame the guardian should pan when it moves.
+  const mode=settings.mode,target={x:anchor.x,z:anchor.z};
+  let distance=(portrait?8.8:7.3)*settings.distance/100;
+  if(mode==='auto'||mode==='guardian'||mode==='frame'){
+    const focus=framing?framing.focus(boss):boss;
+    const dx=focus.x-anchor.x,dz=focus.z-anchor.z,separation=Math.hypot(dx,dz);
+    const desired=mode==='auto'
+      ?{blend:clamp(.18+separation*.045,.18,.50),extra:clamp((separation-2)*.38,0,5)}
+      :mode==='guardian'?{blend:.64,extra:clamp(separation*.43,0,6)}
+      :{blend:.5,extra:Math.min(5,separation*.3)};
+    const framed=framing?framing.update(desired):desired;
+    target.x+=dx*framed.blend;
+    target.z+=dz*framed.blend;
+    distance+=framed.extra;
+  }
   return {eye:[target.x+Math.sin(settings.orbit)*distance,1.55+Math.tan(settings.tilt)*distance,target.z+Math.cos(settings.orbit)*distance],target};
 }
-export function createCameraFraming(){let value=null,dt=0,reduced=false;return {prepare(seconds,snap){dt=clamp(seconds||0,0,.1);reduced=snap;},update(target){if(!value||reduced||dt===0)value={...target};else{const a=1-Math.exp(-6*dt);value.blend+=(target.blend-value.blend)*a;value.extra+=(target.extra-value.extra)*a;}return {...value};}};}
+export function createCameraFraming(){
+  let dt=0,snap=true,previousMode=null;
+  const point={x:0,z:0},value={blend:0,extra:0};
+  function prepare(seconds,reduced,mode){
+    dt=clamp(seconds||0,0,.1);
+    snap=reduced||dt===0||previousMode!==mode;
+    previousMode=mode;
+  }
+  function focus(boss){
+    // Limit how fast a teleport can move the camera. Only this target
+    // is filtered, so the actual landing and attack cues stay in sync.
+    const dx=boss.x-point.x,dz=boss.z-point.z;
+    const gap=Math.hypot(dx,dz);
+    const amount=snap||gap<.001?1:Math.min(1-Math.exp(-12*dt),12*dt/gap);
+    point.x+=dx*amount;
+    point.z+=dz*amount;
+    return point;
+  }
+  function update(target){
+    const a=snap?1:1-Math.exp(-6*dt);
+    value.blend+=(target.blend-value.blend)*a;
+    value.extra+=(target.extra-value.extra)*a;
+    return value;
+  }
+  return {prepare,focus,update};
+}
 export function createCameraPanel(camera,onClose){
   const root=document.createElement('section');root.className='ba-camera-panel';root.hidden=true;root.setAttribute('aria-label','Camera configuration');root.setAttribute('role','region');root.tabIndex=-1;
   const header=document.createElement('header'),heading=document.createElement('strong'),close=document.createElement('button');
@@ -41,7 +77,7 @@ export function createCameraPanel(camera,onClose){
     field.append(caption,value,slider);root.append(field);fields.push({key,value,slider,unit});
   }
   const reset=document.createElement('button');reset.type='button';reset.textContent='Reset camera';reset.onclick=()=>{camera.reset();sync();};root.append(reset);
-  const hint=document.createElement('p');hint.textContent='Arena paused while adjusting. Study timer may continue. Automatic framing adjusts as the characters move; Guardian focus follows the guardian while retaining player context. Q / E and drag rotate during play.';root.append(hint);
+  const hint=document.createElement('p');hint.textContent='Arena paused while adjusting. The study timer may continue. Follow player keeps your hero centered during guardian attacks. Automatic framing and Guardian focus also track the guardian. Rotate with Q or E, or drag during play.';root.append(hint);
   function sync(){const v=camera.view();mode.value=v.mode;for(const {key,value,slider,unit} of fields){slider.value=String(Math.round(v[key]));value.textContent=Math.round(v[key])+unit;slider.setAttribute('aria-valuetext',value.textContent);slider.style.setProperty('--slider-progress',((Number(slider.value)-Number(slider.min))/(Number(slider.max)-Number(slider.min))*100)+'%');}}
   return {root,open(){sync();root.hidden=false;root.scrollTop=0;mode.focus({preventScroll:true});},close(){root.hidden=true;},sync};
 }

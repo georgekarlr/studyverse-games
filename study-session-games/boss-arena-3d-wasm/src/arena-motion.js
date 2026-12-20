@@ -3,7 +3,7 @@ import {physics} from '../visibility.js';
 // The trusted study controller continues to own answers and victory eligibility.
 import {guardianPacing} from './arena-difficulty.js';
 import {PLAYER_ATTACK} from './arena-combo.js';
-import {GUARDIAN_MOBILITY,guardianLanding,guardianTravel} from './arena-guardian-mobility.js';
+import {GUARDIAN_MOBILITY,guardianLanding,guardianTravel,ACTOR_SPACING,limitGuardianMove} from './arena-guardian-mobility.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const heading=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 const bound=(a,r)=>{const d=Math.hypot(a.x,a.z);if(d>r){a.x*=r/d;a.z*=r/d;}};
@@ -15,6 +15,7 @@ export function sceneryObstructsView(point,eye,target,radius=1.25){
   return Math.hypot(point.x-eye.x-t*dx,point.z-eye.z-t*dz)<radius;
 }
 export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>true,guardianUsed=()=>{},getPacing=()=>guardianPacing(),getFamiliarTarget=()=>null,onFamiliar=()=>false,getPlayerPacing=()=>({move:1,tempo:1})}){
+  const nextBoss={x:0,z:0};
   let swing=null,moving=0,bossMoving=0,projectiles=[],pattern=0,actionCount=0,mobilityTurn=0,velocity={x:0,z:0};
   let guardian={kind:'idle',elapsed:0,duration:getPacing().rest,target:null},gaitPhase=0,heroGaitPhase=0;
   function idle(){guardian={kind:'idle',elapsed:0,duration:getPacing().rest,target:null};}
@@ -102,14 +103,24 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
       if(!guardian.locked){guardian.target.x=player.x;guardian.target.z=player.z;boss.heading=heading(boss,guardian.target);if(guardian.elapsed>=guardian.duration*.55)guardian.locked=true;}
       if(guardian.elapsed>=guardian.duration){
         const {key,pacing,target}=guardian,origin={x:boss.x,z:boss.z},end=guardianLanding(origin,target,key);
-        guardian={kind:key+'_travel',key,pacing,origin,target:end,elapsed:0,duration:GUARDIAN_MOBILITY[key].travel,index:1,total:1,locked:true};
-        if(key==='blink'){boss.x=end.x;boss.z=end.z;}
+        guardian={kind:key+'_travel',key,pacing,origin,target:end,elapsed:0,duration:GUARDIAN_MOBILITY[key].travel,index:1,total:1,locked:true,stopped:false};
+        if(key==='blink'){
+          limitGuardianMove(origin,end,player,true);
+          boss.x=end.x;boss.z=end.z;
+        }
       }
     }else if(guardian.kind==='dash_travel'||guardian.kind==='blink_travel'){
-      const {key,pacing,origin,target}=guardian,position=guardianTravel(origin,target,key,guardian.elapsed/guardian.duration),amount=distance(boss,position);
-      boss.x=position.x;boss.z=position.z;bossMoving=key==='dash'&&dt>0?unit(amount/(dt*pacing.pace)):0;
-      // Teleportation has no walking distance; dash keeps a separate mobility pose.
-      if(key==='dash')gaitPhase=(gaitPhase+amount*.42)%1;
+      const {key,pacing,origin,target}=guardian;
+      // Blink lands once. Dash stops translating on contact but keeps its
+      // animation and the full wind-up time before the linked pulse.
+      if(key==='dash'&&!guardian.stopped){
+        guardianTravel(origin,target,key,guardian.elapsed/guardian.duration,nextBoss);
+        guardian.stopped=limitGuardianMove(boss,nextBoss,player);
+        const amount=distance(boss,nextBoss);
+        boss.x=nextBoss.x;boss.z=nextBoss.z;
+        bossMoving=dt>0?unit(amount/(dt*pacing.pace)):0;
+        gaitPhase=(gaitPhase+amount*.42)%1;
+      }
       if(guardian.elapsed>=guardian.duration){
         // A linked single pulse uses the ordinary visible preparation and recovery.
         // Its separate mobility cooldown covers the full sequence; it is not a new chain.
@@ -137,7 +148,7 @@ export function createArenaMotion({player,boss,onHit,onDamage,guardianReady=()=>
       }
     }
     const separation=distance(player,boss);
-    if(separation<1.65){const a=separation>.0001?heading(boss,player):0;player.x=boss.x+Math.sin(a)*1.65;player.z=boss.z+Math.cos(a)*1.65;bound(player,10.3);}
+    if(separation<ACTOR_SPACING){const a=separation>.0001?heading(boss,player):0;player.x=boss.x+Math.sin(a)*ACTOR_SPACING;player.z=boss.z+Math.cos(a)*ACTOR_SPACING;bound(player,10.3);}
     // Six retained projectiles plus at most one new orb. Apply hits in order.
     if(projectiles.length){
       for(let i=0;i<projectiles.length;i++){
