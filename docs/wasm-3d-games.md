@@ -23,7 +23,17 @@ These six games install separately alongside the originals. Choose a WASM editio
 
 Use an updated StudyVerse player with packaged WebAssembly support. Each project includes both a standard WebAssembly build and a SIMD build. StudyVerse automatically chooses SIMD when supported so one instruction can process two coordinates or two camera boundaries together. If that version cannot load, the game uses standard WebAssembly. No setting or extra download is needed. The 3D renderers use WebGL 2. Maze retains its software drawing fallback. If the player cannot load the WASM module, import the complete folder again or choose the original edition.
 
-WebAssembly checks which objects are in view. Parking, Cargo and Maze also use it to estimate projected size. Maze checks polygon visibility. Both Crystal Arena editions process groups of objects to choose mesh detail, and Boss Arena checks scenery bounds and moving actors. WebGL draws the 3D scene. JavaScript handles the controls, study rules and StudyVerse integration.
+WebAssembly checks which objects are in view. Parking, Cargo and Maze also use it to estimate projected size. Both Crystal Arena editions process groups of objects to choose mesh detail, and Boss Arena checks scenery bounds and moving actors. WebGL draws the 3D scene. JavaScript handles the controls, study rules and StudyVerse integration.
+
+## Offline scenery and graphics
+
+Import the entire updated game folder. Maze Quest now needs its base and detailed model libraries and its material pack before play begins. The same assets work with randomized routes and changing answer gates. If a package is incomplete, import it again from the current branch. The software drawing fallback remains available when WebGL is unavailable.
+
+- **Maze Quest** uses prebuilt floors, walls, gates, explorer parts and a directional hazard. The explorer’s steps and gate pulse follow stored motion curves. Reduced motion keeps them still.
+- **Car Parking and Cargo Crane** reuse street and dock pieces. Bay counts and cargo positions still follow your study item.
+- **Both Crystal Arenas** reuse prepared decoration layouts sized to each arena. **Boss Arena** loads prepared scenery bounds for its camera checks.
+
+In Maze Quest, Car Parking and Cargo Crane, the renderer keeps base meshes on the GPU while the game is open. Larger objects can switch to detailed models as they come into view. Choose **Low** in the game’s graphics settings to release detailed models and use the base library. StudyVerse graphics controls still adjust the frame limit and resolution.
 
 ## Movement and collisions
 
@@ -39,4 +49,4 @@ To use these updates with an earlier WASM installation, import the full updated 
 
 ## Rebuilding the editions
 
-Maintainers can run `node tools/wasm-3d/build.mjs` from the repository root to compile both builds for each game and distribute the shared loader. Each game loads one build at a time. Each module has a fixed 64 KiB memory and no imports. Keep the build tools outside the game folders. Existing installations and marketplace releases remain separate.
+Maintainers can run `node tools/wasm-3d/build.mjs` from the repository root to compile both builds for each game, rebuild the scenery libraries and distribute the shared loader and renderer. Run this after changing the source models or environment layout so the stored bounds stay in sync. Each game loads one build at a time. Each module has a fixed 64 KiB memory and no imports. Keep the build tools outside the game folders. Existing installations and marketplace releases remain separate.

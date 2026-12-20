@@ -1,3 +1,4 @@
+import {BACK_EDGE,SIDE_EDGE,START_PAD,CARGO_PAD} from './scenery-data.js';
 // World-space concrete and painted markings. Heights never depend on visibility,
 // iteration order, camera position or graphics quality. No overlapping tile seams.
 const LEVEL=Object.freeze({concrete:0,seam:.003,lane:.006,paint:.010,bay:.014,bayInset:.018,detail:.021});
@@ -27,26 +28,25 @@ export function drawYardSurface(view,yard,target,pairs){
  }
  for(const c of yard.cargo){
   if(!view.visible(c.x,c.y))continue;
-  ground(c.x,c.y,.97,.97,'#8e784e',LEVEL.bay);
-  ground(c.x,c.y,.87,.87,'#48575a',LEVEL.bayInset);
+  pad(c,CARGO_PAD);
+ }
+ function pad(point,layers){
+  for(let i=0;i<layers.length;i++){
+   const [size,paint]=layers[i];
+   ground(point.x,point.y,size,size,paint,i?LEVEL.bayInset:LEVEL.bay);
+  }
  }
  const s=yard.start;
- ground(s.x,s.y,.98,.98,'#a0c3bd',LEVEL.bay);
- ground(s.x,s.y,.86,.86,'#3b575a',LEVEL.bayInset);
+ pad(s,START_PAD);
  view.label(s.x,s.y+.35,.06,'START','#b8ded5');
 }
 // Decorative dockside curbs and short bollards outside the playable yard.
 // Keep the front edge open so it cannot hide cargo or the operator.
 export function drawYardEdges(view,yard){
- const steel=['#6e8186','#36484f','#52676e'],yellow=['#d4b16a','#806838','#ae904d'];
- for(let x=0;x<yard.width;x+=2){
-  if(!view.visible(x,-.74,3))continue;
-  view.model(x,-.76,0,1.88,.28,.20,steel,'barrier',3);
-  view.model(x,-.76,.20,.12,.12,.22,yellow,'bay-marker',0);
+ function edge(x,y,parts){
+  if(!view.visible(x,y,3))return;
+  for(const [z,w,d,h,paint,mesh,material] of parts)view.model(x,y,z,w,d,h,paint,mesh,material);
  }
- for(const x of [-.76,yard.width-.24])for(let y=0;y<yard.height;y+=3){
-  if(!view.visible(x,y,3))continue;
-  view.model(x,y,0,.26,.36,.20,steel,'barrier',3);
-  view.model(x,y,.20,.12,.12,.18,yellow,'bay-marker',0);
- }
+ for(let x=0;x<yard.width;x+=2)edge(x,-.76,BACK_EDGE);
+ for(const x of [-.76,yard.width-.24])for(let y=0;y<yard.height;y+=3)edge(x,y,SIDE_EDGE);
 }

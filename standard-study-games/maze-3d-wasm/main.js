@@ -1,3 +1,4 @@
+import {loadMazeAssets} from './study-assets.js';
 import {loadVisibility,physics} from './visibility.js';
 import {display} from './platform-display.js';
 import {createMazeScene} from './maze-scene.js';
@@ -42,6 +43,7 @@ const directions=[
 const optionRows=[];
 let boardReady=false;
 let renderScene=null;
+const graphicsAbort=new AbortController();
 let sdk=null,item=null,options=[],world=null,page=0,position=null,moves=0;
 let explored=new Set(),phase='loading',overlay='',overlayFocus=null;
 let targetId=null,targetDistances=new Map();
@@ -291,15 +293,17 @@ function reveal(){
  for(let y=position.y-hy;y<=position.y+hy;y++)for(let x=position.x-hx;x<=position.x+hx;x++)
   if(x>=0&&y>=0&&x<world.size&&y<world.size)explored.add(keyOf(x,y));
 }
+// Read-only descriptors for the repeated cells. Gate labels remain live.
+const tiles={empty:['void',''],player:['player','P'],stone:['stone',''],wall:['wall',''],start:['start','S'],floor:['floor','']};
 function tileView(x,y,includePlayer=true){
  const kind=world.grid[y]?.[x];
- if(!kind)return ['void',''];
- if(includePlayer&&x===position.x&&y===position.y)return ['player','P'];
- if(kind==='#')return [world.grid[y+1]?.[x]==='#'?'stone':'wall',''];
+ if(!kind)return tiles.empty;
+ if(includePlayer&&x===position.x&&y===position.y)return tiles.player;
+ if(kind==='#')return world.grid[y+1]?.[x]==='#'?tiles.stone:tiles.wall;
  const index=atGate(x,y);
  if(index>=0&&index<activeCount())return [index===targetIndex()?'target':'gate',String(gateNumber(index))];
- if(kind==='S')return ['start','S'];
- return ['floor',''];
+ if(kind==='S')return tiles.start;
+ return tiles.floor;
 }
 function paintMaze(){renderProjectiles();}
 function paintOptions(){
@@ -471,7 +475,7 @@ function bindControls(){
  });
  window.addEventListener('blur',()=>{stopHold();if(nativeHazardTimer)stopHazards();});
  if(nativeHazardTimer)window.addEventListener('focus',startHazards);
- window.addEventListener('pagehide',event=>{stopHold();stopHazards();stopWatching();if(!event.persisted)renderScene?.dispose();});
+ window.addEventListener('pagehide',event=>{stopHold();stopHazards();stopWatching();if(!event.persisted){graphicsAbort.abort();renderScene?.dispose();}});
  window.addEventListener('pageshow',event=>{if(event.persisted&&world){watchField();draw();startHazards();}});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopHold();stopHazards();}else startHazards();});
 }
@@ -480,9 +484,11 @@ async function init(){
  if(typeof GameSDK==='undefined'||!GameSDK.module){phase='unavailable';announce('Open Maze Quest 3D WASM in StudyVerse to play.');return;}
  sdk=GameSDK.module;
  try{
+  announce('Preparing offline maze…');
   const visibility=await loadVisibility();
-  if(!ui.canvas.isConnected)return;
-  renderScene=createMazeScene(ui.canvas,visibility);
+  const assets=await loadMazeAssets(visibility,graphicsAbort.signal);
+  if(graphicsAbort.signal.aborted||!ui.canvas.isConnected)return;
+  renderScene=createMazeScene(ui.canvas,assets);
  }catch{
   phase='unavailable';ui.exit.disabled=false;
   announce('Could not start WASM graphics. Import the complete WASM edition in an updated StudyVerse player.');return;

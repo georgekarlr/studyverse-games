@@ -1,3 +1,4 @@
+import {STREET,LANES} from './scenery-data.js';
 import {blend,reducedMotion} from './visual-motion.js';
 import {createGpuView,perspectiveMatrix} from './gpu-view.js';
 function makeCamera(x,y,heading,width,height,mode){
@@ -71,14 +72,14 @@ export function createScene3D(canvas,onAvailability){
       plane(bay.x+bay.width-5,bay.minY,bay.x+bay.width,bay.maxY,'#f6d38b',.6);
       box({x:bay.centerX,y:bay.minY+15,heading:0},0,0,.1,bay.width-16,7,5,['#a1a7a9','#5d656b'],'wheel-stop',3);
     }
-    if(cachedTrack!==track){cachedTrack=track;cachedLanes=[];for(const lane of [382,477,572,667,762])for(let x=35;x<track.width-30;x+=95)cachedLanes.push([x,lane,Math.min(x+52,track.width-30),lane+3,'#a3acaf',.35]);}
+    if(cachedTrack!==track){cachedTrack=track;cachedLanes=[];for(const lane of LANES)for(let x=35;x<track.width-30;x+=95)cachedLanes.push([x,lane,Math.min(x+52,track.width-30),lane+3,'#a3acaf',.35]);}
     for(const lane of cachedLanes)plane(...lane);
     plane(track.width/2-70,track.height-32,track.width/2+70,track.height-27,'#7ecbd8',.5);
     // Decorative geometry stays outside the playable track or within the existing curb margins.
-    const curb=['#a7b1b3','#627178','#849195','#59686e','#78888b'],metal=['#8c9da5','#4e626c','#687e88','#43565f','#71828a'];
-    for(let x=75;x<track.width-55;x+=150){if(Math.abs(x-follow.x)>1100)continue;box({x,y:35,heading:0},0,0,0,125,18,7,curb,'curb',3);}
-    for(let x=95;x<track.width-55;x+=340){if(Math.abs(x-follow.x)>1100)continue;const pole={x,y:-27,heading:0};box(pole,0,0,0,15,15,100,metal,'lamp-post',2);box(pole,0,0,100,43,22,10,palette.light,'lamp-head',1);}
-    for(let x=90;x<track.width-50;x+=190){if(Math.abs(x-follow.x)>1100)continue;box({x,y:-44,heading:0},0,0,0,180,15,26,metal,'curb',2);}
+    for(const [x,y,z,w,d,h,paint,name,material,margin] of STREET){
+      if(x>=track.width-margin||Math.abs(x-follow.x)>1100)continue;
+      gpu.model(x,y,z,w,d,h,paint,0,name,material);
+    }
     const player={...vehicle};
     const npcs=movingCars.map(npc=>({...npc,heading:npc.direction>0?90:-90}));
     for(const npc of npcs)shadow(npc,42,74);

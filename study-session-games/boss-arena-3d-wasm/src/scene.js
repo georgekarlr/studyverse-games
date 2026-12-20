@@ -6,7 +6,7 @@ import {cameraPlacement,createCameraFraming} from './arena-camera.js';
 import {display} from './platform-display.js';
 import {getVisualBudget,renderSize} from './arena-art.js';
 import {createBodyPlayback,bodyPartMatrix} from './arena-body-palettes.js';
-import {groupArenaEnvironment} from './arena-environment.js';
+import {GROUPS,RADII} from '../scenery-data.js';
 import {renderCastFocus} from './arena-cast-effects.js';
 import {PLAYER_ATTACK} from './arena-combo.js';
 import {createCompositeRenderer} from './arena-composite-renderer.js';
@@ -15,7 +15,6 @@ import {renderRadiance} from './arena-radiance.js';
 import {createInstanceBatches} from './arena-instance-batches.js';
 import {createGpuScope,assertGpuUpload} from './arena-gpu-scope.js';
 import {createGpuPerformance} from './arena-gpu-performance.js';
-import {sceneryBounds} from './arena-visibility.js';
 import {createMaterialDetail} from './arena-material-atlas.js';
 import {createActorLod} from './arena-mesh-lod.js';
 import {createArenaViewport} from './arena-viewport.js';
@@ -98,7 +97,6 @@ function createRenderer(canvas,assets){
   assertGpuUpload(gl,'Arena shader setup');
   const detailMap=createMaterialDetail(gl,scope);detailMap.upload(assets.material);
   const geometry={...assets.base,...Object.fromEntries(Object.entries(assets.high).map(([name,m])=>['high_'+name,m]))};
-  const radii=new Map();for(const [name,m] of Object.entries(geometry)){let r=0;for(let i=0;i<m.vertices.length;i+=6)r=Math.max(r,Math.hypot(m.vertices[i],m.vertices[i+1],m.vertices[i+2]));radii.set(name,r);}
   instances=createInstanceBatches(gl,scope,geometry,palette,metrics);instances.warmBase();warmMatrixPool();
   const shieldRenderer=createTransparentShield(gl,scope,assets.shield,program,metrics),shieldPlan=createShieldPlan();
   const lod=createActorLod(),activeKeys=new Set();let resident=false,actorLod='base',actorBudget=null;
@@ -107,7 +105,7 @@ function createRenderer(canvas,assets){
   let eye=[0,4,9],vp,lastTime=0,resizeCount=0;const motion=Object.fromEntries(Object.entries(assets.composites||{}).filter(([,a])=>a.motion).map(([k,a])=>[k,a.motion]));
   const animationAssets=Object.keys(motion).length,animationBytes=Object.values(assets.composites).reduce((n,a)=>n+(a.motion?.byteLength||0)+(a.body?.byteLength||0),0);
   const cameraAnchor=createCameraAnchor(),bodyPlayback=createBodyPlayback(),framing=createCameraFraming();const quality='Medium',budget=getVisualBudget(),lowActorBudget={...budget,detail:0};
-  function draw(shape,base,color,glow=0,metal=.2,ground=0){const level=actorLod,name=instances.resolve(shape,level);if(!frustum.visibleActor(base,radii.get(name)||2)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground);}
+  function draw(shape,base,color,glow=0,metal=.2,ground=0){const level=actorLod,name=instances.resolve(shape,level);if(!frustum.visibleActor(base,RADII[name]||2)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground);}
   const composite=createCompositeRenderer(gl,scope,assets.composites,program,FRAGMENT,metrics);
   function visualDraw(shape,base,color,glow=0,metal=.2,ground=0){if(!composite.record(shape,base,color,-1,glow,metal,ground))draw(shape,base,color,glow,metal,ground);}
   // Standalone cues use their own required prebuilt mesh instances, not a body fallback.
@@ -139,8 +137,7 @@ function createRenderer(canvas,assets){
     if(actor.state==='charge')effectPart.fixed(badge,'crystal','gold',109,1.1);
    }
   }
-  const groups=groupArenaEnvironment(),occluded=new WeakMap(),visibilityKey=createRenderKey(11),visibleGroups=[];let hiddenProps=0;
-  const boundsCache=new Map();for(const g of groups)g.bounds=sceneryBounds(g.props,geometry,boundsCache);
+  const groups=GROUPS,occluded=new WeakMap(),visibilityKey=createRenderKey(11),visibleGroups=[];let hiddenProps=0;
   composite.configureEnvironment(groups.length);
   function captureOpaque(renderGroup,level='base'){
    actorLod=level;actorBudget=level==='low'?lowActorBudget:null;
@@ -168,9 +165,9 @@ function createRenderer(canvas,assets){
     const visibilityStarted=performance.now();const viewEye={x:eye[0],z:eye[2]},sameVisibility=visibilityKey.matches(eye[0],eye[1],eye[2],target.x,target.z,player.x,player.z,boss.x,boss.z,w/h,camera.mode==='guardian'?1:0);
     if(!sameVisibility){visibleGroups.length=0;hiddenProps=0;
     for(const group of groups){
-     if(!frustum.visibleBox(group.bounds)){hiddenProps+=group.props.length;continue;}
+     if(!frustum.visibleBox(group.bounds)){hiddenProps+=group.count;continue;}
      const o=group.obstruction;
-     if(o){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);if(hide){hiddenProps+=group.props.length;continue;}}
+     if(o){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);if(hide){hiddenProps+=group.count;continue;}}
      visibleGroups.push(group);
     }}metrics.cull(hiddenProps);composite.setEnvironment(visibleGroups,budget.detail);
     visibilityMs=performance.now()-visibilityStarted;const assemblyStarted=performance.now();

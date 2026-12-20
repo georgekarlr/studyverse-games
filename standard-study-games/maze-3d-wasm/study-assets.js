@@ -1,8 +1,9 @@
+import {BASE_NAMES,DETAIL_NAMES} from './scenery-data.js';
 // Restricted local rigid GLB + versioned detail/curve pack. No network or executable content.
-const MODEL='assets/study-model.glb',DETAIL='assets/study-surface.bin';
+const BASE='assets/study-base.glb',MODEL='assets/study-model.glb',DETAIL='assets/study-surface.bin';
 const MAX_MODEL=2*1024*1024,MAX_VERTICES=8192,MAX_INDICES=49152;
 function require(ok){if(!ok)throw Error('Invalid offline graphics asset.');}
-export function decodeStudyModel(buffer){
+export function decodeStudyModel(buffer,names){
  require(buffer instanceof ArrayBuffer&&buffer.byteLength>=28&&buffer.byteLength<=MAX_MODEL);
  const d=new DataView(buffer),total=buffer.byteLength;
  require(d.getUint32(0,true)===0x46546c67&&d.getUint32(4,true)===2&&d.getUint32(8,true)===total);
@@ -12,7 +13,7 @@ export function decodeStudyModel(buffer){
  require(d.getUint32(bh+4,true)===0x004e4942&&len%4===0&&start+len===total);
  const doc=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(buffer,20,js)));
  require(doc.asset?.version==='2.0'&&doc.buffers?.length===1&&doc.buffers[0].uri===undefined&&Number.isSafeInteger(doc.buffers[0].byteLength)&&doc.buffers[0].byteLength<=len&&len-doc.buffers[0].byteLength<=3);
- require(Array.isArray(doc.meshes)&&doc.meshes.length>=1&&doc.meshes.length<=16&&doc.accessors?.length===doc.meshes.length*3&&doc.bufferViews?.length===doc.meshes.length*3&&!doc.extensionsUsed&&!doc.extensionsRequired&&!doc.extensions&&!doc.images&&!doc.textures&&!doc.skins&&!doc.animations&&!doc.materials);
+ require(Array.isArray(doc.meshes)&&doc.meshes.length===names.length&&doc.accessors?.length===doc.meshes.length*3&&doc.bufferViews?.length===doc.meshes.length*3&&!doc.extensionsUsed&&!doc.extensionsRequired&&!doc.extensions&&!doc.images&&!doc.textures&&!doc.skins&&!doc.animations&&!doc.materials);
  function accessor(index,component,type,max){
   require(Number.isInteger(index)&&index>=0&&index<doc.accessors.length);
   const a=doc.accessors[index],v=doc.bufferViews[a?.bufferView],width=component===5126?4:2,components=type==='VEC3'?3:1,bytes=width*components;
@@ -22,15 +23,14 @@ export function decodeStudyModel(buffer){
   return {count:a.count,offset:start+off+rel};
  }
  const models=Object.create(null);let totalVertices=0,totalIndices=0;
- for(const mesh of doc.meshes){require(typeof mesh.name==='string'&&/^[a-z][a-z0-9-]{0,31}$/.test(mesh.name)&&!Object.hasOwn(models,mesh.name)&&mesh.primitives?.length===1);const primitive=mesh.primitives[0];require((primitive.mode??4)===4&&!primitive.targets&&!primitive.extensions&&Object.keys(primitive.attributes??{}).length===2);
+ for(const mesh of doc.meshes){require(names.includes(mesh.name)&&typeof mesh.name==='string'&&/^[a-z][a-z0-9-]{0,31}$/.test(mesh.name)&&!Object.hasOwn(models,mesh.name)&&mesh.primitives?.length===1);const primitive=mesh.primitives[0];require((primitive.mode??4)===4&&!primitive.targets&&!primitive.extensions&&Object.keys(primitive.attributes??{}).length===2);
  const p=accessor(primitive.attributes.POSITION,5126,'VEC3',MAX_VERTICES),n=accessor(primitive.attributes.NORMAL,5126,'VEC3',MAX_VERTICES),i=accessor(primitive.indices,5123,'SCALAR',MAX_INDICES);
  totalVertices+=p.count;totalIndices+=i.count;require(p.count===n.count&&i.count%3===0&&totalVertices<=32768&&totalIndices<=196608);
- const vertices=new Float32Array(p.count*7),indices=new Uint16Array(i.count);
+ const vertices=new Float32Array(p.count*6),indices=new Uint16Array(i.count);
  for(let k=0;k<p.count;k++){
   const x=d.getFloat32(p.offset+k*12,true),y=d.getFloat32(p.offset+k*12+4,true),z=d.getFloat32(p.offset+k*12+8,true),nx=d.getFloat32(n.offset+k*12,true),ny=d.getFloat32(n.offset+k*12+4,true),nz=d.getFloat32(n.offset+k*12+8,true);
   require([x,y,z,nx,ny,nz].every(Number.isFinite)&&Math.abs(x)<=.501&&Math.abs(y)<=.501&&z>=-.001&&z<=1.001&&Math.abs(Math.hypot(nx,ny,nz)-1)<.002);
-  const face=Math.abs(nz)>=Math.max(Math.abs(nx),Math.abs(ny))?0:Math.abs(nx)>Math.abs(ny)?(nx>0?2:4):(ny>0?3:1);
-  vertices.set([x,y,z,nx,ny,nz,face],k*7);
+  vertices.set([x,y,z,nx,ny,nz],k*6);
  }
  for(let k=0;k<i.count;k++){const value=d.getUint16(i.offset+k*2,true);require(value<p.count);indices[k]=value;}
  models[mesh.name]={vertices,indices};
@@ -51,15 +51,14 @@ async function read(path,limit,signal){
  const api=window.StudyVerseAssets;if(!api||typeof api.readArrayBuffer!=='function'||signal.aborted)return null;
  if(typeof api.has==='function'&&!api.has(path))return null;
  const meta=api.getMetadata?.(path);if(meta&&(!Number.isSafeInteger(meta.byteLength)||meta.byteLength<1||meta.byteLength>limit))return null;
- const value=await api.readArrayBuffer(path,{signal});if(signal.aborted||!(value instanceof ArrayBuffer)||value.byteLength>limit||value.byteLength===0)return null;if(meta&&value.byteLength!==meta.byteLength)return null;return value;
+ const value=await api.readArrayBuffer(path,{signal,cache:false});if(signal.aborted||!(value instanceof ArrayBuffer)||value.byteLength>limit||value.byteLength===0)return null;if(meta&&value.byteLength!==meta.byteLength)return null;return value;
 }
-export function createStudyAssetSource(){
- let closed=false,controller=null,state=null,attempted=false;
- return {request(){if(closed||attempted)return;attempted=true;try{controller=new AbortController();}catch{return;}const signal=controller.signal;
-  void (async()=>{let model=null,surface=null;
-   try{const b=await read(MODEL,MAX_MODEL,signal);if(b)model=decodeStudyModel(b);}catch{}
-   if(closed||signal.aborted)return;if(model)state={model,surface:null};
-   try{const b=await read(DETAIL,512*1024,signal);if(b)surface=decodeSurfacePack(b);}catch{}
-   if(!closed&&!signal.aborted&&surface)state={model,surface};
-  })();},view:()=>state,motion:t=>sampleMotion(state?.surface?.curve,t),dispose(){closed=true;controller?.abort();controller=null;state=null;}};
+// One validated library for the entire session and any WebGL context rebuilds.
+export async function loadMazeAssets(visibility,signal){
+ const [low,detail,materials]=await Promise.all([
+  read(BASE,MAX_MODEL,signal),read(MODEL,MAX_MODEL,signal),read(DETAIL,512*1024,signal)
+ ]);
+ require(!signal.aborted);
+ const base=decodeStudyModel(low,BASE_NAMES),high=decodeStudyModel(detail,DETAIL_NAMES);
+ return {visibility,base,high,...decodeSurfacePack(materials)};
 }

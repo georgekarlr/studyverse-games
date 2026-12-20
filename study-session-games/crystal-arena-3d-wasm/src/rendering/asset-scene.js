@@ -1,3 +1,4 @@
+import {DECOR} from '../../scenery-data.js';
 import {towerPosition} from '../gameplay/arena-hazards.js';
 import {CAST_COMBO} from '../gameplay/attack-combo.js';
 import {MAX_WAVE} from './asset-manifest.js';
@@ -9,9 +10,11 @@ function object(mesh,x=0,y=0,z=0,angle=0,sx=1,sy=1,sz=1,extra={}){return {mesh,x
 // Only whole-object placement remains live. No fixed subobject assembly.
 export function createTemple(layout){
  const r=layout.radius,c=[object('platform'+radiusKey(r))];
- for(let i=0;i<24;i++){const a=i*Math.PI/12,rr=r-.65;c.push(object('floorSeal',Math.cos(a)*rr,0,Math.sin(a)*rr,a));}
+ for(const [mesh,dx,dz,offset,angle] of DECOR){
+  const distance=r+offset;
+  c.push(object(mesh,dx*distance,0,dz*distance,angle));
+ }
  c.push(object('goldRing',0,0,0,0,3,1,3),object('collectionRing',0,0,0,0,layout.waveRadius,1,layout.waveRadius),object('goldRing',0,0,0,0,r-.15,1,r-.15));
- for(let i=0;i<16;i++){const b=i*Math.PI/8+.12;c.push(object('floorFacet',Math.cos(b)*(r-2),0,Math.sin(b)*(r-2),-b));}
  const tower=towerPosition(layout);c.push(object('tower',tower.x,0,tower.z),object('startRing',layout.start.x,0,layout.start.z));return c;
 }
 export function createAssetPresentation(meshes){
