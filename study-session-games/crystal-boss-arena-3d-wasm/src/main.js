@@ -11,7 +11,7 @@ import {createHud} from './ui/hud.js';
 import {loadArenaAssets} from './rendering/asset-loader.js';
 import {createPresentationClock} from './rendering/presentation-clock.js';
 import {createGpuScene} from './rendering/gpu-scene.js';
-import {safeArenaMessage} from './arena-errors.js';
+import {reportArenaFailure,safeArenaMessage} from './arena-errors.js';
 
 export function renderSession(ctx){
   const ui=createHud(),{root,canvas,panel,overlay}=ui;
@@ -113,6 +113,7 @@ export function renderSession(ctx){
       duel.step(1/60,presentation.capture);debt-=1/60;
     }
     draw();
+    if(blocked)return;
     if(encounter.phase()==='question'){sync();flow.question();}
     else if(encounter.phase()!=='arena')terminal();
   }
@@ -126,7 +127,7 @@ export function renderSession(ctx){
   listen(root,'pointerdown',audio.unlock);listen(root,'keydown',audio.unlock);
   listen(ui.menu,'click',guide);
   listen(ui.finisher,'click',()=>{
-    if(enabled()&&encounter.finishPerfect()){draw();terminal();}
+    if(enabled()&&encounter.finishPerfect()){draw();if(!blocked)terminal();}
   });
   listen(panel,'keydown',event=>{
     if(event.key==='Escape'&&menu&&started){event.preventDefault();close();return;}
@@ -137,16 +138,29 @@ export function renderSession(ctx){
     if(event.shiftKey&&(document.activeElement===first||document.activeElement===panel)){event.preventDefault();last.focus();}
     else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
   });
+  function unavailable(error,stage){
+    if(disposed)return;
+    ready=false;blocked=true;ui.loading.hidden=true;
+    const fallback=stage==='render'||stage==='recovery'?'render':'startup';
+    notice('Arena unavailable',safeArenaMessage(error,fallback),[['Exit',exit]]);
+    // The platform already emits a diagnostic for failed context recovery.
+    if(stage!=='recovery')reportArenaFailure(error,stage);
+  }
   async function start(){
+    let stage='decode';
     try{
       const assets=await loadArenaAssets(signal,(done,total)=>{
         if(!disposed)ui.loading.textContent='Preparing arena · '+done+' / '+total;
       });
       if(disposed)return;
-      renderer=await createGpuScene({assets,canvas,layout:duel.layout,signal,onAvailability(ok,message){
+      stage='init';
+      renderer=await createGpuScene({assets,canvas,layout:duel.layout,signal,onFailure:unavailable,onAvailability(ok,message){
         if(disposed)return;
         blocked=!ok;ui.loading.hidden=ok;ui.loading.textContent=message;
-        if(ok&&ready)draw();
+        if(ok&&ready){
+          draw();
+          if(!started&&!menu)receive(ctx.getState());
+        }
         sync();
       }});
       if(disposed){renderer.dispose();return;}
@@ -156,12 +170,11 @@ export function renderSession(ctx){
         onInteract:()=>duel.skill('guard'),enabled,signal,
         actions:Object.entries(ui.actions).map(([key,button])=>({button,activate:()=>activate(key)}))});
       clock=createLoop(frame,{maxDt:.1});
+      stage='render';
       ready=true;ui.loading.hidden=true;
       draw();receive(ctx.getState());
     }catch(error){
-      if(disposed)return;
-      blocked=true;ui.loading.hidden=true;
-      notice('Arena unavailable',safeArenaMessage(error,'startup'),[['Exit',exit]]);
+      unavailable(error,stage);
     }
   }
   unsubscribe=ctx.subscribe(receive);void start();

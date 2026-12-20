@@ -15,7 +15,11 @@ async function read(path,limit,signal){
 }
 
 export async function loadArenaAssets(signal,onProgress=()=>{}){
- const visibility=await loadVisibility();
+ const api=window.StudyVerseAssets;
+ if(!api?.has||!api.instantiateWasm)fail('asset_service');
+ if(!api.has('assets/visibility.wasm')&&!api.has('assets/vector.wasm'))fail('asset_missing');
+ let visibility;
+ try{visibility=await loadVisibility();}catch{fail(signal.aborted?'cancelled':'wasm');}
  const resident=new Set(['heroLow','golemLow','platform11','floorSealLow','floorFacet','goldRing',
   'shadow','target','sessionCollectible','pulseLow','pulseImpact','waveBoundary','fireballReducedLow',
   'hazardImpact','protection','dashEffect','dashEffectReduced','blinkEffect','blinkEffectReduced','dashTrail']);

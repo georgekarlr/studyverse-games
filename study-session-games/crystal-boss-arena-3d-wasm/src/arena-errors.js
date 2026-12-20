@@ -8,8 +8,9 @@ const MESSAGES=Object.freeze({
  arena_state:'The arena could not prepare the question layout.',
  webgl:'WebGL 2 is unavailable on this device or browser.',
  context:'WebGL 2 was interrupted while preparing the arena.',
+ wasm:'The arena could not start WebAssembly. Open the complete game in an updated StudyVerse player with WebAssembly enabled.',
  asset_service:'The offline asset service is unavailable. Re-import and save the complete game.',
- asset_missing:'Required offline graphics are missing. Re-import and save the complete game.',
+ asset_missing:'Required game assets are missing. Re-import and save the complete game.',
  asset_read:'StudyVerse could not deliver the offline graphics. Re-import and save the complete game.',
  mesh:'The offline 3D models are incomplete or invalid. Re-import the complete game.',
  ui:'The offline interface artwork is incomplete or invalid. Re-import the complete game.',
@@ -21,7 +22,7 @@ const MESSAGES=Object.freeze({
  graphics_contract:'The graphics module contract is incomplete. Re-import and save the complete game.',
  palette_dimensions:'The required animation palette dimensions are unsupported or invalid. Re-import the complete game or use a compatible WebGL 2 device.',
  controls:'The arena controls could not initialize. Re-import the complete game.',
- render:'The native 3D renderer encountered an unexpected error.',
+ render:'The arena could not draw the scene. Reopen the study session.',
  cancelled:'Arena preparation was cancelled.',
  startup:'The arena could not initialize. Reopen the game.'
 });
@@ -35,6 +36,18 @@ export function checkGraphics(gl,stage){
  const status=gl.getError();if(status===gl.NO_ERROR)return;
  reportGraphicsDiagnostic({code:Object.hasOwn(GL_ERRORS,status)?status:'unknown_error',stage:stage==='frame'?'render':stage==='shader'?'compile':'upload',severity:status===37442?'warn':'error',rendererKind:'webgl2'});
  throw new ArenaStartupError('gpu',{stage:STAGES[stage]||STAGES.setup,status:Number.isSafeInteger(status)?status:null});
+}
+// Keep raw exceptions, game paths and study data out of host diagnostics.
+export function reportArenaFailure(error,stage){
+ const reason=error instanceof ArenaStartupError?error.code:null;
+ if(reason==='cancelled'||reason==='gpu'||reason==='webgl')return; // Already reported or intentionally cancelled.
+ let code='unknown_error';
+ if(reason==='asset_missing')code='asset_missing';
+ else if(reason==='asset_read'||reason==='asset_service')code='managed_asset_read_failed';
+ else if(['mesh','material','ui','graphics_contract'].includes(reason))code='asset_integrity';
+ else if(reason==='wasm'||reason==='shader_compile'||reason==='shader_link')stage='compile';
+ else if(stage==='render')code='runtime_interrupted';
+ reportGraphicsDiagnostic({code,stage,severity:'error'});
 }
 export function safeArenaMessage(error,fallback='startup'){
  if(error instanceof ArenaStartupError){

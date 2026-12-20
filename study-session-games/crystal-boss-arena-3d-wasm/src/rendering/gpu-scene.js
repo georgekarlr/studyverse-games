@@ -1,6 +1,6 @@
 import {display} from '../platform-display.js';
 import {attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
-import {fail,checkGraphics,safeArenaMessage} from '../arena-errors.js';
+import {fail,checkGraphics} from '../arena-errors.js';
 import {createArenaCamera} from './camera.js';
 import {createTemple,createAssetPresentation} from './asset-scene.js';
 import {samplePalette} from './animation-playback.js';
@@ -172,7 +172,7 @@ function backend(gl,assets,staticCommands,layout){
  return {draw,dispose,updateLayout(commands,next){staticCommands=commands;light=lightMatrix(next.radius);staticKey='';shadowFrame=-Infinity;}};
  }catch(e){dispose();throw e;}
 }
-export async function createGpuScene({canvas,layout,assets,signal,onAvailability,camera,quality}){
+export async function createGpuScene({canvas,layout,assets,signal,onAvailability,onFailure,camera,quality}){
  camera=camera||createArenaCamera();quality=quality||createGraphicsQuality();
  let gl;try{gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:false,powerPreference:'high-performance'});}catch{}if(!gl){reportGraphicsDiagnostic({code:'capability_unsupported',stage:'init',severity:'error',rendererKind:'webgl2',rendererSupport:'unsupported'});fail('webgl');}
  if(gl.isContextLost())fail('context');if(signal.aborted)fail('cancelled');
@@ -185,7 +185,7 @@ export async function createGpuScene({canvas,layout,assets,signal,onAvailability
   onLost(){if(closed)return;quality.resetClock();engine?.dispose(true);engine=null;unavailable=true;onAvailability(false,'3D graphics interrupted. Waiting for WebGL 2 to recover.');},
   onRebuildResources(){if(!closed&&!signal.aborted)engine=backend(gl,assets,staticCommands,layout);},
   onRestored(){if(closed||signal.aborted)return;quality.resetClock();reported=false;lastReport=-Infinity;unavailable=false;onAvailability(true,'3D graphics restored.');},
-  onRestoreFailed(error){if(closed)return;unavailable=true;onAvailability(false,safeArenaMessage(error,'render')+' Return to Study Standard.');}
+  onRestoreFailed(error){if(closed)return;unavailable=true;onFailure(error,'recovery');}
  });
  const cancelRecovery=()=>{display.dispose();viewport.dispose();recovery.dispose();};signal.addEventListener('abort',cancelRecovery,{once:true});
  const shadowLevels={off:0,low:512,medium:1024,high:1536};
@@ -205,7 +205,11 @@ export async function createGpuScene({canvas,layout,assets,signal,onAvailability
    const cameraFrame=camera.frame(view,w,h);const report={...engine.draw(cameraFrame,presentation.frame(view,cameraFrame.reduced),config),backlogMs:view.presentation?.backlogMs??0,discardedMs:view.presentation?.discardedMs??0};display.finish();report.residentBytes+=display.bytes;quality.sample(now,view.phase==='arena'&&!view.paused&&!document.hidden,report);if(!reported||now-lastReport>=1000){checkGraphics(gl,'frame');reported=true;}
    if(now-lastReport>=1000){lastReport=now;const s=quality.view().stats,metrics={reportedGpuBytes:Math.max(0,report.residentBytes),canvasWidth:report.width,canvasHeight:report.height,cpuSubmissionMs:report.cpuMs,gpuElapsedMs:report.gpuMs};const frameMs=s?.frameMs;if(Number.isFinite(frameMs)&&frameMs>0&&!view.paused&&!document.hidden){metrics.fps=Math.min(240,1000/frameMs);metrics.frameIntervalP50Ms=s.p50;metrics.frameIntervalP95Ms=s.p95;metrics.worstFrameIntervalMs=s.worst;metrics.longFrameCount=s.longFrames;}reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics});}
 
-  }catch(error){if(gl.isContextLost())return;unavailable=true;quality.resetClock();engine?.dispose();engine=null;onAvailability(false,safeArenaMessage(error,'render')+' Return to Study Standard.');}
+  }catch(error){
+   if(gl.isContextLost())return;
+   unavailable=true;quality.resetClock();engine?.dispose();engine=null;
+   onFailure(error,'render');
+  }
  }
  return {draw,dispose(){if(closed)return;closed=true;display.dispose();viewport.dispose();signal.removeEventListener('abort',cancelRecovery);recovery.dispose();engine?.dispose(gl.isContextLost());engine=null;}};
 }

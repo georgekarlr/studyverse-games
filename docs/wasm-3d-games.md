@@ -1,6 +1,6 @@
 # Playing the 3D WASM editions
 
-These six games install separately alongside the originals. Choose a WASM edition to use WebAssembly for movement, collision checks and drawing detail. The games keep their original controls, study rules and graphics menus. Performance depends on the device, camera view and chosen graphics settings.
+These seven games install separately alongside the originals. Choose a WASM edition to use WebAssembly for movement, collision checks and drawing detail. The games keep their original controls, study rules and graphics menus. Performance depends on the device, camera view and chosen graphics settings.
 
 ## Import and play
 
@@ -18,6 +18,13 @@ These six games install separately alongside the originals. Choose a WASM editio
 | Crystal Arena 3D WASM | Standard, multiple select | [Crystal Arena](../standard-study-games/crystal-arena-3d-wasm) |
 | Crystal Arena 3D — Session WASM | Session, seven study item types | [Session Crystal Arena](../study-session-games/crystal-arena-3d-wasm) |
 | Boss Arena 3D WASM | Session, continuous encounters with immediate checking | [Boss Arena](../study-session-games/boss-arena-3d-wasm) |
+| Crystal Boss Arena 3D WASM | Session, Completion or Mastery with Check After Answering | [Crystal Boss Arena](../study-session-games/crystal-boss-arena-3d-wasm) |
+
+## Starting Crystal Boss Arena
+
+Wait for **The Crown Warden** and select **Enter arena** to start the duel. StudyVerse can show **Running** while the arena is still loading. Frame statistics begin during play.
+
+If **Arena unavailable** appears, read the message and choose **Exit**. For missing assets, pull the complete Crystal Boss Arena folder again and save the module. For a WebGL 2 or WebAssembly message, use a browser that supports both. **Runtime Diagnostics** also records startup errors.
 
 ## Offline use and compatibility
 
@@ -43,7 +50,7 @@ In Maze Quest, Car Parking and Cargo Crane, the renderer keeps base meshes on th
 | Cargo Crane | Acceleration, yard limits and sliding along barriers |
 | Maze Quest | Arrow flight and hits along the path between frames |
 | Both Crystal Arenas | Separation from neighboring golems, using their latest positions |
-| Boss Arena | Player acceleration, arena limits and projectile movement and hits |
+| Boss Arena and Crystal Boss Arena | Player acceleration, arena limits and projectile movement and hits |
 
 To use these updates with an earlier WASM installation, import the full updated WASM folder and save the new version. Keep the original edition available if you want to compare them. For a fair comparison, use the same device, study set, camera view and graphics settings.
 
