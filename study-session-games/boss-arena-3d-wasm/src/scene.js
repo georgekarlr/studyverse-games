@@ -118,7 +118,10 @@ function createRenderer(canvas,assets){
    const asset=assets.composites[kind],variant=asset.variants[key],placement=transform(actor.x,0,actor.z,1,1,1,actor.heading||0);
    if(!variant)throw Error('Required character graphics variant is unavailable.');
    let focus=null,bodyRoot=null,energy=0;
-   composite.captureBaked(kind,key,data=>{
+   // A cast or shield can cross into view even when its owner is outside.
+   const needsAttachment=(kind==='hero'&&world.swing)||(kind==='guardian'&&protectedState);
+   if(!visible&&!needsAttachment)metrics.cull(variant.shapes.length);
+   else composite.captureBaked(kind,key,data=>{
     energy=bodyPlayback.sample(kind,asset,key,world,actor,data);
     if(kind==='hero'&&world.swing&&energy>=.025){const index=variant.locals.lastIndexOf(14);if(index<0)throw Error('Required cast attachment is missing.');focus=multiply(placement,bodyPartMatrix(data,variant.slots[index],anchorMatrix));}
     if(kind==='guardian'&&protectedState){const index=variant.locals.indexOf(26);if(index<0)throw Error('Required guardian attachment is missing.');bodyRoot=multiply(placement,bodyPartMatrix(data,variant.slots[index],anchorMatrix));}
@@ -169,7 +172,10 @@ function createRenderer(canvas,assets){
      const o=group.obstruction;
      if(o){const radius=(o.radius||1.25)*(occluded.get(o)?1.18:1);const hide=sceneryObstructsView(o,viewEye,player,radius)||sceneryObstructsView(o,viewEye,target,radius)||(camera.mode==='guardian'&&sceneryObstructsView(o,viewEye,boss,radius));occluded.set(o,hide);if(hide){hiddenProps+=group.count;continue;}}
      visibleGroups.push(group);
-    }}metrics.cull(hiddenProps);composite.setEnvironment(visibleGroups,budget.detail);
+    }
+    composite.setEnvironment(visibleGroups,budget.detail);
+    }
+    metrics.cull(hiddenProps);
     visibilityMs=performance.now()-visibilityStarted;const assemblyStarted=performance.now();
     activeKeys.clear();activeKeys.add('hero');activeKeys.add('guardian');for(const f of world.summons||[])activeKeys.add(f.id??f);lod.begin(activeKeys);
     const guardianLod=lod.choose('guardian',boss,eye,h,quality,4.2),heroLod=lod.choose('hero',player,eye,h,quality,2.2);

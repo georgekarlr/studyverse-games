@@ -80,10 +80,10 @@ export function createCompositeRenderer(gl,scope,assets,compile,fragment,metrics
    const slotKey=identity||'effect:'+kind+':'+key;let index=identity?actorSlots.get(identity):undefined;
    if(index===undefined){index=findSlot(slotKey);if(index<0)index=findFree();}
    if(index<0||used[index])throw Error('Arena graphics palette slot is unavailable.');
-   used[index]=1;next++;const s=slots[index];s.identity=slotKey;s.used=0;s.model=model;s.variant=variant;s.kind=kind;s.placement=placement;s.data.fill(0);return s;
+   used[index]=1;next++;const s=slots[index];s.identity=slotKey;s.used=0;s.model=model;s.variant=variant;s.kind=kind;s.placement=placement;return s;
   }
   function capture(kind,key,run,visible=true,identity=null){
-   const previous=active,s=acquireSlot(kind,key,identity,IDENTITY);active=s;
+   const previous=active,s=acquireSlot(kind,key,identity,IDENTITY);s.data.fill(0);active=s;
    try{run();}finally{active=previous;}
    if(!s.used)return;if(s.used!==s.variant.shapes.length)throw Error('Incomplete required effect palette.');
    if(visible)queue.push(s);else metrics.cull(s.used);
@@ -114,16 +114,31 @@ export function createCompositeRenderer(gl,scope,assets,compile,fragment,metrics
    draws=actorDraws=effectDraws=environmentDraws=uploadBytes=uploads=skips=0;
   }
   function issue(offset,count){gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,offset*2);metrics.draw(count);draws++;}
+  // Submit changes before the first draw that reads this shared buffer.
+  // Each queued actor or effect owns a distinct slot for the entire frame.
+  function uploadPalettes(){
+   gl.bindBuffer(gl.UNIFORM_BUFFER,paletteBuffer);
+   for(const s of queue){
+    const n=s.variant.paletteFloats;
+    if(s.rotation>=0&&s.lastCount===n&&same(s.previous,s.data,n)){skips++;continue;}
+    s.rotation=(s.rotation+1)%3;
+    s.lastCount=n;
+    gl.bufferSubData(gl.UNIFORM_BUFFER,(s.i*3+s.rotation)*stride,s.data,0,n);
+    const previous=s.previous;
+    s.previous=s.data;
+    s.data=previous;
+    uploads++;
+    uploadBytes+=n*4;
+   }
+  }
   function render({vp,eye,player,boss,budget,detailMap,restoreWinding}){
    if(!queue.length&&!environmentEnabled)return;
    let activeProgram=null,activeVao=null;function bindVao(vao){if(vao!==activeVao){gl.bindVertexArray(vao);activeVao=vao;}}function activate(p,uniforms){if(p===activeProgram)return;activeProgram=p;gl.useProgram(p);gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform1f(uniforms.gridReady,detailMap.ready()?1:0);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);}gl.disable(gl.CULL_FACE);activate(program,u);
    try{
     if(environmentEnabled){gl.uniformMatrix4fv(u.actorPlacement,false,IDENTITY);bindVao(environment.vao);for(const ch of environment.chunks){if(!ch.ranges.length)continue;gl.bindBufferBase(gl.UNIFORM_BUFFER,0,ch.buffer);for(const r of ch.ranges){issue(r.offset,r.count);environmentDraws++;}}}
-    gl.bindBuffer(gl.UNIFORM_BUFFER,paletteBuffer);
+    if(queue.length)uploadPalettes();
     for(const s of queue){
      const uniforms=s.kind==='effects'?effectUniforms:u;activate(s.kind==='effects'?effectProgram:program,uniforms);gl.uniformMatrix4fv(uniforms.actorPlacement,false,s.placement);
-     const n=s.variant.paletteFloats;
-     if(s.rotation<0||s.lastCount!==n||!same(s.previous,s.data,n)){s.rotation=(s.rotation+1)%3;s.lastCount=n;const offset=(s.i*3+s.rotation)*stride;gl.bufferSubData(gl.UNIFORM_BUFFER,offset,s.data,0,n);const previous=s.previous;s.previous=s.data;s.data=previous;uploads++;uploadBytes+=n*4;}else skips++;
      gl.bindBufferRange(gl.UNIFORM_BUFFER,0,paletteBuffer,(s.i*3+s.rotation)*stride,BLOCK_BYTES);
      bindVao(s.model.vao);issue(s.variant.offset,s.variant.count);
      if(s.kind==='effects')effectDraws++;else actorDraws++;

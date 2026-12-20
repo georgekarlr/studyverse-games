@@ -28,25 +28,52 @@ export function validateBodyPalette(raw,kind,variants){
  ranges.sort((a,b)=>a[0]-b[0]);let end=0;for(const [start,next] of ranges){check(start===end);end=next;}check(end===raw.bytes);
  return {bytes:raw.bytes,pageBytes:raw.pageBytes.slice(),groups};
 }
+// Clips store deltas. Channels that are zero across every keyframe never
+// affect a pose. Resolve source and destination indices once at load time.
+function decodeTrack(buffer,track,parts){
+ const stride=parts*CHANNELS.length;
+ const values=new Int16Array(buffer,track.offset,(track.count+1)*stride);
+ const pairs=[];
+ for(let source=0;source<stride;source++){
+  for(let at=source;at<values.length;at+=stride){
+   if(values[at]===0)continue;
+   const row=Math.floor(source/CHANNELS.length);
+   pairs.push(source,row*20+CHANNELS[source%CHANNELS.length]);
+   break;
+  }
+ }
+ return {values,count:track.count,stride,channels:new Uint16Array(pairs)};
+}
 export function decodeBodyPalette(descriptor,buffer){
  check(buffer instanceof ArrayBuffer&&buffer.byteLength===descriptor.bytes);const view=new DataView(buffer),groups=Object.create(null);
  for(const [key,g] of Object.entries(descriptor.groups)){const modes=Object.create(null);for(const [name,m] of Object.entries(g.modes)){
    const base=new Float32Array(g.parts*20);for(let i=0;i<base.length;i++){const n=view.getFloat32(m.base+i*4,true);check(Number.isFinite(n)&&Math.abs(n)<=32);base[i]=n;}
-   const tracks=Object.create(null);for(const [k,t] of Object.entries(m.tracks)){const count=(t.count+1)*g.parts*13;tracks[k]={count:t.count,values:new Int16Array(buffer,t.offset,count)};}
+   const tracks=Object.create(null);for(const [k,t] of Object.entries(m.tracks))tracks[k]=decodeTrack(buffer,t,g.parts);
    modes[name]={base,tracks};
   }groups[key]={parts:g.parts,modes};
  }return {groups,byteLength:buffer.byteLength};
 }
 export function createBodyPlayback(){
  const castScratch=new Float32Array(12),guardianScratch=new Float32Array(6),rows=new Float32Array(128*20);
+ const partRows=Array.from({length:rows.length/20},(_,i)=>rows.subarray(i*20,i*20+20));
+ const groups=new WeakMap();
  function castPose(motion,swing){if(!swing)return null;const track=motion.tracks.cast0;if(!track)throw Error('Unknown required hero animation state.');return sampleMotionTrack(track,swing.progress,castScratch);}
  function sample(kind,asset,key,world,actor,out){
-  const variant=asset.variants[key],group=asset.body.groups[key.split(':').slice(1).join(':')],reduced=Boolean(world.reducedMotion),mode=group.modes[reduced?'reduced':'normal'],n=group.parts;
+  const variant=asset.variants[key];
+  let group=groups.get(variant);
+  if(!group){
+   group=asset.body.groups[key.slice(key.indexOf(':')+1)];
+   groups.set(variant,group);
+  }
+  const reduced=Boolean(world.reducedMotion),mode=group.modes[reduced?'reduced':'normal'],n=group.parts;
   rows.set(mode.base,0);
   function layer(name,progress,weight=1,loop=false){
    if(weight===0)return;const track=mode.tracks[name];if(!track)throw Error('Required body animation clip unavailable.');
-   const p=loop?period(Number.isFinite(progress)?progress:0):clamp(progress),f=p*track.count,i=Math.min(track.count-1,Math.floor(f)),a=f-i,stride=n*13,offset=i*stride,data=track.values;
-   for(let j=0;j<n;j++)for(let k=0;k<13;k++){const at=offset+j*13+k;rows[j*20+CHANNELS[k]]+=(data[at]+(data[at+stride]-data[at])*a)*weight/2048;}
+   const p=loop?period(Number.isFinite(progress)?progress:0):clamp(progress),f=p*track.count,i=Math.min(track.count-1,Math.floor(f)),a=f-i,stride=track.stride,offset=i*stride,data=track.values,channels=track.channels;
+   for(let j=0;j<channels.length;j+=2){
+    const at=offset+channels[j];
+    rows[channels[j+1]]+=(data[at]+(data[at+stride]-data[at])*a)*weight/2048;
+   }
   }
   const t=Number.isFinite(world.t)?world.t:0;let cast=null;
   if(kind==='hero'){
@@ -72,7 +99,7 @@ export function createBodyPlayback(){
    else if(state!=='roam')layer('rest',0);
    if(!reduced){if(floating){layer('hover',actor.age*4/TAU,1,true);layer('wing',actor.age*5/TAU,1,true);if(kind==='solar')layer('spin',t*.45/TAU,1,true);}else layer('breath',t/Math.PI,1,true);}
   }
-  out.fill(0);for(let i=0;i<n;i++){const at=i*20;rows[at+15]=Math.max(0,rows[at+15]);out.set(rows.subarray(at,at+20),variant.slots[i]*20);}
+  out.fill(0);for(let i=0;i<n;i++){const at=i*20;rows[at+15]=Math.max(0,rows[at+15]);out.set(partRows[i],variant.slots[i]*20);}
   return cast?clamp(cast[11]):0;
  }
  return {sample};
