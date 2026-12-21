@@ -52,12 +52,12 @@ export function renderSession(ctx){
     if(disposed||!ready||blocked||encounter.phase()!=='arena'||host?.encounter?.paused)return;
     const relaxed=encounter.view().relaxed;
     notice(started?'Duel paused':'The Crown Warden',
-      'Land five strikes to open a question. Correct answers heal you and strengthen your attacks. The Warden holds at 1 HP until StudyVerse clears your study goal.\n\nMove with the stick or WASD. Strike with F or Space. Dash with Shift, blink with E and guard with Q. Leave the ring before it fills and dodge the lines of fire. Press H to pause.',
+      'Land five hits to open a question. Correct answers restore vitality and boost your attacks. Complete your study goal to break the crown.',
       [[started?'Resume duel':'Enter arena',()=>{started=true;close();}],
        [relaxed?'Practice · no damage':'Challenge · take damage',()=>{encounter.setRelaxed(!relaxed);guide();}],
        [audio.view().enabled?'Sound on':'Sound off',()=>{audio.set({enabled:!audio.view().enabled});guide();}],
        ['Exit',exit]]);
-    menu=true;
+    ui.guide();menu=true;
   }
   function review(){
     if(disposed||finishTimer)return;
@@ -164,6 +164,10 @@ export function renderSession(ctx){
         sync();
       }});
       if(disposed){renderer.dispose();return;}
+      listen(canvas,'pointerdown',e=>{
+        if(!enabled()||e.button!==0||!renderer.hitsWarden(e.clientX,e.clientY))return;
+        e.preventDefault();duel.strike();
+      });
       const activate=key=>key==='attack'?duel.strike():duel.skill(key);
       input=createControls({joystick:ui.joystick,thumb:ui.thumb,field:canvas,
         onMove:duel.move,onQuestion:guide,onInfo:guide,onSkill:duel.skill,onAttack:duel.strike,

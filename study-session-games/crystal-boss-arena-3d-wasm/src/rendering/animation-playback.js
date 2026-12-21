@@ -17,7 +17,6 @@ function frameView(p,start,n){
  if(!view){view=p.subarray(start,start+n);views.set(start,view);}
  return view;
 }
-export function sampleValue(asset,key,t,index){const {a,b,f}=offsets(asset,key,t);return mix(asset.palette[a+index],asset.palette[b+index],f);}
 export function samplePalette(asset,command,out,offset){
  const n=asset.slots*PART_FLOATS,p=asset.palette;
  function write(key,t=0){const {a,b,f}=offsets(asset,key,t);if(!f||a===b){out.set(frameView(p,a,n),offset);return;}for(let i=0;i<n;i++)out[offset+i]=mix(p[a+i],p[b+i],f);}
@@ -29,15 +28,19 @@ export function samplePalette(asset,command,out,offset){
   if(cast){const bob=out[offset+7]-p[7],clip='cast'+cast.combo;delta(clip,cast.progress,1);const {a,b,f}=offsets(asset,clip,cast.progress),first=cast.combo%2?4:7;
    for(let slot=first;slot<first+3;slot++){const start=slot*PART_FLOATS;for(let i=0;i<PART_FLOATS;i++)out[offset+start+i]=mix(p[a+start+i],p[b+start+i],f);out[offset+start+7]+=bob;}
   }
- }else if(command.golem){
-  const g=command.golem;write(g.reduced?'reduced':'gait',cycle(g.gait/TAU));if(g.flash)delta('flash',0,1);
- }else {const t=command.time||0;write(command.clip||'base',t);if(command.loop&&t>.9){const w=(t-.9)/.1;for(let i=0;i<n;i++)out[offset+i]=mix(out[offset+i],p[i],w);}}
+ }else if(command.warden){
+  const w=command.warden;
+  if(w.reduced)write(w.warning?'charge':'reduced',1);
+  else{
+   write('gait',cycle(w.gait/TAU));
+   if(w.warning)delta('charge',1-w.warning.left/w.warning.duration,1);
+   else if(w.release!==null)delta('release',w.release,1);
+   else delta('idle',cycle(w.elapsed/2.4),1);
+  }
+  if(w.flash)delta('flash',0,1);
+ }else write(command.clip||'base',command.time||0);
 }
-export function golemBob(asset,c,reduced){return reduced?0:sampleValue(asset,'gait',cycle((c.gait||0)/TAU),7)-asset.palette[7];}
 export function createHeroPlayback(){
  let last=null,run=0,dash=0,blink=0,hit=0;
  return {frame(view,reduced){const p=view.player,t=view.elapsed,dt=last===null?0:Math.max(0,Math.min(.1,t-last));last=t;const blend=(a,b,s)=>mix(a,b,1-Math.exp(-s*dt));run=blend(run,clamp(p.speed/5.2),15);dash=blend(dash,p.skill==='dash'?1:0,22);blink=blend(blink,p.skill==='blink'?1:0,20);hit=blend(hit,view.recovery>.82?1:0,20);return {gait:p.gait,elapsed:t,run,dash,blink,hit,reduced,cast:view.pulse};}};
 }
-
-// Transfer motion belongs to the answer crystal's own required animation clip.
-export function sampleTransfer(asset,t){return [sampleValue(asset,'transfer',t,30),sampleValue(asset,'transfer',t,31)];}

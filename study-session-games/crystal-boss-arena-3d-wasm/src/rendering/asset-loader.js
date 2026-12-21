@@ -1,6 +1,6 @@
 import {loadVisibility} from '../../visibility.js';
-import {ArenaStartupError,fail} from '../arena-errors.js';
-import {OBJECTS,PACKAGES} from './asset-manifest.js';
+import {fail} from '../arena-errors.js';
+import {OBJECTS} from './asset-manifest.js';
 import {decodeObject} from './composite-format.js';
 async function read(path,limit,signal){
  if(signal.aborted)fail('cancelled');
@@ -20,16 +20,19 @@ export async function loadArenaAssets(signal,onProgress=()=>{}){
  if(!api.has('assets/visibility.wasm')&&!api.has('assets/vector.wasm'))fail('asset_missing');
  let visibility;
  try{visibility=await loadVisibility();}catch{fail(signal.aborted?'cancelled':'wasm');}
- const resident=new Set(['heroLow','golemLow','platform11','floorSealLow','floorFacet','goldRing',
-  'shadow','target','sessionCollectible','pulseLow','pulseImpact','waveBoundary','fireballReducedLow',
-  'hazardImpact','protection','dashEffect','dashEffectReduced','blinkEffect','blinkEffectReduced','dashTrail']);
- const meshes=Object.create(null),total=Object.values(PACKAGES).reduce((n,p)=>n+p.pages.length,0)+1;let done=0;
- for(const [key,pkg] of Object.entries(PACKAGES))for(const page of pkg.pages){
-  const bytes=await read(page.path,page.bytes,signal);if(bytes.byteLength!==page.bytes)fail('mesh');let offset=0;
-  for(const name of page.variants){const desc=OBJECTS[name];if(!desc||desc.package!==key||desc.path!==page.path||desc.offset!==offset||Object.hasOwn(meshes,name))fail('mesh');try{if(resident.has(name))meshes[name]=decodeObject(bytes,desc);}catch(e){if(e instanceof ArenaStartupError)throw e;fail('mesh');}offset+=desc.bytes;}
-  if(offset!==page.bytes)fail('mesh');onProgress(++done,total);
+ const meshes=Object.create(null),entries=Object.entries(OBJECTS);
+ const total=entries.reduce((n,[,d])=>n+1+Number(!!d.motion),1);
+ let done=0;
+ async function asset(desc){
+  const buffer=await read(desc.path,desc.bytes,signal);
+  if(buffer.byteLength!==desc.bytes)fail('mesh');
+  onProgress(++done,total);
+  return buffer;
  }
- if(Object.keys(meshes).length!==resident.size)fail('mesh');
+ for(const [name,desc] of entries){
+  const model=await asset(desc),motion=desc.motion?await asset(desc.motion):null;
+  try{meshes[name]=decodeObject(model,desc,motion);}catch{fail('mesh');}
+ }
  const material=await read('assets/celestial-material-array.bin',262144,signal);if(material.byteLength!==262144)fail('material');onProgress(++done,total);
  return {visibility,meshes,material:new Uint8Array(material)};
 }

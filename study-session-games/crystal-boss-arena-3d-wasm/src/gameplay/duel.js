@@ -1,16 +1,15 @@
-import {physics} from '../../visibility.js';
+import {createFireballs,clearTower,RELEASE_TIME} from './fireballs.js';
 import {createPlayerMobility} from './player-mobility.js';
 import {CAST_COMBO,CAST_BUFFER,CAST_RESET} from './attack-combo.js';
 
 const reach=6.4;
-const safeRadius=3.15;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function createDuel(encounter,sound){
-  const layout={radius:11,start:{x:0,z:3.5}};
+  const layout={radius:11,tower:{x:3.42,z:-6.45},start:{x:0,z:3.5}};
   const hero=createPlayerMobility(layout.start,9.6),player=hero.player;
   const boss={x:0,z:-1.5,heading:0,gait:0};
-  const bolts=[];
-  let elapsed=0,recovery=0,flash=0,turn=0,next=2.6,warning=null,impact=null;
+  const fire=createFireballs(layout,sound,damage);
+  let elapsed=0,recovery=0,flash=0,next=1.4,warning=null,recoil=0;
   let cast=null,queued=false,lastCast=-10,combo=0,guard=0,guardWait=0;
   const rage=()=>encounter.guardianRatio()<=.5;
   const inRange=()=>distance(player,boss)<=reach;
@@ -24,7 +23,7 @@ export function createDuel(encounter,sound){
     if(!inRange())return;
     if(elapsed-lastCast>CAST_RESET)combo=0;
     if(!player.skill)player.heading=Math.atan2(boss.x-player.x,boss.z-player.z);
-    cast={from:{x:player.x,z:player.z},to:{x:boss.x,z:boss.z},age:0,
+    cast={from:{x:player.x,z:player.z},age:0,
       combo,duration:CAST_COMBO[combo].duration};
     lastCast=elapsed;
     combo=(combo+1)%CAST_COMBO.length;
@@ -43,33 +42,21 @@ export function createDuel(encounter,sound){
     sound('impact');
   }
   function windUp(){
-    const slam=turn++%2===0;
-    const duration=rage()?.94:1.25;
-    warning={kind:slam?'slam':'volley',left:duration,duration,
-      angle:Math.atan2(player.x-boss.x,player.z-boss.z),radius:safeRadius};
-    sound(slam?'wave':'orb');
+    const hot=rage(),duration=hot ? .94 : 1.25;
+    warning={left:duration,duration,angle:boss.heading,spread:hot?2:1,speed:hot?6.5:5.4};
+    sound('orb');
   }
   function unleash(){
-    const w=warning;
-    warning=null;
-    if(w.kind==='slam'){
-      impact={x:boss.x,z:boss.z,left:.36};
-      if(distance(player,boss)<=w.radius)damage(18);
-    }else{
-      const spread=rage()?2:1,speed=rage()?6.5:5.4;
-      for(let i=-spread;i<=spread;i++){
-        const angle=w.angle+i*.33;
-        bolts.push({age:0,x:boss.x,z:boss.z,dx:Math.sin(angle)*speed,dz:Math.cos(angle)*speed,angle});
-      }
-    }
-    next=rage()?1.65:2.3;
+    fire.volley(boss,warning);
+    warning=null;recoil=RELEASE_TIME;
+    next=rage()?2.2:3.25;
   }
   function step(dt,capture){
     capture(player,boss);
-    elapsed+=dt;hero.step(dt);
+    elapsed+=dt;hero.step(dt);clearTower(player,layout.tower,1.25);
     guard=Math.max(0,guard-dt);guardWait=Math.max(0,guardWait-dt);
     recovery=Math.max(0,recovery-dt);flash=Math.max(0,flash-dt);
-    if(impact&&(impact.left-=dt)<=0)impact=null;
+    recoil=Math.max(0,recoil-dt);
     if(cast){
       cast.age+=dt;
       if(cast.age>=cast.duration){
@@ -88,7 +75,7 @@ export function createDuel(encounter,sound){
       boss.heading=Math.atan2(player.x-boss.x,player.z-boss.z);
       const d=distance(player,boss);
       const speed=(rage()?2.25:1.55)*dt;
-      if(d>1.85){
+      if(d>3.45&&!recoil){
         boss.x+=Math.sin(boss.heading)*speed;
         boss.z+=Math.cos(boss.heading)*speed;
         boss.gait+=speed*3;
@@ -103,28 +90,17 @@ export function createDuel(encounter,sound){
     }
     const r=Math.hypot(boss.x,boss.z);
     if(r>8.1){boss.x*=8.1/r;boss.z*=8.1/r;}
-    if(bolts.length)stepBolts(dt);
-  }
-  function stepBolts(dt){
-    // Six doubles per orb. The scalar and SIMD builds share this layout.
-    const {kernel,data}=physics();
-    for(let i=0;i<bolts.length;i++){
-      const b=bolts[i],at=i*6;
-      data[at]=b.x;data[at+1]=b.z;data[at+2]=b.dx;data[at+3]=b.dz;data[at+4]=b.age;
-    }
-    kernel.orbs(bolts.length,dt,player.x,player.z);
-    for(let i=bolts.length-1;i>=0;i--){
-      const b=bolts[i],at=i*6;
-      b.x=data[at];b.z=data[at+1];b.age=data[at+4];
-      if(data[at+5]===2)damage(12);
-      if(data[at+5]||Math.hypot(b.x,b.z)>11)bolts.splice(i,1);
-    }
+    clearTower(boss,layout.tower,1.85);
+    fire.step(dt,player);
   }
   function resumeRound(){
-    bolts.length=0;warning=null;next=2.1;recovery=.85;queued=false;
+    fire.reset();warning=null;next=1.4;recoil=0;recovery=.85;
+    queued=false;cast=null;combo=0;lastCast=-10;
   }
   function view(){
-    return {layout,elapsed,player:hero.view(),boss,bolts,warning,impact,recovery,guard,
+    return {layout,elapsed,player:hero.view(),boss,bolts:fire.bolts,tower:fire.view(),warning,recovery,guard,
+      release:recoil?1-recoil/RELEASE_TIME:null,queued,
+      attack:CAST_COMBO[cast?cast.combo:elapsed-lastCast>CAST_RESET?0:combo].name,
       flash:flash>0,rage:rage(),inRange:inRange(),phase:encounter.phase(),
       pulse:cast?{...cast,progress:cast.age/cast.duration}:null};
   }

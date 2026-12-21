@@ -32,6 +32,14 @@ The gold rings are fixed floor markings. The floor stays clear of distance fog e
 
 Wait for **The Crown Warden** and select **Enter arena** to start the duel. StudyVerse can show **Running** while the arena is still loading. Frame statistics begin during play.
 
+Move with the stick, WASD or arrow keys. When the blue target ring appears, tap the Warden, choose **Strike**, or press F or Space. Tap again near the end of a strike to queue the next one. A quick five-strike combo ends with **Radiance**. The five gold diamonds track hits toward your next question, even if you pause between strikes.
+
+- **Fireball tower** shows the time until its next shot. When the crystal lights up, keep moving. The orange fireball aims at your position when it launches.
+- **Crown Warden** raises his arms and marks the volley with floating arrows. Move between the arrows or use Guard (Q), Dash (Shift) or Blink (E). At half health, he fires five shots instead of three. The blue ring marks your strike range and deals no damage.
+- **Study goal** keeps the Warden at a minimum of 1 HP until StudyVerse clears the goal. Correct answers restore vitality and boost attack power. Press H or select Pause to open the guide.
+
+To update an older installation, import the whole Crystal Boss Arena folder and save it again. Each 3D object has its own model. Animated objects also need their matching motion data. Both are included for offline play.
+
 If **Arena unavailable** appears, read the message and choose **Exit**. For missing assets, pull the complete Crystal Boss Arena folder again and save the module. For a WebGL 2 or WebAssembly message, use a browser that supports both. **Runtime Diagnostics** also records startup errors.
 
 ## Offline use and compatibility

@@ -1,2 +1,386 @@
-export const OBJECTS={"heroLow":{"path":"assets/object-hero-1.bin","bytes":578328,"slots":16,"frames":241,"radius":2.1042573986452564,"shadow":true,"clips":{"base":{"start":0,"count":1},"gait":{"start":1,"count":33},"breath":{"start":34,"count":33},"dash":{"start":67,"count":1},"recovery":{"start":68,"count":1},"blink":{"start":69,"count":1},"reduced":{"start":70,"count":1},"cast0":{"start":71,"count":33},"reducedCast0":{"start":104,"count":1},"cast1":{"start":105,"count":33},"reducedCast1":{"start":138,"count":1},"cast2":{"start":139,"count":33},"reducedCast2":{"start":172,"count":1},"cast3":{"start":173,"count":33},"reducedCast3":{"start":206,"count":1},"cast4":{"start":207,"count":33},"reducedCast4":{"start":240,"count":1}},"offset":0,"package":"hero"},"golem":{"path":"assets/object-golem.bin","bytes":141304,"slots":12,"frames":36,"radius":2.068638634325402,"shadow":true,"clips":{"base":{"start":0,"count":1},"gait":{"start":1,"count":33},"flash":{"start":34,"count":1},"reduced":{"start":35,"count":1}},"offset":0,"package":"golem"},"golemLow":{"path":"assets/object-golem.bin","bytes":119168,"slots":12,"frames":36,"radius":2.068638634325402,"shadow":true,"clips":{"base":{"start":0,"count":1},"gait":{"start":1,"count":33},"flash":{"start":34,"count":1},"reduced":{"start":35,"count":1}},"offset":141304,"package":"golem"},"platform11":{"path":"assets/object-platform.bin","bytes":14400,"slots":2,"frames":1,"radius":15.51352327838266,"shadow":true,"clips":{"base":{"start":0,"count":1}},"offset":0,"package":"platform"},"platform12":{"path":"assets/object-platform.bin","bytes":14400,"slots":2,"frames":1,"radius":16.865181096891433,"shadow":true,"clips":{"base":{"start":0,"count":1}},"offset":14400,"package":"platform"},"platform13":{"path":"assets/object-platform.bin","bytes":14400,"slots":2,"frames":1,"radius":18.217408192047046,"shadow":true,"clips":{"base":{"start":0,"count":1}},"offset":28800,"package":"platform"},"platform14":{"path":"assets/object-platform.bin","bytes":14400,"slots":2,"frames":1,"radius":19.570085647440425,"shadow":true,"clips":{"base":{"start":0,"count":1}},"offset":43200,"package":"platform"},"platform15":{"path":"assets/object-platform.bin","bytes":14400,"slots":2,"frames":1,"radius":20.923125485335504,"shadow":true,"clips":{"base":{"start":0,"count":1}},"offset":57600,"package":"platform"},"platform16":{"path":"assets/object-platform.bin","bytes":14400,"slots":2,"frames":1,"radius":22.276461226431355,"shadow":true,"clips":{"base":{"start":0,"count":1}},"offset":72000,"package":"platform"},"platform17":{"path":"assets/object-platform.bin","bytes":14400,"slots":2,"frames":1,"radius":23.63004170523864,"shadow":true,"clips":{"base":{"start":0,"count":1}},"offset":86400,"package":"platform"},"platform18":{"path":"assets/object-platform.bin","bytes":14400,"slots":2,"frames":1,"radius":24.983826903125948,"shadow":true,"clips":{"base":{"start":0,"count":1}},"offset":100800,"package":"platform"},"platform19":{"path":"assets/object-platform.bin","bytes":14400,"slots":2,"frames":1,"radius":26.337785071074638,"shadow":true,"clips":{"base":{"start":0,"count":1}},"offset":115200,"package":"platform"},"platform20":{"path":"assets/object-platform.bin","bytes":14400,"slots":2,"frames":1,"radius":27.691890699494074,"shadow":true,"clips":{"base":{"start":0,"count":1}},"offset":129600,"package":"platform"},"floorSeal":{"path":"assets/object-floorseal.bin","bytes":29056,"slots":1,"frames":1,"radius":0.4181915551454465,"shadow":false,"clips":{"base":{"start":0,"count":1}},"offset":0,"package":"floorSeal"},"floorSealLow":{"path":"assets/object-floorseal.bin","bytes":6920,"slots":1,"frames":1,"radius":0.4181915551454465,"shadow":false,"clips":{"base":{"start":0,"count":1}},"offset":29056,"package":"floorSeal"},"floorFacet":{"path":"assets/floorFacet.bin","bytes":2296,"slots":1,"frames":1,"radius":0.7241378318835993,"shadow":false,"clips":{"base":{"start":0,"count":1}},"offset":0,"package":"floorFacet"},"goldRing":{"path":"assets/goldRing.bin","bytes":53512,"slots":1,"frames":1,"radius":1.2591410312580842,"shadow":false,"clips":{"base":{"start":0,"count":1}},"offset":0,"package":"goldRing"},"shadow":{"path":"assets/shadow.bin","bytes":9072,"slots":1,"frames":1,"radius":1.2500000255318917,"shadow":false,"clips":{"base":{"start":0,"count":1}},"offset":0,"package":"shadow"},"target":{"path":"assets/target.bin","bytes":53512,"slots":1,"frames":1,"radius":0.9062132450117147,"shadow":false,"clips":{"base":{"start":0,"count":1}},"offset":0,"package":"target"},"pulse":{"path":"assets/object-pulse.bin","bytes":19168,"slots":1,"frames":1,"radius":1.3490121150774428,"shadow":false,"clips":{"base":{"start":0,"count":1}},"offset":0,"package":"pulse"},"pulseLow":{"path":"assets/object-pulse.bin","bytes":9664,"slots":1,"frames":1,"radius":1.3490121150774428,"shadow":false,"clips":{"base":{"start":0,"count":1}},"offset":19168,"package":"pulse"},"pulseImpact":{"path":"assets/pulseImpact.bin","bytes":57608,"slots":1,"frames":33,"radius":1.0843526433638766,"shadow":false,"clips":{"base":{"start":0,"count":33}},"offset":0,"package":"pulseImpact"},"waveBoundary":{"path":"assets/waveBoundary.bin","bytes":53512,"slots":1,"frames":1,"radius":1.2594682632776146,"shadow":false,"clips":{"base":{"start":0,"count":1}},"offset":0,"package":"waveBoundary"},"fireball":{"path":"assets/object-fireball.bin","bytes":144248,"slots":5,"frames":81,"radius":1.3552627107153983,"shadow":false,"clips":{"base":{"start":0,"count":81}},"offset":0,"package":"fireball"},"fireballReduced":{"path":"assets/object-fireball.bin","bytes":19168,"slots":1,"frames":1,"radius":1.206071864227513,"shadow":false,"clips":{"base":{"start":0,"count":1}},"offset":144248,"package":"fireball"},"fireballReducedLow":{"path":"assets/object-fireball.bin","bytes":9664,"slots":1,"frames":1,"radius":1.206071864227513,"shadow":false,"clips":{"base":{"start":0,"count":1}},"offset":163416,"package":"fireball"},"hazardImpact":{"path":"assets/hazardImpact.bin","bytes":57736,"slots":1,"frames":34,"radius":1.3747017493931704,"shadow":false,"clips":{"base":{"start":0,"count":33},"reduced":{"start":33,"count":1}},"offset":0,"package":"hazardImpact"},"protection":{"path":"assets/protection.bin","bytes":53512,"slots":1,"frames":1,"radius":0.8021887061094294,"shadow":false,"clips":{"base":{"start":0,"count":1}},"offset":0,"package":"protection"},"dashEffect":{"path":"assets/object-dasheffect.bin","bytes":95768,"slots":7,"frames":33,"radius":1.5760311946777346,"shadow":false,"clips":{"base":{"start":0,"count":33}},"offset":0,"package":"dashEffect"},"dashEffectReduced":{"path":"assets/object-dasheffect.bin","bytes":57608,"slots":1,"frames":33,"radius":1.2836030208554678,"shadow":false,"clips":{"base":{"start":0,"count":33}},"offset":95768,"package":"dashEffect"},"blinkEffect":{"path":"assets/object-blinkeffect.bin","bytes":95768,"slots":7,"frames":33,"radius":1.9338680789033031,"shadow":false,"clips":{"base":{"start":0,"count":33}},"offset":0,"package":"blinkEffect"},"blinkEffectReduced":{"path":"assets/object-blinkeffect.bin","bytes":57608,"slots":1,"frames":33,"radius":1.7810585245831094,"shadow":false,"clips":{"base":{"start":0,"count":33}},"offset":95768,"package":"blinkEffect"},"dashTrail":{"path":"assets/dashTrail.bin","bytes":11352,"slots":5,"frames":1,"radius":1.6950512428942794,"shadow":false,"clips":{"base":{"start":0,"count":1}},"offset":0,"package":"dashTrail"},"sessionCollectible":{"path":"assets/object-sessioncollectible.bin","bytes":7552,"slots":1,"frames":34,"radius":1.3,"shadow":true,"clips":{"base":{"start":0,"count":1},"float":{"start":1,"count":33}},"offset":0,"package":"sessionCollectible"}};
-export const PACKAGES={"hero":{"pages":[{"path":"assets/object-hero-1.bin","bytes":578328,"variants":["heroLow"]}]},"golem":{"pages":[{"path":"assets/object-golem.bin","bytes":260472,"variants":["golem","golemLow"]}]},"platform":{"pages":[{"path":"assets/object-platform.bin","bytes":144000,"variants":["platform11","platform12","platform13","platform14","platform15","platform16","platform17","platform18","platform19","platform20"]}]},"floorSeal":{"pages":[{"path":"assets/object-floorseal.bin","bytes":35976,"variants":["floorSeal","floorSealLow"]}]},"floorFacet":{"pages":[{"path":"assets/floorFacet.bin","bytes":2296,"variants":["floorFacet"]}]},"goldRing":{"pages":[{"path":"assets/goldRing.bin","bytes":53512,"variants":["goldRing"]}]},"shadow":{"pages":[{"path":"assets/shadow.bin","bytes":9072,"variants":["shadow"]}]},"target":{"pages":[{"path":"assets/target.bin","bytes":53512,"variants":["target"]}]},"pulse":{"pages":[{"path":"assets/object-pulse.bin","bytes":28832,"variants":["pulse","pulseLow"]}]},"pulseImpact":{"pages":[{"path":"assets/pulseImpact.bin","bytes":57608,"variants":["pulseImpact"]}]},"waveBoundary":{"pages":[{"path":"assets/waveBoundary.bin","bytes":53512,"variants":["waveBoundary"]}]},"fireball":{"pages":[{"path":"assets/object-fireball.bin","bytes":173080,"variants":["fireball","fireballReduced","fireballReducedLow"]}]},"hazardImpact":{"pages":[{"path":"assets/hazardImpact.bin","bytes":57736,"variants":["hazardImpact"]}]},"protection":{"pages":[{"path":"assets/protection.bin","bytes":53512,"variants":["protection"]}]},"dashEffect":{"pages":[{"path":"assets/object-dasheffect.bin","bytes":153376,"variants":["dashEffect","dashEffectReduced"]}]},"blinkEffect":{"pages":[{"path":"assets/object-blinkeffect.bin","bytes":153376,"variants":["blinkEffect","blinkEffectReduced"]}]},"dashTrail":{"pages":[{"path":"assets/dashTrail.bin","bytes":11352,"variants":["dashTrail"]}]},"sessionCollectible":{"pages":[{"path":"assets/object-sessioncollectible.bin","bytes":7552,"variants":["sessionCollectible"]}]}};
+// Generated by the Crystal duel authoring tool. One mesh per object.
+export const OBJECTS={
+  "aim": {
+    "id": 1,
+    "path": "assets/aim.bin",
+    "bytes": 2272,
+    "slots": 1,
+    "frames": 1,
+    "radius": 0.58,
+    "shadow": false,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 1
+      }
+    }
+  },
+  "knight": {
+    "id": 2,
+    "path": "assets/knight.bin",
+    "bytes": 93208,
+    "slots": 16,
+    "frames": 241,
+    "radius": 2.6,
+    "shadow": true,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 1
+      },
+      "gait": {
+        "start": 1,
+        "count": 33
+      },
+      "breath": {
+        "start": 34,
+        "count": 33
+      },
+      "dash": {
+        "start": 67,
+        "count": 1
+      },
+      "recovery": {
+        "start": 68,
+        "count": 1
+      },
+      "blink": {
+        "start": 69,
+        "count": 1
+      },
+      "reduced": {
+        "start": 70,
+        "count": 1
+      },
+      "cast0": {
+        "start": 71,
+        "count": 33
+      },
+      "reducedCast0": {
+        "start": 104,
+        "count": 1
+      },
+      "cast1": {
+        "start": 105,
+        "count": 33
+      },
+      "reducedCast1": {
+        "start": 138,
+        "count": 1
+      },
+      "cast2": {
+        "start": 139,
+        "count": 33
+      },
+      "reducedCast2": {
+        "start": 172,
+        "count": 1
+      },
+      "cast3": {
+        "start": 173,
+        "count": 33
+      },
+      "reducedCast3": {
+        "start": 206,
+        "count": 1
+      },
+      "cast4": {
+        "start": 207,
+        "count": 33
+      },
+      "reducedCast4": {
+        "start": 240,
+        "count": 1
+      }
+    },
+    "motion": {
+      "path": "assets/knight-motion.bin",
+      "bytes": 493584
+    }
+  },
+  "warden": {
+    "id": 3,
+    "path": "assets/warden.bin",
+    "bytes": 76544,
+    "slots": 12,
+    "frames": 91,
+    "radius": 2.65,
+    "shadow": true,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 1
+      },
+      "gait": {
+        "start": 1,
+        "count": 33
+      },
+      "flash": {
+        "start": 34,
+        "count": 1
+      },
+      "reduced": {
+        "start": 35,
+        "count": 1
+      },
+      "charge": {
+        "start": 36,
+        "count": 17
+      },
+      "release": {
+        "start": 53,
+        "count": 13
+      },
+      "idle": {
+        "start": 66,
+        "count": 25
+      }
+    },
+    "motion": {
+      "path": "assets/warden-motion.bin",
+      "bytes": 139792
+    }
+  },
+  "tower": {
+    "id": 4,
+    "path": "assets/tower.bin",
+    "bytes": 113352,
+    "slots": 5,
+    "frames": 35,
+    "radius": 3.3,
+    "shadow": true,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 1
+      },
+      "charge": {
+        "start": 1,
+        "count": 25
+      },
+      "release": {
+        "start": 26,
+        "count": 9
+      }
+    },
+    "motion": {
+      "path": "assets/tower-motion.bin",
+      "bytes": 22416
+    }
+  },
+  "fireball": {
+    "id": 5,
+    "path": "assets/fireball.bin",
+    "bytes": 10592,
+    "slots": 5,
+    "frames": 82,
+    "radius": 1.3552627107153983,
+    "shadow": false,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 81
+      },
+      "reduced": {
+        "start": 81,
+        "count": 1
+      }
+    },
+    "motion": {
+      "path": "assets/fireball-motion.bin",
+      "bytes": 52496
+    }
+  },
+  "platform": {
+    "id": 6,
+    "path": "assets/platform.bin",
+    "bytes": 14400,
+    "slots": 2,
+    "frames": 1,
+    "radius": 15.51352327838266,
+    "shadow": true,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 1
+      }
+    }
+  },
+  "floorSeal": {
+    "id": 7,
+    "path": "assets/floorSeal.bin",
+    "bytes": 6920,
+    "slots": 1,
+    "frames": 1,
+    "radius": 0.4181915551454465,
+    "shadow": false,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 1
+      }
+    }
+  },
+  "floorFacet": {
+    "id": 8,
+    "path": "assets/floorFacet.bin",
+    "bytes": 2296,
+    "slots": 1,
+    "frames": 1,
+    "radius": 0.7241378318835993,
+    "shadow": false,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 1
+      }
+    }
+  },
+  "goldRing": {
+    "id": 9,
+    "path": "assets/goldRing.bin",
+    "bytes": 53512,
+    "slots": 1,
+    "frames": 1,
+    "radius": 1.2591410312580842,
+    "shadow": false,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 1
+      }
+    }
+  },
+  "shadow": {
+    "id": 10,
+    "path": "assets/shadow.bin",
+    "bytes": 9072,
+    "slots": 1,
+    "frames": 1,
+    "radius": 1.2500000255318917,
+    "shadow": false,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 1
+      }
+    }
+  },
+  "target": {
+    "id": 11,
+    "path": "assets/target.bin",
+    "bytes": 53512,
+    "slots": 1,
+    "frames": 1,
+    "radius": 0.9062132450117147,
+    "shadow": false,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 1
+      }
+    }
+  },
+  "pulse": {
+    "id": 12,
+    "path": "assets/pulse.bin",
+    "bytes": 19168,
+    "slots": 1,
+    "frames": 1,
+    "radius": 1.3490121150774428,
+    "shadow": false,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 1
+      }
+    }
+  },
+  "pulseImpact": {
+    "id": 13,
+    "path": "assets/pulseImpact.bin",
+    "bytes": 53384,
+    "slots": 1,
+    "frames": 33,
+    "radius": 1.0843526433638766,
+    "shadow": false,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 33
+      }
+    },
+    "motion": {
+      "path": "assets/pulseImpact-motion.bin",
+      "bytes": 4240
+    }
+  },
+  "protection": {
+    "id": 14,
+    "path": "assets/protection.bin",
+    "bytes": 53512,
+    "slots": 1,
+    "frames": 1,
+    "radius": 0.8021887061094294,
+    "shadow": false,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 1
+      }
+    }
+  },
+  "dashTrail": {
+    "id": 15,
+    "path": "assets/dashTrail.bin",
+    "bytes": 11352,
+    "slots": 5,
+    "frames": 1,
+    "radius": 1.6950512428942794,
+    "shadow": false,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 1
+      }
+    }
+  },
+  "dashEffect": {
+    "id": 16,
+    "path": "assets/dashEffect.bin",
+    "bytes": 66200,
+    "slots": 7,
+    "frames": 33,
+    "radius": 1.5760311946777346,
+    "shadow": false,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 33
+      }
+    },
+    "motion": {
+      "path": "assets/dashEffect-motion.bin",
+      "bytes": 29584
+    }
+  },
+  "blinkEffect": {
+    "id": 17,
+    "path": "assets/blinkEffect.bin",
+    "bytes": 66200,
+    "slots": 7,
+    "frames": 33,
+    "radius": 1.9338680789033031,
+    "shadow": false,
+    "clips": {
+      "base": {
+        "start": 0,
+        "count": 33
+      }
+    },
+    "motion": {
+      "path": "assets/blinkEffect-motion.bin",
+      "bytes": 29584
+    }
+  }
+};

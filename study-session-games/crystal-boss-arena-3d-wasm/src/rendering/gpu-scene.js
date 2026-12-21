@@ -1,3 +1,4 @@
+import {PROJECTILE_LIMIT} from '../gameplay/fireballs.js';
 import {display} from '../platform-display.js';
 import {attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
 import {fail,checkGraphics} from '../arena-errors.js';
@@ -84,9 +85,9 @@ function backend(gl,assets,staticCommands,layout){
  function pack(commands,dst){for(let i=0;i<commands.length;i++){const c=commands[i],o=i*STRIDE;dst[o]=c.x;dst[o+1]=c.y;dst[o+2]=c.z;dst[o+3]=c.sx;dst[o+4]=c.sy;dst[o+5]=c.sz;dst[o+6]=Math.cos(c.angle);dst[o+7]=Math.sin(c.angle);dst[o+8]=c.color[0];dst[o+9]=c.color[1];dst[o+10]=c.color[2];dst[o+11]=c.glow;dst[o+12]=0;dst[o+13]=0;dst[o+14]=0;}}
  function capacity(name,kind){
   if(kind==='static')return name.startsWith('floor')?32:1;
-  if(name==='goldRing')return 16;
-  if(name==='fireballReducedLow')return 6;
-  return name==='sessionCollectible'?3:2;
+  if(name==='aim')return 15;
+  if(name==='fireball')return PROJECTILE_LIMIT;
+  return 2;
  }
  function batch(vbo,ibo,m,cap){
   const dims=paletteTextureLayout(m.slots,cap,maxTextureSize);if(!dims)fail('palette_dimensions');
@@ -196,13 +197,23 @@ export async function createGpuScene({canvas,layout,assets,signal,onAvailability
      shadow:level?shadowLevels[level]:base.shadow,
      shadowEvery:level?(level==='low'?2:1):base.shadowEvery};
  }
+ let aim=null;
+ function hitsWarden(x,y){
+  if(!aim)return false;
+  const rect=canvas.getBoundingClientRect();
+  if(!rect.width||!rect.height)return false;
+  const dx=(x-rect.left)/rect.width-aim.x,dy=(y-rect.top)/rect.height-aim.y;
+  return (dx*rect.width/Math.max(23,aim.rx*rect.width))**2+
+    (dy*rect.height/Math.max(23,aim.ry*rect.height))**2<=1;
+ }
  function draw(view){
   if(closed||unavailable||!engine||gl.isContextLost())return;
   try{
    if(view.layout!==layout){layout=view.layout;staticCommands=createTemple(layout);engine.updateLayout(staticCommands,layout);}
    const now=performance.now(),config=frameQuality(),{width:w,height:h,dpr}=viewport.read();
    const {w:bw,h:bh}=renderSize(w,h,dpr,limits,config.scale);if(canvas.width!==bw)canvas.width=bw;if(canvas.height!==bh)canvas.height=bh;
-   const cameraFrame=camera.frame(view,w,h);const report={...engine.draw(cameraFrame,presentation.frame(view,cameraFrame.reduced),config),backlogMs:view.presentation?.backlogMs??0,discardedMs:view.presentation?.discardedMs??0};display.finish();report.residentBytes+=display.bytes;quality.sample(now,view.phase==='arena'&&!view.paused&&!document.hidden,report);if(!reported||now-lastReport>=1000){checkGraphics(gl,'frame');reported=true;}
+   const cameraFrame=camera.frame(view,w,h);aim=cameraFrame.aim;
+   const report={...engine.draw(cameraFrame,presentation.frame(view,cameraFrame.reduced),config),backlogMs:view.presentation?.backlogMs??0,discardedMs:view.presentation?.discardedMs??0};display.finish();report.residentBytes+=display.bytes;quality.sample(now,view.phase==='arena'&&!view.paused&&!document.hidden,report);if(!reported||now-lastReport>=1000){checkGraphics(gl,'frame');reported=true;}
    if(now-lastReport>=1000){lastReport=now;const s=quality.view().stats,metrics={reportedGpuBytes:Math.max(0,report.residentBytes),canvasWidth:report.width,canvasHeight:report.height,cpuSubmissionMs:report.cpuMs,gpuElapsedMs:report.gpuMs};const frameMs=s?.frameMs;if(Number.isFinite(frameMs)&&frameMs>0&&!view.paused&&!document.hidden){metrics.fps=Math.min(240,1000/frameMs);metrics.frameIntervalP50Ms=s.p50;metrics.frameIntervalP95Ms=s.p95;metrics.worstFrameIntervalMs=s.worst;metrics.longFrameCount=s.longFrames;}reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics});}
 
   }catch(error){
@@ -211,5 +222,5 @@ export async function createGpuScene({canvas,layout,assets,signal,onAvailability
    onFailure(error,'render');
   }
  }
- return {draw,dispose(){if(closed)return;closed=true;display.dispose();viewport.dispose();signal.removeEventListener('abort',cancelRecovery);recovery.dispose();engine?.dispose(gl.isContextLost());engine=null;}};
+ return {draw,hitsWarden,dispose(){if(closed)return;closed=true;display.dispose();viewport.dispose();signal.removeEventListener('abort',cancelRecovery);recovery.dispose();engine?.dispose(gl.isContextLost());engine=null;}};
 }

@@ -2,7 +2,7 @@
   "game_type": "study_session",
   "name": "Crystal Boss Arena 3D WASM",
   "bundle_name": null,
-  "description": "Duel the Crown Warden in a compact crystal arena. Dodge shock rings and volleys, strike five times to unlock a study question, then shatter the crown. Supports Completion and Mastery.",
+  "description": "Duel the Crown Warden in a compact crystal arena. Dodge tower fireballs and Warden volleys, chain five crystal strikes to open a study question, then shatter the crown. Supports Completion and Mastery.",
   "framework": "vanilla",
   "entry_file": "src/main.js",
   "supported_types": [
