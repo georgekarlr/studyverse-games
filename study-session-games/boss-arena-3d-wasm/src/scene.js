@@ -54,18 +54,27 @@ uniform highp sampler2DArray detailMap;
 uniform float detailStrength,lightingQuality,gridReady,contactQuality,guardianScale;
 uniform vec4 contactActors;
 out vec4 frag;
+// Filter the authored grout profile separately along each tile axis. A
+// distant row can be much shorter than it is wide. Switching the whole
+// tile between mip levels blurred both directions as the camera moved.
+float floorSeam(vec2 tile){
+ const float halfWidth=4./256.;
+ vec2 footprint=max(fwidth(tile),vec2(halfWidth));
+ vec2 weight=halfWidth/footprint;
+ vec2 d=abs(fract(tile+.5)-.5)*weight;
+ float x=textureLod(detailMap,vec3(d.x,.5,4.),0.).r*weight.x;
+ float z=textureLod(detailMap,vec3(.5,d.y,4.),0.).r*weight.y;
+ return max(x,z);
+}
 void main(){
  vec3 color=colorGlow.rgb;float glow=colorGlow.a,metal=params.x,ground=params.y;
  // No per-pixel procedural trig on the opaque surface. Optional mipmapped grain
  // on high tiers retains the original four material classes.
  vec3 base=color;
  if(detailStrength>0.){vec2 uv=ground>.5?world.xz*.46:vec2(local.x+local.z*.57,local.y-local.z*.43)*.75;float layer=ground>.5?0.:metal>.55?1.:glow>.3?2.:3.;base*=1.+(texture(detailMap,vec3(uv,layer)).r-.5)*detailStrength;}
- // Only stone has grout. Both stone and inlaid trim receive contact shadows.
- if(ground>.5&&ground<1.5){float seam=texture(detailMap,vec3(world.xz*.65,4.)).r;base*=1.-seam*.26;}
- vec3 lit;
  if(ground>.5){
-   // Matte flooring has no camera-dependent highlights or extra shadow geometry.
-   lit=base*.93+color*glow;
+   if(ground<1.5)base*=1.-floorSeam(world.xz*.65)*.26;
+   vec3 lit=base*.93+color*glow;
    if(contactQuality>0.){
      vec2 a=world.xz-contactActors.xy,b=(world.xz-contactActors.zw)/guardianScale;
      float hero=1.-smoothstep(.04,.9,dot(a,a)),guardian=1.-smoothstep(.25,4.,dot(b,b));
@@ -77,13 +86,15 @@ void main(){
      }
      lit*=1.-shadow;
    }
- }else{
-   vec3 N=normalize(n),L=vec3(-.387,.774,.503),V=normalize(eye-world);
-   float diff=max(0.,dot(N,L)),rim=1.-max(0.,dot(N,V));rim=rim*rim*rim;
-   float spec=lightingQuality>0.?pow(max(0.,dot(N,normalize(L+V))),mix(9.,58.,metal)):0.;
-   float bounce=lightingQuality>0.?max(0.,dot(N,vec3(.61,.38,-.70))):0.;
-   lit=base*(.35+.69*diff)+base*vec3(.20,.28,.45)*bounce+vec3(.40,.61,1.)*rim*.16+vec3(1.,.87,.64)*spec*(.09+metal*.58)+color*glow;
+   // Distance fog quantizes into moving arcs on flat stone and inlays.
+   frag=vec4(lit,1.);
+   return;
  }
+ vec3 N=normalize(n),L=vec3(-.387,.774,.503),V=normalize(eye-world);
+ float diff=max(0.,dot(N,L)),rim=1.-max(0.,dot(N,V));rim=rim*rim*rim;
+ float spec=lightingQuality>0.?pow(max(0.,dot(N,normalize(L+V))),mix(9.,58.,metal)):0.;
+ float bounce=lightingQuality>0.?max(0.,dot(N,vec3(.61,.38,-.70))):0.;
+ vec3 lit=base*(.35+.69*diff)+base*vec3(.20,.28,.45)*bounce+vec3(.40,.61,1.)*rim*.16+vec3(1.,.87,.64)*spec*(.09+metal*.58)+color*glow;
  float fog=smoothstep(28.,85.,length(eye-world));
  frag=vec4(mix(lit,vec3(.045,.075,.13),fog*.65),1.);
 }`;
