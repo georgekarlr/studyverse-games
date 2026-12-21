@@ -85,6 +85,7 @@ function backend(gl,assets,staticCommands,layout){
  function pack(commands,dst){for(let i=0;i<commands.length;i++){const c=commands[i],o=i*STRIDE;dst[o]=c.x;dst[o+1]=c.y;dst[o+2]=c.z;dst[o+3]=c.sx;dst[o+4]=c.sy;dst[o+5]=c.sz;dst[o+6]=Math.cos(c.angle);dst[o+7]=Math.sin(c.angle);dst[o+8]=c.color[0];dst[o+9]=c.color[1];dst[o+10]=c.color[2];dst[o+11]=c.glow;dst[o+12]=0;dst[o+13]=0;dst[o+14]=0;}}
  function capacity(name,kind){
   if(kind==='static')return name.startsWith('floor')?32:1;
+  if(name==='tower')return layout.towers.length;
   if(name==='aim')return 15;
   if(name==='fireball')return PROJECTILE_LIMIT;
   return 2;

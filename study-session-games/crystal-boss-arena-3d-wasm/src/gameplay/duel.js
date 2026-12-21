@@ -5,7 +5,11 @@ import {CAST_COMBO,CAST_BUFFER,CAST_RESET} from './attack-combo.js';
 const reach=6.4;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function createDuel(encounter,sound){
-  const layout={radius:11,tower:{x:3.42,z:-6.45},start:{x:0,z:3.5}};
+  const layout={radius:11,start:{x:0,z:3.5},towers:[
+    {name:'North',x:3.42,z:-6.45},
+    {name:'West',x:-7.15,z:.8},
+    {name:'East',x:6.85,z:2.5}
+  ]};
   const hero=createPlayerMobility(layout.start,9.6),player=hero.player;
   const boss={x:0,z:-1.5,heading:0,gait:0};
   const fire=createFireballs(layout,sound,damage);
@@ -53,7 +57,8 @@ export function createDuel(encounter,sound){
   }
   function step(dt,capture){
     capture(player,boss);
-    elapsed+=dt;hero.step(dt);clearTower(player,layout.tower,1.25);
+    elapsed+=dt;hero.step(dt);
+    for(const tower of layout.towers)clearTower(player,tower,1.25);
     guard=Math.max(0,guard-dt);guardWait=Math.max(0,guardWait-dt);
     recovery=Math.max(0,recovery-dt);flash=Math.max(0,flash-dt);
     recoil=Math.max(0,recoil-dt);
@@ -90,7 +95,7 @@ export function createDuel(encounter,sound){
     }
     const r=Math.hypot(boss.x,boss.z);
     if(r>8.1){boss.x*=8.1/r;boss.z*=8.1/r;}
-    clearTower(boss,layout.tower,1.85);
+    for(const tower of layout.towers)clearTower(boss,tower,1.85);
     fire.step(dt,player);
   }
   function resumeRound(){
@@ -98,7 +103,7 @@ export function createDuel(encounter,sound){
     queued=false;cast=null;combo=0;lastCast=-10;
   }
   function view(){
-    return {layout,elapsed,player:hero.view(),boss,bolts:fire.bolts,tower:fire.view(),warning,recovery,guard,
+    return {layout,elapsed,player:hero.view(),boss,bolts:fire.bolts,towers:fire.towers,nextTower:fire.nextTower(),warning,recovery,guard,
       release:recoil?1-recoil/RELEASE_TIME:null,queued,
       attack:CAST_COMBO[cast?cast.combo:elapsed-lastCast>CAST_RESET?0:combo].name,
       flash:flash>0,rage:rage(),inRange:inRange(),phase:encounter.phase(),

@@ -7,8 +7,18 @@ export const VOLLEY_SPACING=.33;
 export const RELEASE_TIME=release;
 
 export function createFireballs(layout,sound,damage){
-  const bolts=[],tower=layout.tower;
-  let untilCharge=interval,charging=0,recoil=0;
+  const bolts=[],towers=layout.towers.map(site=>({...site}));
+  // Offset each tower within one cycle. No catch-up burst after a question.
+  const spacing=interval/towers.length;
+  let next=0;
+  function reset(){
+    bolts.length=0;next=0;
+    towers.forEach((tower,i)=>{
+      tower.remaining=interval+warning+i*spacing;
+      tower.charging=false;tower.recoil=0;tower.clip='base';tower.time=0;
+    });
+  }
+  reset();
   function launch(source,angle,speed,fromTower){
     if(bolts.length>=PROJECTILE_LIMIT)return;
     bolts.push({age:0,x:source.x,z:source.z,dx:Math.sin(angle)*speed,dz:Math.cos(angle)*speed,angle,fromTower});
@@ -17,17 +27,21 @@ export function createFireballs(layout,sound,damage){
     for(let i=-aim.spread;i<=aim.spread;i++)launch(origin,aim.angle+i*VOLLEY_SPACING,aim.speed,false);
   }
   function step(dt,player){
-    recoil=Math.max(0,recoil-dt);
-    untilCharge-=dt;
-    if(charging>0){
-      charging=Math.max(0,charging-dt);
-      if(!charging){
+    for(const tower of towers){
+      tower.recoil=Math.max(0,tower.recoil-dt);
+      tower.remaining-=dt;
+      if(tower.remaining<=0){
         const angle=Math.atan2(player.x-tower.x,player.z-tower.z);
         launch(tower,angle,5.8,true);
-        recoil=release;
+        tower.recoil=release;
+        tower.remaining+=interval;
+        next=(next+1)%towers.length;
       }
-    }else if(untilCharge<=0){
-      charging=warning;untilCharge+=interval;sound('orb');
+      const charging=tower.remaining<=warning;
+      if(charging&&!tower.charging)sound('orb');
+      tower.charging=charging;
+      tower.clip=charging?'charge':tower.recoil?'release':'base';
+      tower.time=charging?1-tower.remaining/warning:tower.recoil?1-tower.recoil/release:0;
     }
     if(!bolts.length)return;
     // One bounded WASM batch for both sources. Each record uses six doubles.
@@ -44,13 +58,7 @@ export function createFireballs(layout,sound,damage){
       if(data[at+5]||Math.hypot(b.x,b.z)>layout.radius)bolts.splice(i,1);
     }
   }
-  function view(){
-    return {...tower,charging:charging>0,remaining:charging||untilCharge+warning,
-      clip:charging?'charge':recoil?'release':'base',
-      time:charging?1-charging/warning:recoil?1-recoil/release:0};
-  }
-  function reset(){bolts.length=0;untilCharge=interval;charging=recoil=0;}
-  return {bolts,step,volley,reset,view};
+  return {bolts,towers,step,volley,reset,nextTower:()=>towers[next]};
 }
 
 // Stay outside the pedestal even when a dash or blink ends next to it.

@@ -30,9 +30,9 @@ export function createHud(){
   for(let i=0;i<QUESTION_CHARGE_REQUIRED;i++){const gem=el('i','');pips.append(gem);gems.push(gem);}
   objective.append(progress,pips,charge);
   top.append(menu,hero.root,objective,boss.root);
-  const tower=el('div','cb-tower'),countdown=el('strong','');
-  tower.setAttribute('aria-label','Fireball tower');
-  tower.append(glyph('tower'),el('span','','Fireball tower'),countdown);
+  const tower=el('div','cb-tower'),towerName=el('span',''),countdown=el('strong','');
+  tower.setAttribute('aria-label','Next fireball tower');
+  tower.append(glyph('tower'),towerName,countdown);
   const cue=el('div','cb-cue');
   cue.setAttribute('role','status');
   const joystick=el('div','cb-stick'),thumb=el('span','cb-thumb');
@@ -56,7 +56,8 @@ export function createHud(){
     hero.set(stats.health);boss.set(stats.guardian);
     text(progress,'Question '+Math.min(host.index+1,host.total)+' / '+host.total+'  ·  '+(view.rage?'Phase II':'Phase I'));
     for(let i=0;i<gems.length;i++)gems[i].classList.toggle('charged',stats.eligible||i<stats.charge);
-    const source=view.tower;
+    const source=view.nextTower;
+    text(towerName,source.name);
     tower.classList.toggle('charging',source.charging);
     text(countdown,source.charging?'Dodge':source.remaining.toFixed(1)+'s');
     text(combo,view.inRange?view.attack+(view.queued?'  ·  Queued':''):'Out of range');
@@ -65,7 +66,7 @@ export function createHud(){
     text(charge,stats.eligible?'Crown exposed':stats.charge+' / '+QUESTION_CHARGE_REQUIRED+' hits');
     const warn=view.warning;
     const message=warn&&source.charging?'Volley and tower fire · Guard or dodge'
-      :warn?'Volley · Sidestep the arrows':source.charging?'Tower firing · Keep moving'
+      :warn?'Volley · Sidestep the arrows':source.charging?source.name+' tower · Keep moving'
       :!view.inRange?'Move closer to strike':view.guard>0?'Guard active'
       :stats.eligible?'Break the crown':stats.guardian<=1?'Keep striking to study':'';
     text(cue,message);cue.hidden=!message;
@@ -92,7 +93,7 @@ export function createHud(){
     const list=el('div','cb-guide');
     for(const [icon,label,body] of [
       ['attack','Strike','Tap the Warden or press F or Space. Chain strikes for a powerful fifth hit.'],
-      ['tower','Dodge','Move with the stick, WASD or arrows. Sidestep the volley and the tower’s orange fireball.'],
+      ['tower','Dodge','Move with the stick, WASD or arrows. Dodge volleys and orange fireballs. The timer names the next of three towers to fire.'],
       ['guard','Defend','Guard with Q, dash with Shift or blink with E. Press H to pause.']
     ]){
       const row=el('div',''),copy=el('span','');

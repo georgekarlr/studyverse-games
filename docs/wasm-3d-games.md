@@ -34,7 +34,7 @@ Wait for **The Crown Warden** and select **Enter arena** to start the duel. Stud
 
 Move with the stick, WASD or arrow keys. When the blue target ring appears, tap the Warden, choose **Strike**, or press F or Space. Tap again near the end of a strike to queue the next one. A quick five-strike combo ends with **Radiance**. The five gold diamonds track hits toward your next question, even if you pause between strikes.
 
-- **Fireball tower** shows the time until its next shot. When the crystal lights up, keep moving. The orange fireball aims at your position when it launches.
+- **Three fireball towers** take turns firing from the north, west and east. The timer names the next tower, even when it’s off screen. After the first shot, a tower fires every second. When its crystal lights up, keep moving. Each orange fireball aims at your position when it launches.
 - **Crown Warden** raises his arms and marks the volley with floating arrows. Move between the arrows or use Guard (Q), Dash (Shift) or Blink (E). At half health, he fires five shots instead of three. The blue ring marks your strike range and deals no damage.
 - **Study goal** keeps the Warden at a minimum of 1 HP until StudyVerse clears the goal. Correct answers restore vitality and boost attack power. Press H or select Pause to open the guide.
 

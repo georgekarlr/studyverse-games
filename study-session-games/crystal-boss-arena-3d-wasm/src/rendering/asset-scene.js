@@ -30,8 +30,8 @@ export function createAssetPresentation(){
   function add(...args){commands.push(object(...args));}
   return {frame(v,reduced){
     commands.length=0;
-    const p=v.player,b=v.boss,w=v.warning,tower=v.tower;
-    add('tower',tower.x,0,tower.z,0,1,1,1,{
+    const p=v.player,b=v.boss,w=v.warning;
+    for(const tower of v.towers)add('tower',tower.x,0,tower.z,0,1,1,1,{
       clip:reduced?'base':tower.clip,time:tower.time,glow:tower.charging ? .32 : 0});
     add('shadow',p.x,.008,p.z,0,.52,1,.34);
     add('knight',p.x,0,p.z,p.heading,1.18,1.18,1.18,{hero:hero.frame(v,reduced)});

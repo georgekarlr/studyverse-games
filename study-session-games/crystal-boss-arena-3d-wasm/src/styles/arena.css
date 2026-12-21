@@ -32,6 +32,7 @@ html,body{margin:0;height:100%;overflow:hidden}
 .cb-charge{color:var(--gold);font-weight:750}
 .cb-tower,.cb-combo,.cb-cue,.cb-loading{display:flex;align-items:center;gap:7px;width:max-content;max-width:100%;padding:6px 12px;border-radius:32px;font-size:clamp(11px,1.8vmin,13px)}
 .cb-tower{margin:6px 0 0 54px;color:#fed79b}
+.cb-tower span::after{content:' tower'}
 .cb-tower svg{width:17px;height:17px}
 .cb-tower strong{min-width:3.2em;text-align:right}
 .cb-cue,.cb-loading{position:absolute;left:50%;transform:translateX(-50%);font-weight:700;text-align:center}
@@ -77,7 +78,7 @@ html,body{margin:0;height:100%;overflow:hidden}
 }
 @media(max-width:500px){.cb-finisher{bottom:calc(2 * var(--side) + 54px);right:0;transform:none}}
 @media(max-width:365px){
- .cb-tower span{display:none}
+ .cb-tower span::after{content:none}
  .cb-meter{font-size:10px;padding-inline:5px}
  .cb-objective{grid-column:1/-1}
 }
