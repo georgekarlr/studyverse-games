@@ -36,5 +36,6 @@ export function viewProjection(eye,target,aspect){
  const ex=eye[0],ey=eye[1],ez=eye[2],dx=ex-target[0],dy=ey-target[1],dz=ez-target[2],n=Math.hypot(dx,dy,dz)||1,zx=dx/n,zy=dy/n,zz=dz/n;
  const h=Math.hypot(zz,zx)||1,xx=zz/h,xz=-zx/h,yx=zy*xz,yy=zz*xx-zx*xz,yz=-zy*xx;
  const v=take();v[0]=xx;v[1]=yx;v[2]=zx;v[3]=0;v[4]=0;v[5]=yy;v[6]=zy;v[7]=0;v[8]=xz;v[9]=yz;v[10]=zz;v[11]=0;v[12]=-(xx*ex+xz*ez);v[13]=-(yx*ex+yy*ey+yz*ez);v[14]=-(zx*ex+zy*ey+zz*ez);v[15]=1;
- const p=take();p.fill(0);const f=1/Math.tan(Math.PI/6),near=.1,far=100;p[0]=f/aspect;p[5]=f;p[10]=(far+near)/(near-far);p[11]=-1;p[14]=2*far*near/(near-far);return multiply(p,v);
+ // Preserve far-side depth precision on devices with 16-bit depth buffers.
+ const p=take();p.fill(0);const f=1/Math.tan(Math.PI/6),near=.4,far=100;p[0]=f/aspect;p[5]=f;p[10]=(far+near)/(near-far);p[11]=-1;p[14]=2*far*near/(near-far);return multiply(p,v);
 }

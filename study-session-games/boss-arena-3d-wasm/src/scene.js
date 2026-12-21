@@ -51,31 +51,38 @@ flat in vec4 colorGlow;
 flat in vec2 params;
 uniform vec3 eye;
 uniform highp sampler2DArray detailMap;
-uniform float detailStrength,lightingQuality,gridReady,contactQuality;
+uniform float detailStrength,lightingQuality,gridReady,contactQuality,guardianScale;
 uniform vec4 contactActors;
 out vec4 frag;
 void main(){
- vec3 N=normalize(n),L=vec3(-.387,.774,.503),V=normalize(eye-world);
  vec3 color=colorGlow.rgb;float glow=colorGlow.a,metal=params.x,ground=params.y;
- float diff=max(0.,dot(N,L)),facing=max(0.,dot(N,V)),rim=1.-facing;rim=rim*rim*rim;
- float spec=lightingQuality>0.?pow(max(0.,dot(N,normalize(L+V))),mix(9.,58.,metal)):0.;
  // No per-pixel procedural trig on the opaque surface. Optional mipmapped grain
  // on high tiers retains the original four material classes.
  vec3 base=color;
  if(detailStrength>0.){vec2 uv=ground>.5?world.xz*.46:vec2(local.x+local.z*.57,local.y-local.z*.43)*.75;float layer=ground>.5?0.:metal>.55?1.:glow>.3?2.:3.;base*=1.+(texture(detailMap,vec3(uv,layer)).r-.5)*detailStrength;}
- if(ground>.5){float seam=texture(detailMap,vec3(world.xz*.65,4.)).r;base*=1.-seam*.26;}
- float bounce=lightingQuality>0.?max(0.,dot(N,vec3(.61,.38,-.70))):0.;
- vec3 lit=base*(.35+.69*diff)+base*vec3(.20,.28,.45)*bounce+vec3(.40,.61,1.)*rim*.16+vec3(1.,.87,.64)*spec*(.09+metal*.58)+color*glow;
- if(ground>.5&&contactQuality>0.){
-   vec2 a=world.xz-contactActors.xy,b=world.xz-contactActors.zw;
-   float hero=1.-smoothstep(.04,.9,dot(a,a)),guardian=1.-smoothstep(.25,4.,dot(b,b));
-   float shadow=max(hero*.21,guardian*.31);
-   if(contactQuality>1.)shadow+=.07*max(hero*hero,guardian*guardian);
-   if(contactQuality>2.){
-     vec2 offset=world.xz-contactActors.zw-vec2(.4,-.65);
-     shadow+=.08*(1.-smoothstep(.1,3.,dot(offset,offset)));
+ // Only stone has grout. Both stone and inlaid trim receive contact shadows.
+ if(ground>.5&&ground<1.5){float seam=texture(detailMap,vec3(world.xz*.65,4.)).r;base*=1.-seam*.26;}
+ vec3 lit;
+ if(ground>.5){
+   // Matte flooring has no camera-dependent highlights or extra shadow geometry.
+   lit=base*.93+color*glow;
+   if(contactQuality>0.){
+     vec2 a=world.xz-contactActors.xy,b=(world.xz-contactActors.zw)/guardianScale;
+     float hero=1.-smoothstep(.04,.9,dot(a,a)),guardian=1.-smoothstep(.25,4.,dot(b,b));
+     float shadow=max(hero*.21,guardian*.31);
+     if(contactQuality>1.)shadow+=.07*max(hero*hero,guardian*guardian);
+     if(contactQuality>2.){
+       vec2 offset=b-vec2(.4,-.65);
+       shadow+=.08*(1.-smoothstep(.1,3.,dot(offset,offset)));
+     }
+     lit*=1.-shadow;
    }
-   lit*=1.-shadow;
+ }else{
+   vec3 N=normalize(n),L=vec3(-.387,.774,.503),V=normalize(eye-world);
+   float diff=max(0.,dot(N,L)),rim=1.-max(0.,dot(N,V));rim=rim*rim*rim;
+   float spec=lightingQuality>0.?pow(max(0.,dot(N,normalize(L+V))),mix(9.,58.,metal)):0.;
+   float bounce=lightingQuality>0.?max(0.,dot(N,vec3(.61,.38,-.70))):0.;
+   lit=base*(.35+.69*diff)+base*vec3(.20,.28,.45)*bounce+vec3(.40,.61,1.)*rim*.16+vec3(1.,.87,.64)*spec*(.09+metal*.58)+color*glow;
  }
  float fog=smoothstep(28.,85.,length(eye-world));
  frag=vec4(mix(lit,vec3(.045,.075,.13),fog*.65),1.);
@@ -93,7 +100,7 @@ function createRenderer(canvas,assets){
   const viewport=gl.getParameter(gl.MAX_VIEWPORT_DIMS),renderbuffer=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),limits={width:Math.min(viewport[0],renderbuffer),height:Math.min(viewport[1],renderbuffer)};
   let instances=null,viewportSize=null;
   try{
-  viewportSize=createArenaViewport(canvas);const p=scope.program(program(gl)),uniforms=Object.fromEntries(['vp','eye','lightingQuality','contactQuality','contactActors','gridReady'].map(k=>[k,gl.getUniformLocation(p,k)]));
+  viewportSize=createArenaViewport(canvas);const p=scope.program(program(gl)),uniforms=Object.fromEntries(['vp','eye','lightingQuality','gridReady'].map(k=>[k,gl.getUniformLocation(p,k)]));
   assertGpuUpload(gl,'Arena shader setup');
   const detailMap=createMaterialDetail(gl,scope);detailMap.upload(assets.material);
   const geometry={...assets.base,...Object.fromEntries(Object.entries(assets.high).map(([name,m])=>['high_'+name,m]))};
@@ -135,11 +142,9 @@ function createRenderer(canvas,assets){
     if(kind==='guardian'&&protectedState){const index=variant.locals.indexOf(26);if(index<0)throw Error('Required guardian attachment is missing.');bodyRoot=multiply(placement,bodyPartMatrix(data,variant.slots[index],anchorMatrix));}
    },placement,visible,identity);
    if(kind==='hero'){
-    draw('floor',transform(actor.x,.015,actor.z,.53,1,.42,actor.heading),'dark');
     if(focus){const detail=actorBudget?.detail??budget.detail,color=PLAYER_ATTACK.color;
      compose('effects','cast:'+castVariant(actorLod,detail,world.reducedMotion),()=>renderCastFocus(focus,world.swing,{energy},color,{part:composedPart,detail,reducedMotion:world.reducedMotion}));}
    }else if(kind==='guardian'){
-    const scale=world.victory?Math.max(.05,1-world.victory):1;draw('floor',transform(actor.x,.012,actor.z,1.65*scale,1,1.2*scale,actor.heading),'dark');
     if(bodyRoot)for(const side of [-1,1])effectPart(bodyRoot,'crystal','ice',side*1.23,3.6,-.12,.10,.29,.10,world.reducedMotion?0:world.t*.35,0,side*.20,.55);
    }else if(actor.state!=='disperse'&&actor.state!=='appear'){
     const floating=kind==='astral'||kind==='solar',badge=transform(actor.x,floating?2.16:1.76,actor.z,1,1,1,world.camera.orbit),ratio=Math.max(0,Math.min(1,actor.health/actor.maximum));
@@ -167,6 +172,8 @@ function createRenderer(canvas,assets){
     // One logical resize per selected target; do not assign unchanged dimensions.
     if(canvas.width!==w||canvas.height!==h){if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;resizeCount++;}
     const {player,boss,t,camera}=world;
+    const contactQuality=contactLevels[display.shadow]??2;
+    const guardianScale=world.victory?Math.max(.05,1-world.victory):1;
     const follow=camera.mode==='follow',guardianFocus=camera.mode==='guardian';
     const direct=follow||camera.mode==='crystal';
     if(direct)cameraAnchor.reset();
@@ -177,7 +184,7 @@ function createRenderer(canvas,assets){
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);frustum.update(vp);
     display.begin();
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);
-    gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform1f(uniforms.contactQuality,contactLevels[display.shadow]??2);gl.uniform1f(uniforms.gridReady,detailMap.ready()?1:0);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);
+    gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform1f(uniforms.gridReady,detailMap.ready()?1:0);
     const visibilityStarted=performance.now();
     // Only Guardian focus checks scenery against the guardian directly.
     const sameVisibility=visibilityKey.matches(eye[0],eye[1],eye[2],target.x,target.z,
@@ -232,7 +239,7 @@ function createRenderer(canvas,assets){
     if(!world.reducedMotion)renderParticles(t,budget.particles);
     const shield=shieldPlan.select({player,boss,guardianAegis:aegis,barrier:world.barrier,blockedFlash:world.blockedFlash,showGuardian:showAegis,t,reducedMotion:world.reducedMotion,quality,resolutionScale:budget.scale,available:Boolean(shieldRenderer),eye,width:w,height:h});
     shieldShells=shield.shells.length;
-    assemblyMs=performance.now()-assemblyStarted;const submissionStarted=performance.now();instances.renderOpaque();composite.render({vp,eye,player,boss,budget,detailMap,restoreWinding:instances.restoreWinding});shieldRenderer.render(shield.shells,vp,eye,instances.restoreWinding);if(display.finish())instances.restoreWinding();submissionMs=performance.now()-submissionStarted;
+    assemblyMs=performance.now()-assemblyStarted;const submissionStarted=performance.now();instances.renderOpaque();composite.render({vp,eye,player,boss,budget,detailMap,contactQuality,guardianScale,restoreWinding:instances.restoreWinding});shieldRenderer.render(shield.shells,vp,eye,instances.restoreWinding);if(display.finish())instances.restoreWinding();submissionMs=performance.now()-submissionStarted;
 
     }finally{display.cancel();endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,assemblyMs,submissionMs,matrixGrowth:matrixFrameGrowth(),animationAssets,animationBytes,...instances.stats(),...composite.stats(),shieldShells,shieldFallbacks,shieldAvailable:true,shieldMeshBytes:shieldRenderer.meshBytes,materialBytes:detailMap.residentBytes()+shieldRenderer.textureBytes+display.bytes,detailEnabled:Boolean(resident)});}
   }

@@ -42,6 +42,22 @@ function makeBuilder(kind,geometry){
 }
 function capture(run){const records=[],part=(parent,shape)=>records.push({shape,local:-1});part.fixed=(parent,shape,color,local)=>records.push({shape,local});part.effect=()=>{};part.effect.fixed=()=>{};part.castFocus=()=>{};beginMatrixFrame();try{run(part);}finally{endMatrixFrame();}return records;}
 const actor={x:0,z:0,heading:0},world={moving:0,bossMoving:0,gaitPhase:0,heroGaitPhase:0,reducedMotion:true,phase:1,awaken:0,effects:[],victory:0,phaseTransition:0};
+export function buildEnvironmentAsset(geometry,material,groups){
+ const env=makeBuilder('environment',geometry),chunks=[];let chunk={groups:[],rows:[]},n=0;
+ function finishChunk(){
+  if(!chunk.groups.length)return;
+  // Each tier's visible-group index ranges are contiguous, enabling coalesced draws.
+  for(const detail of [1,2])for(const g of chunk.groups)g[detail]=env.range(g.records.filter(p=>p.detail<=detail),'base','');
+  for(const g of chunk.groups)delete g.records;chunks.push(chunk);
+ }
+ for(const group of groups){
+  if(group.props.length>MAX_COMPOSITE_PARTS)throw Error('Oversized scenery group');
+  if(n+group.props.length>MAX_COMPOSITE_PARTS){finishChunk();chunk={groups:[],rows:[]};n=0;}
+  const records=group.props.map((p,i)=>({...p,slot:n+i})),rows=new Float32Array(group.props.length*COMPOSITE_FLOATS);
+  group.props.forEach((p,i)=>packCompositePart(rows,i,p.m,p.color,p.glow,p.metal,p.ground));chunk.rows.push(...rows);n+=records.length;
+  chunk.groups.push({id:group.id,records});
+ }finishChunk();return env.finish({chunks,groupCount:groups.length},material);
+}
 export function buildCompositeAssets(geometry,material=null){
  const out={};
  for(const kind of ['hero','guardian','crystal','astral','stone','solar']){
@@ -60,20 +76,7 @@ export function buildCompositeAssets(geometry,material=null){
   }
   out[COMPOSITE_FILES[kind]]=b.finish();
  }
- const env=makeBuilder('environment',geometry),groups=groupArenaEnvironment(),chunks=[];let chunk={groups:[],rows:[]},n=0;
- function finishChunk(){
-  if(!chunk.groups.length)return;
-  // Each tier's visible-group index ranges are contiguous, enabling coalesced draws.
-  for(const detail of [1,2])for(const g of chunk.groups)g[detail]=env.range(g.records.filter(p=>p.detail<=detail),'base','');
-  for(const g of chunk.groups)delete g.records;chunks.push(chunk);
- }
- for(const group of groups){
-  if(group.props.length>MAX_COMPOSITE_PARTS)throw Error('Oversized scenery group');
-  if(n+group.props.length>MAX_COMPOSITE_PARTS){finishChunk();chunk={groups:[],rows:[]};n=0;}
-  const records=group.props.map((p,i)=>({...p,slot:n+i})),rows=new Float32Array(group.props.length*COMPOSITE_FLOATS);
-  group.props.forEach((p,i)=>packCompositePart(rows,i,p.m,p.color,p.glow,p.metal,p.ground));chunk.rows.push(...rows);n+=records.length;
-  chunk.groups.push({id:group.id,records});
- }finishChunk();out[COMPOSITE_FILES.environment]=env.finish({chunks,groupCount:groups.length},material);
+ out[COMPOSITE_FILES.environment]=buildEnvironmentAsset(geometry,material,groupArenaEnvironment());
  const fx=makeBuilder('effects',geometry);
  for(const [level,detail] of tiers)for(const reduced of [false,true]){
   const records=capture(part=>renderCastFocus(transform(0,0,0),{index:0,progress:.5},{energy:1},'cyan',{part,detail,reducedMotion:reduced}));

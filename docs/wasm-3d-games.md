@@ -26,6 +26,8 @@ These seven games install separately alongside the originals. Choose a WASM edit
 
 Open **Camera → View** and select **Classic · Follow player** for the original centered view. To follow both characters, select **Frame player and guardian**. **Reset camera** restores Crystal follow. Camera choices last for the current session.
 
+The gold rings are fixed floor markings. Shadows under the hero and guardian follow the platform’s shadow setting. If an older copy shows flickering rings, pull the complete updated **Boss Arena 3D WASM** folder, including its assets, and save the module again.
+
 ## Starting Crystal Boss Arena
 
 Wait for **The Crown Warden** and select **Enter arena** to start the duel. StudyVerse can show **Running** while the arena is still loading. Frame statistics begin during play.

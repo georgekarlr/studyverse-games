@@ -2,13 +2,10 @@
 import {writeFile,readFile,copyFile} from 'node:fs/promises';
 import {encodeGlb} from './mesh-packing.mjs';
 import {buildLibraries} from '../generate-standard-study-assets.mjs';
-import {groupArenaEnvironment} from '../../study-session-games/boss-arena-3d-wasm/src/arena-environment.js';
-import {sceneryBounds} from '../../study-session-games/boss-arena-3d-wasm/src/arena-visibility.js';
-import {BASE_NAMES,DETAIL_NAMES,decodeMeshLibrary} from '../../study-session-games/boss-arena-3d-wasm/src/arena-mesh-library.js';
 import {buildTrack} from '../../standard-study-games/car-parking-3d-wasm/driving-physics.js';
 
 const folder=(name,session=false)=>new URL('../../'+(session?'study-session':'standard-study')+'-games/'+name+'-3d-wasm/',import.meta.url);
-const maze=folder('maze'),boss=folder('boss-arena',true);
+const maze=folder('maze');
 const table=async(dir,values)=>{
  const data=Object.entries(values).map(([name,value])=>'export const '+name+'='+JSON.stringify(value)+';').join('\n');
  await writeFile(new URL('scenery-data.js',dir),'// Baked offline by the WASM scenery builder.\n'+data+'\n');
@@ -94,27 +91,7 @@ for(const session of [false,true]){
  await table(folder('crystal-arena',session),{DECOR:decor});
 }
 
-// Use the same prop order as the precompiled environment draw ranges.
-async function library(file,names){
- const data=await readFile(new URL('assets/'+file,boss));
- return decodeMeshLibrary(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),names);
-}
-const basic=await library('celestial-base.glb',BASE_NAMES);
-const detailed=await library('celestial-rigid-detail.glb',DETAIL_NAMES);
-const geometry={...basic,...Object.fromEntries(Object.entries(detailed).map(([key,m])=>['high_'+key,m]))};
-const radii={};
-for(const [name,m] of Object.entries(geometry)){
- let radius=0;
- for(let i=0;i<m.vertices.length;i+=6)radius=Math.max(radius,Math.hypot(m.vertices[i],m.vertices[i+1],m.vertices[i+2]));
- radii[name]=radius;
-}
-const boundsCache=new Map();
-const groups=groupArenaEnvironment().map(({id,obstruction,props})=>{
- const bounds=sceneryBounds(props,geometry,boundsCache);
- if(!bounds)throw Error('Missing scenery bounds for group '+id);
- return {id,obstruction,count:props.length,bounds};
-});
-await table(boss,{RADII:radii,GROUPS:groups});
+await import('./boss-floor.mjs');
 // Validate the generated and retained GLB libraries with the deployed decoder.
 const {decodeStudyModel,decodeSurfacePack}=await import(new URL('study-assets.js',maze));
 async function bytes(name){
