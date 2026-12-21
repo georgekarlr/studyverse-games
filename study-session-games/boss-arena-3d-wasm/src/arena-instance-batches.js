@@ -114,5 +114,5 @@ export function createInstanceBatches(gl,scope,geometry,palette,metrics){
  return {warmBase,prepareStatic,begin,resolve,add,setStaticGroups,renderOpaque,end,restoreWinding(){if(lastWinding){gl.enable(gl.CULL_FACE);gl.frontFace(lastWinding>0?gl.CCW:gl.CW);}else gl.disable(gl.CULL_FACE);},releaseDetail(){
   for(const [name,m] of meshes)if(name.startsWith('high_'))release(name,m);
   for(const name of dynamic.keys())if(name.startsWith('high_'))dynamic.delete(name);
- },stats(){return {meshBytes,instanceBytes,residentMeshes:meshes.size,detailResident:detailCount>0,uploadBytes,uploadCalls,skippedUploads,instanceGrowth};},dispose(){meshes.clear();dynamic.clear();staticVisible.clear();failedHigh.clear();}};
+ },stats(){return {meshBytes,instanceBytes,residentMeshes:meshes.size,detailResident:detailCount>0,uploadBytes,uploadCalls,skippedUploads,instanceGrowth};},dispose(){meshes.clear();dynamic.clear();staticVisible.clear();}};
 }

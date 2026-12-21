@@ -20,9 +20,11 @@ export function guardianMobilityPose(world){
  const action=world.guardianAction;
  return mobilityPose(action?.kind==='dash_travel'?'dash':action?.kind==='blink_travel'?'blink':null,action?.progress,world.reducedMotion);
 }
-export function renderMobilityEcho(draw,kind,point,life,scale,reducedMotion,detail,library){
+export function renderMobilityEcho(draw,kind,point,life,scale,reducedMotion,detail,library,drawArc){
  life=unit(life);if(life<=0)return;
  const progress=1-life,row=sampleMotionTrack(library.tracks.echo,progress,echoScratch),y=scale*(1.15+(reducedMotion?0:row[0]));
- draw('energyArc',transform(point.x,y,point.z,scale*row[1],scale*.62,scale*.38,0,0,reducedMotion?0:row[2]),'cyan',row[3],.15);
+ const width=scale*row[1],rotation=reducedMotion?0:row[2];
+ if(drawArc)drawArc(point.x,y,point.z,width,scale*.62,scale*.38,0,rotation,'cyan',row[3],.15);
+ else draw('energyArc',transform(point.x,y,point.z,width,scale*.62,scale*.38,0,0,rotation),'cyan',row[3],.15);
  if(detail>1&&!reducedMotion)draw('facet',transform(point.x+.14*scale,y+.25*scale,point.z-.10*scale,.045*scale,.09*scale,.045*scale),'cyan',row[4],.2);
 }

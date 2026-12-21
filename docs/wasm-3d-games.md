@@ -20,6 +20,12 @@ These seven games install separately alongside the originals. Choose a WASM edit
 | Boss Arena 3D WASM | Session, continuous encounters with immediate checking | [Boss Arena](../study-session-games/boss-arena-3d-wasm) |
 | Crystal Boss Arena 3D WASM | Session, Completion or Mastery with Check After Answering | [Crystal Boss Arena](../study-session-games/crystal-boss-arena-3d-wasm) |
 
+## Choosing a camera in Boss Arena 3D WASM
+
+**Crystal follow** is the default. It looks down from higher up and follows part of your movement, keeping more of the arena in view. The guardian’s Blink and Dash do not move or zoom this camera. Reduced motion turns off the gradual follow.
+
+Open **Camera → View** and select **Classic · Follow player** for the original centered view. To follow both characters, select **Frame player and guardian**. **Reset camera** restores Crystal follow. Camera choices last for the current session.
+
 ## Starting Crystal Boss Arena
 
 Wait for **The Crown Warden** and select **Enter arena** to start the duel. StudyVerse can show **Running** while the arena is still loading. Frame statistics begin during play.

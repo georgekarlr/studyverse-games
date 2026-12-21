@@ -98,7 +98,7 @@ function createRenderer(canvas,assets){
   const detailMap=createMaterialDetail(gl,scope);detailMap.upload(assets.material);
   const geometry={...assets.base,...Object.fromEntries(Object.entries(assets.high).map(([name,m])=>['high_'+name,m]))};
   instances=createInstanceBatches(gl,scope,geometry,palette,metrics);instances.warmBase();warmMatrixPool();
-  const shieldRenderer=createTransparentShield(gl,scope,assets.shield,program,metrics),shieldPlan=createShieldPlan();
+  const shieldRenderer=createTransparentShield(gl,scope,assets.shield,program,metrics),shieldPlan=createShieldPlan(frustum.visibleSphere);
   const lod=createActorLod(),activeKeys=new Set();let resident=false,actorLod='base',actorBudget=null;
   function syncDetail(wanted){resident=wanted;}
   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
@@ -106,6 +106,14 @@ function createRenderer(canvas,assets){
   const animationAssets=Object.keys(motion).length,animationBytes=Object.values(assets.composites).reduce((n,a)=>n+(a.motion?.byteLength||0)+(a.body?.byteLength||0),0);
   const cameraAnchor=createCameraAnchor(),bodyPlayback=createBodyPlayback(),framing=createCameraFraming();const quality='Medium',budget=getVisualBudget(),lowActorBudget={...budget,detail:0};
   function draw(shape,base,color,glow=0,metal=.2,ground=0){const level=actorLod,name=instances.resolve(shape,level);if(!frustum.visibleActor(base,RADII[name]||2)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground);}
+  // The echo and warning transforms are rotation plus scale. Test their
+  // enclosing sphere before building a matrix or recording an instance.
+  function drawArc(x,y,z,sx,sy,sz,rx,rz,color,glow,metal){
+   const name=instances.resolve('energyArc',actorLod);
+   const radius=(RADII[name]||2)*Math.max(Math.abs(sx),Math.abs(sy),Math.abs(sz));
+   if(!frustum.visibleSphere(x,y,z,radius)){metrics.cull();return;}
+   instances.add(name,transform(x,y,z,sx,sy,sz,0,rx,rz),color,glow,metal,0);
+  }
   const composite=createCompositeRenderer(gl,scope,assets.composites,program,FRAGMENT,metrics);
   function visualDraw(shape,base,color,glow=0,metal=.2,ground=0){if(!composite.record(shape,base,color,-1,glow,metal,ground))draw(shape,base,color,glow,metal,ground);}
   // Standalone cues use their own required prebuilt mesh instances, not a body fallback.
@@ -160,11 +168,12 @@ function createRenderer(canvas,assets){
     if(canvas.width!==w||canvas.height!==h){if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;resizeCount++;}
     const {player,boss,t,camera}=world;
     const follow=camera.mode==='follow',guardianFocus=camera.mode==='guardian';
-    if(follow)cameraAnchor.reset();
-    const anchor=follow?player:cameraAnchor.update(player,visualDt,world.reducedMotion);
+    const direct=follow||camera.mode==='crystal';
+    if(direct)cameraAnchor.reset();
+    const anchor=direct?player:cameraAnchor.update(player,visualDt,world.reducedMotion);
     lastTime=t;
     framing.prepare(visualDt,world.reducedMotion,camera.mode);
-    const placement=cameraPlacement(camera,anchor,boss,size.width<size.height,framing);eye=placement.eye;const target=placement.target;
+    const placement=cameraPlacement(camera,anchor,boss,size.width<size.height,framing,w/h);eye=placement.eye;const target=placement.target;
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);frustum.update(vp);
     display.begin();
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);
@@ -201,7 +210,16 @@ function createRenderer(canvas,assets){
     const aegis=world.guardianAegis,showAegis=Boolean(aegis)&&settings.phase!=='victory';
     captureOpaque(()=>{
     if(ga?.kind==='orb_warning'){const run=()=>{visualDraw('ball',transform(boss.x+Math.sin(boss.heading)*1.05,2.6,boss.z+Math.cos(boss.heading)*1.05,.22+ga.progress*.22,.32,.22+ga.progress*.22),magicColor,1.25);if(ga.target)visualDraw('facet',transform(ga.target.x,1.9,ga.target.z,.12,.22,.12),ga.locked?[1,.32,.08]:[1,.75,.24],1.1);};if(ga.target)compose('effects','orb-warning',run);else run();}
-    const projectiles=world.projectiles||[];for(const projectile of projectiles){const run=()=>{visualDraw('ball',transform(projectile.x,1.15,projectile.z,.38,.38,.38),magicColor,1.25);visualDraw('ball',transform(projectile.x,1.15,projectile.z,.19,.19,.19),magicAccent,1.4);};if(projectiles.length===1)compose('effects','orb',run,frustum.visibleSphere(projectile.x,1.15,projectile.z,1));else run();}
+    const projectiles=world.projectiles||[];
+    for(const projectile of projectiles){
+     const {x,z}=projectile;
+     if(!frustum.visibleSphere(x,1.15,z,1)){metrics.cull(2);continue;}
+     const run=()=>{
+      visualDraw('ball',transform(x,1.15,z,.38,.38,.38),magicColor,1.25);
+      visualDraw('ball',transform(x,1.15,z,.19,.19,.19),magicAccent,1.4);
+     };
+     if(projectiles.length===1)compose('effects','orb',run);else run();
+    }
     if(ga?.kind==='smash_warning'||ga?.kind==='smash_effect'){const brightness=ga.kind==='smash_warning'?.6+ga.progress:1.5*(1-ga.progress);for(const side of [-1,1])draw('facet',transform(boss.x+side*1.1*Math.cos(boss.heading),2.55,boss.z-side*1.1*Math.sin(boss.heading),.24,.32,.24),magicColor,brightness);}
     // Charging crystals remain above the guardian, never on the floor.
     if(showAegis&&!aegis.active){const count=world.reducedMotion?2:3;compose('effects','recharge:'+count,()=>{for(let i=0;i<count;i++){const a=i*2*Math.PI/count+(world.reducedMotion?0:t*.65),r=1.05-.32*aegis.progress;visualDraw('crystal',transform(boss.x+Math.cos(a)*r,4.25,boss.z+Math.sin(a)*r,.10,.17+.14*aegis.progress,.10,a),'ivory',.20+.45*aegis.progress);}},frustum.visibleSphere(boss.x,4.25,boss.z,1.5));}
@@ -209,7 +227,7 @@ function createRenderer(canvas,assets){
     for(const f of world.summons||[]){const level=lod.choose(f.id??f,f,eye,h,quality,1.8);captureOpaque(()=>bakedBody(familiarAsset(f),actorVariant(level,level==='low'?0:budget.detail),f,world,frustum.visibleSphere(f.x,1.2,f.z,2.6),'familiar:'+f.id),level);}
     captureOpaque(()=>{
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),w.id==='convergence'?'gold':'purple',1.2);}
-    renderRadiance({world,effectMotion:motion.effects,draw,detail:budget.detail,compose:(key,run)=>compose('effects',key,()=>run(visualDraw))});
+    renderRadiance({world,effectMotion:motion.effects,draw,drawArc,detail:budget.detail,compose:(key,run)=>compose('effects',key,()=>run(visualDraw))});
     });
     if(!world.reducedMotion)renderParticles(t,budget.particles);
     const shield=shieldPlan.select({player,boss,guardianAegis:aegis,barrier:world.barrier,blockedFlash:world.blockedFlash,showGuardian:showAegis,t,reducedMotion:world.reducedMotion,quality,resolutionScale:budget.scale,available:Boolean(shieldRenderer),eye,width:w,height:h});

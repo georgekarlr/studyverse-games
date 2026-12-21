@@ -5,14 +5,14 @@ import {transform} from './math3d.js';
 import {renderMobilityEcho} from './arena-mobility-visuals.js';
 const unit=x=>Math.max(0,Math.min(1,x||0));
 const tint=kind=>kind==='heal'||kind==='barrier'||kind==='dash'||kind==='blink'?'cyan':kind==='awakening'||kind==='convergence'?'gold':kind==='shieldImpact'?'violet':'ice';
-export function renderRadiance({world,effectMotion=world.effectMotion,draw,detail,compose}){
+export function renderRadiance({world,effectMotion=world.effectMotion,draw,drawArc,detail,compose}){
  const {player,boss,t,reducedMotion}=world;
  const curve=(name,p)=>sampleMotionTrack(effectMotion.curves[name],p,curveScratch);
  const phase=world.phase||1,transition=unit((world.phaseTransition||0)/1.2);
  const color=phase>=3?'gold':'violet';
  const spark=detail>1&&!reducedMotion;let echoCount=world.guardianAction?.kind==='blink_travel'?2:world.guardianAction?.kind==='dash_travel'?1:0;
- for(const e of world.effects||[])if(e.remaining>0&&(e.kind==='dash'||e.kind==='blink'||e.kind==='step'))echoCount++;
- function echo(kind,point,life,scale){if(spark&&echoCount===1&&life>0)compose('arc-spark',emit=>renderMobilityEcho(emit,kind,point,life,scale,reducedMotion,detail,effectMotion));else renderMobilityEcho(draw,kind,point,life,scale,reducedMotion,detail,effectMotion);}
+ if(spark)for(const e of world.effects||[])if(e.remaining>0&&(e.kind==='dash'||e.kind==='blink'||e.kind==='step'))echoCount++;
+ function echo(kind,point,life,scale){if(spark&&echoCount===1&&life>0)compose('arc-spark',emit=>renderMobilityEcho(emit,kind,point,life,scale,reducedMotion,detail,effectMotion));else renderMobilityEcho(draw,kind,point,life,scale,reducedMotion,detail,effectMotion,drawArc);}
  if(transition>0&&!world.victory){
   const row=curve('phase',transition),r=row[0],glow=row[1],sparkGlow=row[2];
   const decorated=detail>0&&!reducedMotion,run=emit=>{emit('energyArc',transform(boss.x,3.25,boss.z,r,r,r,0,Math.PI/2,reducedMotion?0:t*.8),color,glow,.2);
@@ -24,7 +24,8 @@ export function renderRadiance({world,effectMotion=world.effectMotion,draw,detai
   const preparing=ga.kind==='dash_warning'||ga.kind==='blink_warning',travelling=ga.kind==='dash_travel'||ga.kind==='blink_travel';
   if(preparing){
    const c=ga.kind==='blink_warning'?'violet':'gold',q=unit(ga.progress),row=curve('warning',q),r=row[0];
-   draw('energyArc',transform(boss.x,2.65,boss.z,r,r,r,0,Math.PI/2,reducedMotion?0:row[2]),c,row[1],.25);
+   if(drawArc)drawArc(boss.x,2.65,boss.z,r,r,r,Math.PI/2,reducedMotion?0:row[2],c,row[1],.25);
+   else draw('energyArc',transform(boss.x,2.65,boss.z,r,r,r,0,Math.PI/2,reducedMotion?0:row[2]),c,row[1],.25);
   }else if(travelling&&ga.origin){
    const kind=ga.kind==='blink_travel'?'blink':'dash',q=unit(ga.progress);
    echo(kind,ga.origin,1-q,2);
@@ -48,12 +49,14 @@ export function renderRadiance({world,effectMotion=world.effectMotion,draw,detai
   }
  }
  for(const e of world.effects||[]){
-  const life=unit(e.remaining/e.duration),progress=1-life,c=tint(e.kind);
+  const life=unit(e.remaining/e.duration);
   if(life<=0)continue;
-  const row=curve('life',life),y=reducedMotion?1.15:row[0],arcGlow=row[1],sparkGlow=row[2],size=row[3],impactGlow=row[4];
   if(e.kind==='dash'||e.kind==='blink'||e.kind==='step'){
    echo(e.kind==='step'?'blink':e.kind,e,life,e.kind==='step'?2:1);continue;
-  }else if(e.kind==='heal'||e.kind==='barrier'||e.kind==='awakening'){
+  }
+  const c=tint(e.kind);
+  const row=curve('life',life),y=reducedMotion?1.15:row[0],arcGlow=row[1],sparkGlow=row[2],size=row[3],impactGlow=row[4];
+  if(e.kind==='heal'||e.kind==='barrier'||e.kind==='awakening'){
    const r=e.kind==='awakening'?.95:.65;
    const run=emit=>{emit('energyArc',transform(e.x,y,e.z,r,r,r,0,Math.PI/2,reducedMotion?0:t),c,arcGlow,.2);if(spark)emit('facet',transform(e.x+.14,y+.25,e.z-.10,.045,.09,.045),c,sparkGlow,.2);};if(spark)compose('arc-spark',run);else run(draw);continue;
   }else{
