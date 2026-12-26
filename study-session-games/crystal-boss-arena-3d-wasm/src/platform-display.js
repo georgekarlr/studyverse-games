@@ -112,7 +112,7 @@ function createDisplay(){
       gl.enable(gl.DEPTH_TEST);
     }
   }
-  return {attach,dispose,finish,get scale(){return scale;},get shadow(){return shadow;},
+  return {attach,dispose,finish,get scale(){return scale;},get shadow(){return shadow;},get aa(){return aa;},
     get bytes(){return filter?.bytes()||0;},get managed(){return !!viewport;}};
 }
 export const display=createDisplay();

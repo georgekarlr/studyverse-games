@@ -1,4 +1,4 @@
-// Blend only the main actors between physics steps. Keep collision positions authoritative.
+// Blend actors and projectile positions between physics steps. Keep collision positions authoritative.
 export function createPresentationClock(){
   const previous=[{},{}];
   let fresh=false;
@@ -18,7 +18,8 @@ export function createPresentationClock(){
     if(!fresh||t>=1||view.phase!=='arena')return view;
     // Follow the interpolated pose on high-refresh displays even on frames
     // between fixed updates. Keep gameplay and encounter clocks untouched.
-    return {...view,elapsed:Math.max(0,view.elapsed-(1-t)/60),player:blend(view.player,0,t),boss:blend(view.boss,1,t)};
+    const lag=(1-t)/60;
+    return {...view,renderLag:lag,elapsed:Math.max(0,view.elapsed-lag),player:blend(view.player,0,t),boss:blend(view.boss,1,t)};
   }
   return {capture,frame,reset(){fresh=false;}};
 }

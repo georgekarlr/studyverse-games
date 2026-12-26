@@ -161,7 +161,14 @@ export function renderSession(ctx){
         blocked=!ok;ui.loading.hidden=ok;ui.loading.textContent=message;
         if(ok&&ready){
           draw();
+          if(blocked)return;
           if(!started&&!menu)receive(ctx.getState());
+          // The last simulation step may have opened a question or ended
+          // combat just before presentation was interrupted.
+          else if(started&&overlay.hidden&&!host.encounter?.paused){
+            if(encounter.phase()==='question')flow.question();
+            else if(['victory','defeat'].includes(encounter.phase()))terminal();
+          }
         }
         sync();
       }});

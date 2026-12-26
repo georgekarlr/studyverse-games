@@ -33,14 +33,14 @@ export function createAssetPresentation(){
     item.mesh=mesh;item.x=x;item.y=y;item.z=z;item.angle=angle;
     item.sx=sx;item.sy=sy;item.sz=sz;item.color=extra?.color||white;
     item.glow=extra?.glow||0;item.time=extra?.time;item.clip=extra?.clip;
-    item.hero=extra?.hero;item.warden=extra?.warden;
+    item.actor=extra?.actor;item.hero=extra?.hero;item.warden=extra?.warden;
     commands.push(item);
   }
   return {frame(v,reduced,particleScale=1){
     commands.length=0;
     const p=v.player,b=v.boss,w=v.warning;
     for(const tower of v.towers)add('tower',tower.x,0,tower.z,0,1,1,1,{
-      clip:reduced?'base':tower.clip,time:tower.time,glow:tower.charging ? .32 : 0});
+      actor:tower,clip:reduced?'base':tower.clip,time:tower.time,glow:tower.charging ? .32 : 0});
     add('shadow',p.x,.008,p.z,0,.52,1,.34);
     add('knight',p.x,0,p.z,p.heading,1.18,1.18,1.18,{hero:hero.frame(v,reduced)});
     if(v.phase!=='victory'){
@@ -53,16 +53,17 @@ export function createAssetPresentation(){
       if(w)showAim(add,b,w);
     }
     for(const orb of v.bolts){
-      const lift=reduced?0:Math.max(0,1-orb.age/.25)*(orb.fromTower?1.67:1.06);
-      add('fireball',orb.x,lift,orb.z,orb.angle,1,1,1,{
-        color:orb.fromTower?white:[1,.42,1.82],time:(orb.age*1.5)%1,clip:reduced?'reduced':'base'});
+      const lag=Math.min(v.renderLag||0,orb.age),age=orb.age-lag;
+      const lift=reduced?0:Math.max(0,1-age/.25)*(orb.fromTower?1.67:1.06);
+      add('fireball',orb.x-orb.dx*lag,lift,orb.z-orb.dz*lag,orb.angle,1,1,1,{
+        actor:orb,color:orb.fromTower?white:[1,.42,1.82],time:(age*1.5)%1,clip:reduced?'reduced':'base'});
     }
     if(!reduced){
       // Keep the newest visual echoes. Never thin warnings, bolts or hit cues.
       const first=p.effects.length-Math.ceil(p.effects.length*particleScale);
       for(let i=first;i<p.effects.length;i++){
         const e=p.effects[i];
-        add(e.kind+'Effect',e.x,0,e.z,0,1,1,1,{time:1-e.remaining/e.life});
+        add(e.kind+'Effect',e.x,0,e.z,0,1,1,1,{actor:e,time:1-e.remaining/e.life});
       }
       if(p.skill==='dash')add('dashTrail',p.x,0,p.z,p.heading);
     }

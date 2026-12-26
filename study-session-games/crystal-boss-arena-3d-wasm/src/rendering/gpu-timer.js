@@ -13,3 +13,36 @@ export function createGpuTimer(gl){
  function end(){if(!current)return;try{gl.endQuery(ext.TIME_ELAPSED_EXT);pending.push(current);}catch{remove(current);}current=null;}
  return {poll,begin,end,dispose};
 }
+
+// Timestamp the graphics passes only. Skip samples while the previous pair
+// is in flight. No fence or readback ever blocks the simulation thread.
+export function createPassTimer(device){
+ if(!device.features.has('timestamp-query'))return null;
+ const querySet=device.createQuerySet({type:'timestamp',count:2});
+ const result=device.createBuffer({size:16,usage:GPUBufferUsage.QUERY_RESOLVE|GPUBufferUsage.COPY_SRC});
+ const read=device.createBuffer({size:16,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+ let busy=false,disabled=false,ms=null;
+ function writes(first,last){
+  if(!first&&!last)return undefined;
+  const stamps={querySet};
+  if(first)stamps.beginningOfPassWriteIndex=0;
+  if(last)stamps.endOfPassWriteIndex=1;
+  return stamps;
+ }
+ function resolve(encoder){
+  encoder.resolveQuerySet(querySet,0,2,result,0);
+  encoder.copyBufferToBuffer(result,0,read,0,16);
+ }
+ async function collect(){
+  busy=true;
+  try{
+   await read.mapAsync(GPUMapMode.READ);
+   const data=new BigUint64Array(read.getMappedRange());
+   const elapsed=Number(data[1]-data[0])/1e6;
+   read.unmap();
+   if(elapsed>0&&elapsed<1000)ms=ms===null?elapsed:ms*.8+elapsed*.2;
+  }catch{disabled=true;ms=null;}
+  finally{busy=false;}
+ }
+ return {writes,resolve,collect,get available(){return !busy&&!disabled;},get ms(){return ms;}};
+}

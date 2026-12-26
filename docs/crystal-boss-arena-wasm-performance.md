@@ -1,21 +1,25 @@
-# Crystal Boss Arena 3D WASM — Performance guide
+# Crystal Boss Arena 3D WASM performance guide
 
-Use the Study Session Games editor in StudyVerse Offline. Import the Crystal Boss Arena 3D WASM project, then use Live Test with Completion or Mastery and Check After Answering. Choose Automatic graphics and enable Show performance overlay. A previously installed or published package contains the earlier runtime until it is rebuilt and updated.
+## Get the updated game
 
-## Reading the overlay
+In StudyVerse Offline, open Games → Study Session Games. Use GitHub Import and select the Crystal Boss Arena 3D WASM folder on the main branch of [StudyVerse Games](https://github.com/georgekarlr/studyverse-games/tree/main/study-session-games/crystal-boss-arena-3d-wasm). If you have local edits, save a copy before pulling changes. Save the complete project with all its assets.
 
-- Physics covers the fixed simulation steps, including movement, projectile collision and encounter updates.
-- Effects includes presentation interpolation, camera preparation and construction of draw commands.
-- Render CPU covers submission of the scene and optional edge filtering. GPU time comes from asynchronous device queries when available.
+Choose Completion or Mastery with Check After Answering. Start with Automatic graphics. For a marketplace update, rebuild the playable game, confirm that version in Live Test and update the existing publication. Previously installed copies keep their packaged runtime until updated.
 
-These CPU measurements are averages over marked frames. The full loop also handles input state, the HUD and study transitions. A missing GPU value means timing was unavailable.
+## What changes while playing
 
-## Runtime behavior
+On compatible devices the arena tries WebGPU. Low-tier profiles use WebGL 2. If WebGPU cannot start within five seconds or the device is lost, the arena switches to WebGL 2 when available. A brief recovery message can appear. The game keeps your encounter and accepted answers. If both graphics paths are unavailable, close the session and try a browser with accelerated 3D enabled.
 
-The arena submits both shader programs before waiting for link completion. The driver can compile in parallel where supported. Ordinary link checks remain available on other devices.
+The arena uses the graphics settings in StudyVerse. Automatic quality can reduce decorative echoes and adjust resolution under load. Fixed presets and explicit shadow and edge-filter controls still apply. Reduced motion suppresses movement echoes. Every projectile, tower warning, attack marker and protection indicator remains available.
 
-The simulation runs at 60 fixed steps per second of game time. A frame processes at most three steps. Longer stalls discard excess time to avoid a catch-up burst. The camera follows the interpolated pose between steps. Pauses and study questions reset timing.
+## Read the performance overlay
 
-The renderer reuses command objects, updates only changed rows of instance and palette data, and skips repeated sampling of static poses. Lower profiles trim decorative movement echoes and adjust model detail. Every projectile, tower warning, attack marker and protection indicator remains visible under the same gameplay conditions. The small batch of up to 16 projectiles stays in local WASM so collision decisions are available in the same simulation step.
+Enable Show performance overlay in the session configuration. In Live Test, open Performance to see more detail.
 
-No device benchmark or cross-platform gameplay result is implied by the source update.
+- Physics covers movement, collision checks and encounter updates. Simulation runs at 60 steps per second of game time with up to three steps per frame. Pauses reset timing.
+- Effects covers camera updates and draw command preparation.
+- Animation covers pose sampling. A deferred decoration keeps its last pose while its position continues to move.
+- Render CPU covers graphics submission. GPU time is sampled only when the device provides timing support. On WebGPU the sample covers graphics passes from the first shadow or scene pass to the final scene or edge pass. It excludes culling compute and presentation.
+- Game workload shows available counters. GPU bounds checks count scenery instances examined, including those kept. Streamed bytes count verified range transfers. Inline assets can show zero. The arena keeps projectile collision in local WASM, so zero worker activity is expected.
+
+For stutters, compare the slowest frames and p95 frame time during the same encounter at the same graphics settings. A lower p95 means fewer slow frames at that percentile. No benchmark result is implied by the update.
