@@ -1,3 +1,4 @@
+import * as platform from 'studyverse/sdk';
 import {attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
 import {multiply,multiplyFixed,transform,viewProjection,beginMatrixFrame,endMatrixFrame,warmMatrixPool,matrixFrameGrowth} from './math3d.js';
 import {sceneryObstructsView} from './arena-motion.js';
@@ -120,6 +121,7 @@ function createRenderer(canvas,assets){
   const lod=createActorLod(),activeKeys=new Set();let resident=false,actorLod='base',actorBudget=null;
   function syncDetail(wanted){resident=wanted;}
   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
+  let animationMs=0;
   let eye=[0,4,9],vp,lastTime=0,resizeCount=0;const motion=Object.fromEntries(Object.entries(assets.composites||{}).filter(([,a])=>a.motion).map(([k,a])=>[k,a.motion]));
   const animationAssets=Object.keys(motion).length,animationBytes=Object.values(assets.composites).reduce((n,a)=>n+(a.motion?.byteLength||0)+(a.body?.byteLength||0),0);
   const cameraAnchor=createCameraAnchor(),bodyPlayback=createBodyPlayback(),framing=createCameraFraming();const quality='Medium',budget=getVisualBudget(),lowActorBudget={...budget,detail:0};
@@ -148,7 +150,9 @@ function createRenderer(canvas,assets){
    const needsAttachment=(kind==='hero'&&world.swing)||(kind==='guardian'&&protectedState);
    if(!visible&&!needsAttachment)metrics.cull(variant.shapes.length);
    else composite.captureBaked(kind,key,data=>{
+    const start=performance.now();
     energy=bodyPlayback.sample(kind,asset,key,world,actor,data);
+    animationMs+=performance.now()-start;
     if(kind==='hero'&&world.swing&&energy>=.025){const index=variant.locals.lastIndexOf(14);if(index<0)throw Error('Required cast attachment is missing.');focus=multiply(placement,bodyPartMatrix(data,variant.slots[index],anchorMatrix));}
     if(kind==='guardian'&&protectedState){const index=variant.locals.indexOf(26);if(index<0)throw Error('Required guardian attachment is missing.');bodyRoot=multiply(placement,bodyPartMatrix(data,variant.slots[index],anchorMatrix));}
    },placement,visible,identity);
@@ -170,13 +174,33 @@ function createRenderer(canvas,assets){
    actorLod=level;actorBudget=level==='low'?lowActorBudget:null;
    try{renderGroup();}finally{actorLod='base';actorBudget=null;}
   }
-  function renderParticles(t,count){
-   for(let i=0;i<count;i++){const a=i*2.399+t*.08,r=5+(i%5)*1.3;draw('facet',transform(Math.sin(a)*r,.7+(i%7)*.47+Math.sin(t+i)*.2,Math.cos(a)*r,.035,.045,.035),'cyan',.8);}
+  // Only ambient motes use a deferred visual clock. Guardian telegraphs,
+  // movement, summons, protection and damage always use the encounter clock.
+  const motes=new Float32Array(budget.particles*3);
+  let moteTime=0,hasMotes=false;
+  function sampleMotes(){
+   for(let i=0;i<budget.particles;i++){
+    const angle=i*2.399+moteTime*.08,r=5+(i%5)*1.3;
+    motes[i*3]=Math.sin(angle)*r;
+    motes[i*3+1]=.7+(i%7)*.47+Math.sin(moteTime+i)*.2;
+    motes[i*3+2]=Math.cos(angle)*r;
+   }
+   hasMotes=true;
+  }
+  const ambient=platform.createAnimationScheduler?.({budgetMs:1});
+  ambient?.add(sampleMotes,{far:true});
+  function renderParticles(t,dt){
+   moteTime=t;
+   if(!hasMotes||!ambient||dt<=0)sampleMotes();
+   else ambient.update(dt);
+   const count=Math.ceil(budget.particles*(platform.getPerformanceProfile?.().particleScale??1));
+   for(let i=0;i<count*3;i+=3)draw('facet',transform(motes[i],motes[i+1],motes[i+2],.035,.045,.035),'cyan',.8);
   }
   const contactLevels={off:0,low:1,medium:2,high:3};
   let lastScale=0,lastWidth=0,lastHeight=0,lastDpr=0,backing=null;
   function render(world,settings){
     const size=viewportSize.read(),scale=budget.scale*display.scale;if(!backing||scale!==lastScale||size.width!==lastWidth||size.height!==lastHeight||size.dpr!==lastDpr){lastWidth=size.width;lastHeight=size.height;lastDpr=size.dpr;lastScale=scale;backing=renderSize(lastWidth,lastHeight,lastDpr,quality,scale,limits);}const {w,h}=backing;
+    animationMs=0;
     let visibilityMs=0,assemblyMs=0,submissionMs=0,shieldShells=0,shieldFallbacks=0;metrics.begin();instances.begin();composite.begin(world.summons);beginMatrixFrame();try{
     syncDetail(budget.materialStrength>0);detailMap.setEnabled(budget.materialStrength>0);
     const visualDt=Number.isFinite(world.presentationDt)?world.presentationDt:world.t-lastTime;
@@ -247,15 +271,15 @@ function createRenderer(canvas,assets){
     if(world.specialWarning){const w=world.specialWarning;draw('crystal',transform(w.x,4.6,w.z,.21,.33,.21),w.id==='convergence'?'gold':'purple',1.2);}
     renderRadiance({world,effectMotion:motion.effects,draw,drawArc,detail:budget.detail,compose:(key,run)=>compose('effects',key,()=>run(visualDraw))});
     });
-    if(!world.reducedMotion)renderParticles(t,budget.particles);
+    if(!world.reducedMotion)renderParticles(t,visualDt);
     const shield=shieldPlan.select({player,boss,guardianAegis:aegis,barrier:world.barrier,blockedFlash:world.blockedFlash,showGuardian:showAegis,t,reducedMotion:world.reducedMotion,quality,resolutionScale:budget.scale,available:Boolean(shieldRenderer),eye,width:w,height:h});
     shieldShells=shield.shells.length;
     assemblyMs=performance.now()-assemblyStarted;const submissionStarted=performance.now();instances.renderOpaque();composite.render({vp,eye,player,boss,budget,detailMap,contactQuality,guardianScale,restoreWinding:instances.restoreWinding});shieldRenderer.render(shield.shells,vp,eye,instances.restoreWinding);if(display.finish())instances.restoreWinding();submissionMs=performance.now()-submissionStarted;
 
-    }finally{display.cancel();endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,assemblyMs,submissionMs,matrixGrowth:matrixFrameGrowth(),animationAssets,animationBytes,...instances.stats(),...composite.stats(),shieldShells,shieldFallbacks,shieldAvailable:true,shieldMeshBytes:shieldRenderer.meshBytes,materialBytes:detailMap.residentBytes()+shieldRenderer.textureBytes+display.bytes,detailEnabled:Boolean(resident)});}
+    }finally{display.cancel();endMatrixFrame();instances.end();metrics.end({width:w,height:h,quality,resizeCount,visibilityMs,animationMs,assemblyMs,submissionMs,matrixGrowth:matrixFrameGrowth(),animationAssets,animationBytes,...instances.stats(),...composite.stats(),shieldShells,shieldFallbacks,shieldAvailable:true,shieldMeshBytes:shieldRenderer.meshBytes,materialBytes:detailMap.residentBytes()+shieldRenderer.textureBytes+display.bytes,detailEnabled:Boolean(resident)});}
   }
   let closed=false;
-  return {gl,render,setGpuTiming:metrics.setEnabled,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;viewportSize?.dispose();metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};
+  return {gl,render,setGpuTiming:metrics.setEnabled,performance:metrics.view,dispose({lost=false}={}){if(closed)return;closed=true;ambient?.dispose();viewportSize?.dispose();metrics.dispose(lost);instances.dispose();scope.dispose({lost});}};
   }catch(error){viewportSize?.dispose();metrics.dispose();instances?.dispose();scope.dispose({lost:gl.isContextLost()});throw error;}
 }
 

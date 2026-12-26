@@ -1,3 +1,4 @@
+import {readAsset,loadPairs} from './asset-stream.js';
 import {loadVisibility} from './visibility.js';
 import * as startup from './startup-errors.js';
 // Current GLB format only. Arrays are direct views of owned, validated source bytes.
@@ -25,12 +26,14 @@ function decode(buffer,names){
  }
  const ranges=j.bufferViews.map(v=>[v.byteOffset,v.byteOffset+v.byteLength]).sort((a,b)=>a[0]-b[0]);for(let i=1;i<ranges.length;i++)check(ranges[i][0]>=ranges[i-1][1]);return result;
 }
-async function read(path,limit,signal){const api=window.StudyVerseAssets;if(signal.aborted)throw Error('Graphics preparation cancelled.');if(!api?.has?.(path)||typeof api.readArrayBuffer!=='function')throw startup.failAt('asset_missing','decode','Required offline graphics are unavailable. Re-import the complete game.');const meta=api.getMetadata?.(path);if(meta)check(Number.isSafeInteger(meta.byteLength)&&meta.byteLength>0&&meta.byteLength<=limit);let b;try{b=await api.readArrayBuffer(path,{signal,cache:false});}catch(error){if(signal.aborted)throw error;throw startup.failAt('asset_integrity','decode','StudyVerse could not deliver the offline graphics. Retry or re-import the game.');}check(!signal.aborted&&b instanceof ArrayBuffer&&b.byteLength>0&&b.byteLength<=limit&&(!meta||b.byteLength===meta.byteLength));return b;}
+async function read(path,limit,signal){const api=window.StudyVerseAssets;if(signal.aborted)throw Error('Graphics preparation cancelled.');if(!api?.has?.(path)||typeof api.readArrayBuffer!=='function')throw startup.failAt('asset_missing','decode','Required offline graphics are unavailable. Re-import the complete game.');const meta=api.getMetadata?.(path);if(meta)check(Number.isSafeInteger(meta.byteLength)&&meta.byteLength>0&&meta.byteLength<=limit);let b;try{b=await readAsset(api,path,meta,signal);}catch(error){if(signal.aborted)throw error;throw startup.failAt('asset_integrity','decode','StudyVerse could not deliver the offline graphics. Retry or re-import the game.');}check(!signal.aborted&&b instanceof ArrayBuffer&&b.byteLength>0&&b.byteLength<=limit&&(!meta||b.byteLength===meta.byteLength));return b;}
 export function sampleMotion(curve,t){const x=Math.max(0,Math.min(1,Number.isFinite(t)?t:0));if(!curve)return x*x*(3-2*x);const at=x*(curve.length-1),i=Math.floor(at),j=Math.min(curve.length-1,i+1);return curve[i]+(curve[j]-curve[i])*(at-i);}
 export async function loadStudyAssets(signal,progress){
  const visibility=await loadVisibility();
- const base=decode(await read('assets/study-base.glb',2*1024*1024,signal),BASE);progress(1);
- const high=decode(await read('assets/study-high.glb',2*1024*1024,signal),HIGH);progress(2);
+ const [base,high]=await loadPairs([
+  ['assets/study-base.glb',BASE],['assets/study-high.glb',HIGH]
+ ],signal,async ([path,layout],signal)=>decode(await read(path,2*1024*1024,signal),layout));
+ progress(2);
  const b=await read('assets/study-surface.bin',512*1024,signal),d=new DataView(b),size=256,offset=16+size*size*4;
  check(b.byteLength===offset+65*4&&d.getUint32(0,true)===0x32505653&&d.getUint32(4,true)===size&&d.getUint32(8,true)===65&&d.getUint32(12,true)===b.byteLength);
  const pixels=new Uint8Array(b,16,size*size*4),curve=new Float32Array(b,offset,65);for(let i=0;i<65;i++)check(Number.isFinite(curve[i])&&curve[i]>=0&&curve[i]<=1&&(!i||curve[i]>=curve[i-1]));check(curve[0]===0&&curve[64]===1);progress(3);

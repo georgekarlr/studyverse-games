@@ -1,3 +1,4 @@
+import {readAsset,loadPairs} from './asset-stream.js';
 import {BASE_NAMES,DETAIL_NAMES} from './scenery-data.js';
 // Restricted local rigid GLB + versioned detail/curve pack. No network or executable content.
 const BASE='assets/study-base.glb',MODEL='assets/study-model.glb',DETAIL='assets/study-surface.bin';
@@ -51,13 +52,13 @@ async function read(path,limit,signal){
  const api=window.StudyVerseAssets;if(!api||typeof api.readArrayBuffer!=='function'||signal.aborted)return null;
  if(typeof api.has==='function'&&!api.has(path))return null;
  const meta=api.getMetadata?.(path);if(meta&&(!Number.isSafeInteger(meta.byteLength)||meta.byteLength<1||meta.byteLength>limit))return null;
- const value=await api.readArrayBuffer(path,{signal,cache:false});if(signal.aborted||!(value instanceof ArrayBuffer)||value.byteLength>limit||value.byteLength===0)return null;if(meta&&value.byteLength!==meta.byteLength)return null;return value;
+ const value=await readAsset(api,path,meta,signal);if(signal.aborted||!(value instanceof ArrayBuffer)||value.byteLength>limit||value.byteLength===0)return null;if(meta&&value.byteLength!==meta.byteLength)return null;return value;
 }
 // One validated library for the entire session and any WebGL context rebuilds.
 export async function loadMazeAssets(visibility,signal){
- const [low,detail,materials]=await Promise.all([
-  read(BASE,MAX_MODEL,signal),read(MODEL,MAX_MODEL,signal),read(DETAIL,512*1024,signal)
- ]);
+ const [low,detail,materials]=await loadPairs([
+  [BASE,MAX_MODEL],[MODEL,MAX_MODEL],[DETAIL,512*1024]
+ ],signal,([name,limit],signal)=>read(name,limit,signal));
  require(!signal.aborted);
  const base=decodeStudyModel(low,BASE_NAMES),high=decodeStudyModel(detail,DETAIL_NAMES);
  return {visibility,base,high,...decodeSurfacePack(materials)};

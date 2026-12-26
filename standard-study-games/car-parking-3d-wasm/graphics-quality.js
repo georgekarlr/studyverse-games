@@ -1,3 +1,4 @@
+import * as sdk from 'studyverse/sdk';
 // Per-game graphics preferences; never persist or modify study state.
 export const PRESETS=Object.freeze({
  Auto:{scale:.9,lod:24,texture:true,wheels:20},Low:{scale:.55,lod:48,texture:false,wheels:8},Medium:{scale:.75,lod:28,texture:true,wheels:12},High:{scale:1,lod:14,texture:true,wheels:24},Ultra:{scale:1,lod:6,texture:true,wheels:24}
@@ -10,7 +11,10 @@ export function createGraphicsControl(){
  function change(){mode=Object.hasOwn(PRESETS,select?.value)?select.value:'Auto';scale=PRESETS[mode].scale;gpuEma=null;samples=0;lastChange=clock();if(report)report.textContent='Graphics setting applies on the next rendered frame.';}
  select?.addEventListener('change',change);
  return {frame(renderScale=1,managed=false){const now=clock(),dt=prior===null?0:now-prior;prior=now;if(dt>=5&&dt<100){ema=ema===null?dt:ema*.9+dt*.1;samples++;}else if(dt>=100){ema=null;samples=0;}if(!managed&&mode==='Auto'&&last?.renderer==='WebGL 2'&&samples>=30&&now-lastChange>700){const load=gpuEma??ema;if(load!==null){const next=load>19?Math.max(.60,scale-.10):load<13.5?Math.min(1,scale+.025):scale;if(next!==scale){scale=next;lastChange=now;}}samples=0;}const effective=renderScale*(managed&&mode==='Auto'?1:scale);
-    return {...PRESETS[mode],scale:effective,mode,lod:PRESETS[mode].lod/Math.max(.55,effective)};},
+    const profile=mode==='Auto'?sdk.getPerformanceProfile?.():null;
+    return {...PRESETS[mode],scale:effective,mode,
+     texture:PRESETS[mode].texture&&profile?.tier!=='low',
+     lod:PRESETS[mode].lod*(profile?.lodScale??1)/Math.max(.55,effective)};},
   publish(snapshot){last=snapshot;const now=clock();if(Number.isFinite(snapshot.newGpuMs))gpuEma=gpuEma===null?snapshot.newGpuMs:gpuEma*.8+snapshot.newGpuMs*.2;if(now-lastReport>500||lastReport===0){lastReport=now;update();}},refresh:update,dispose(){select?.removeEventListener('change',change);}};
 }
 export function createGpuTimer(gl){

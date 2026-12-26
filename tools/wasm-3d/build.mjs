@@ -142,4 +142,5 @@ for(const folder of destinations){
   await copyFile(resolve(here,'visibility.js'),resolve(output,'visibility.js'));
 }
 await import('./scenery.mjs');
+await import('./sync-rendering.mjs');
 console.log('Built scalar and SIMD modules for',destinations.length,'WASM games.');

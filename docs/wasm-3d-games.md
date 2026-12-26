@@ -44,9 +44,17 @@ If **Arena unavailable** appears, read the message and choose **Exit**. For miss
 
 ## Offline use and compatibility
 
-Use an updated StudyVerse player with packaged WebAssembly support. Each project includes both a standard WebAssembly build and a SIMD build. StudyVerse automatically chooses SIMD when supported so one instruction can process two coordinates or two camera boundaries together. If that version cannot load, the game uses standard WebAssembly. No setting or extra download is needed. The 3D renderers use WebGL 2. Maze retains its software drawing fallback. If the player cannot load the WASM module, import the complete folder again or choose the original edition.
+Use an updated StudyVerse player with packaged WebAssembly support. Each project includes both a standard WebAssembly build and a SIMD build. StudyVerse automatically chooses SIMD when supported so one instruction can process two coordinates or two camera boundaries together. If that version cannot load, the game uses standard WebAssembly. No setting or extra download is needed. All seven games support WebGL 2. The Crystal games can also choose WebGPU automatically. Maze retains its software drawing fallback. If the player cannot load the WASM module, import the complete folder again or choose the original edition.
 
-WebAssembly checks which objects are in view. Parking, Cargo and Maze also use it to estimate projected size. Both Crystal Arena editions process groups of objects to choose mesh detail, and Boss Arena checks scenery bounds and moving actors. WebGL draws the 3D scene. JavaScript handles the controls, study rules and StudyVerse integration.
+WebAssembly checks which objects are in view. Parking, Cargo and Maze also use it to estimate projected size. Both Crystal Arena editions process groups of objects to choose mesh detail, and Boss Arena checks scenery bounds and moving actors. JavaScript handles the controls, study rules and StudyVerse integration.
+
+## Graphics and recovery
+
+- **Crystal Arena, Standard and Session** try WebGPU on eligible devices. If the device is unavailable, startup takes longer than five seconds or graphics are interrupted, the game attempts WebGL 2. Wait for the recovery message before resuming. Labels and study controls stay in place. A low performance profile starts directly in WebGL 2.
+- **Boss Arena** keeps its existing WebGL 2 graphics, shields and camera. The automatic profile can lower the count of floating decorative particles. Guardian actions and warning indicators still run on the encounter clock.
+- **Car Parking, Cargo Crane and Maze Quest** use the device profile in Auto. Lower profiles favor simpler objects and can disable surface texture detail. A manually selected in-game quality level keeps its own detail settings.
+
+For graphics troubleshooting, use **Live Test → Performance** to check the active renderer, graphics memory estimate and timing. GPU timing is available only where supported. The Crystal Arena triangle estimate includes all instances submitted for GPU filtering. Large assets use verified ranges when the player supports them. Imported copies need to be saved again and published copies need a rebuilt release.
 
 ## Offline scenery and graphics
 
@@ -73,3 +81,5 @@ To use these updates with an earlier WASM installation, import the full updated 
 ## Rebuilding the editions
 
 Maintainers can run `node tools/wasm-3d/build.mjs` from the repository root to compile both builds for each game, rebuild the scenery libraries and distribute the shared loader and renderer. Run this after changing the source models or environment layout so the stored bounds stay in sync. Each game loads one build at a time. Each module has a fixed 64 KiB memory and no imports. Keep the build tools outside the game folders. Existing installations and marketplace releases remain separate.
+
+For rendering-only updates, run `node tools/wasm-3d/sync-rendering.mjs`. Edit shared modules in the build tools and use the Crystal Boss Arena source for shared shaders, texture encoding and GPU timing. The sync step copies those modules into each applicable game. The [Phase 8 plan](wasm-3d-phase-8.md) describes the renderer boundaries.

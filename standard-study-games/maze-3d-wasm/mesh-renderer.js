@@ -39,7 +39,7 @@ void main(){
 const STRIDE=27,MAX=16384,colors=new Map(),defaults=Object.freeze({});
 function rgb(v){let c=colors.get(v);if(c)return c;c=typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v)?[parseInt(v.slice(1,3),16)/255,parseInt(v.slice(3,5),16)/255,parseInt(v.slice(5,7),16)/255]:[1,1,1];if(colors.size<256)colors.set(v,c);return c;}
 export function check(gl,stage){const e=gl.getError();if(e===gl.NO_ERROR)return;throw failAt([1280,1281,1282,1285,1286,37442].includes(e)?e:'unknown_error',stage,'Graphics operation unavailable. Retry launch.');}
-function program(gl){let v,f,p;function compile(type,s){const x=gl.createShader(type);if(!x)throw failAt('unknown_error','compile','Graphics shader allocation failed.');gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS)){gl.deleteShader(x);throw failAt('unknown_error','compile','Graphics shader could not compile. Retry launch.');}return x}try{v=compile(gl.VERTEX_SHADER,VS);f=compile(gl.FRAGMENT_SHADER,FS);p=gl.createProgram();if(!p)throw failAt('unknown_error','compile','Graphics program could not be linked or allocated.');gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw failAt('unknown_error','compile','Graphics program could not be linked or allocated.');return p;}catch(e){if(p)gl.deleteProgram(p);throw e;}finally{if(v)gl.deleteShader(v);if(f)gl.deleteShader(f);}}
+function program(gl){let v,f,p;function compile(type,s){const x=gl.createShader(type);if(!x)throw failAt('unknown_error','compile','Graphics shader allocation failed.');gl.shaderSource(x,s);gl.compileShader(x);return x}try{v=compile(gl.VERTEX_SHADER,VS);f=compile(gl.FRAGMENT_SHADER,FS);p=gl.createProgram();if(!p)throw failAt('unknown_error','compile','Graphics program could not be linked or allocated.');gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw failAt('unknown_error','compile','Graphics program could not be linked or allocated.');return p;}catch(e){if(p)gl.deleteProgram(p);throw e;}finally{if(v)gl.deleteShader(v);if(f)gl.deleteShader(f);}}
 export function backend(gl,assets){
  const clip=assets.visibility;
  const owned=new Map(),groups=new Map(),blocked=new Set(),timer=createGpuTimer(gl);let closed=false,frame=0,highUploads=0,quality=PRESETS.Auto,stats,meshBytes=0,instanceBytes=0,textureBytes=4,p,neutral,texture,textureOn=false;
@@ -52,7 +52,7 @@ export function backend(gl,assets){
  // Separate opaque/transparent instance groups borrow the same resident geometry.
  const geometry=new Map();
  function mesh(name,model){let g=geometry.get(name);if(g)return g;let v,i;try{v=buffer();i=buffer();gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,model.vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.indices,gl.STATIC_DRAW);check(gl,'upload');g={v,i,count:model.indices.length,bytes:model.vertices.byteLength+model.indices.byteLength,refs:0};geometry.set(name,g);meshBytes+=g.bytes;return g;}catch(e){release(v);release(i);throw e;}finally{gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null)}}
- function allocate(name,modelKey,model){let a,b,g;try{g=mesh(modelKey,model);a=vao();b=buffer();gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,g.v);attrib(0,3,24,0);attrib(1,3,24,12);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.i);gl.bindBuffer(gl.ARRAY_BUFFER,b);attrib(2,3,STRIDE*4,0,1);attrib(3,3,STRIDE*4,12,1);attrib(4,2,STRIDE*4,24,1);for(let k=0;k<5;k++)attrib(5+k,3,STRIDE*4,32+k*12,1);attrib(10,4,STRIDE*4,92,1);check(gl,'upload');const batch={name,modelKey,a,b,count:g.count,capacity:0,data:new Float32Array(STRIDE*16),used:0,last:frame,alpha:name.startsWith('alpha:')};g.refs++;groups.set(name,batch);return batch;}catch(e){release(a);release(b);if(g&&!g.refs){geometry.delete(modelKey);meshBytes-=g.bytes;release(g.i);release(g.v)}throw e;}finally{gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null)}}
+ function allocate(name,modelKey,model){let a,b,g;try{g=mesh(modelKey,model);a=vao();b=buffer();gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,g.v);attrib(0,3,24,0);attrib(1,3,24,12);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.i);gl.bindBuffer(gl.ARRAY_BUFFER,b);attrib(2,3,STRIDE*4,0,1);attrib(3,3,STRIDE*4,12,1);attrib(4,2,STRIDE*4,24,1);for(let k=0;k<5;k++)attrib(5+k,3,STRIDE*4,32+k*12,1);attrib(10,4,STRIDE*4,92,1);check(gl,'upload');const batch={name,modelKey,a,b,count:g.count,capacity:0,previous:null,valid:0,data:new Float32Array(STRIDE*16),used:0,last:frame,alpha:name.startsWith('alpha:')};g.refs++;groups.set(name,batch);return batch;}catch(e){release(a);release(b);if(g&&!g.refs){geometry.delete(modelKey);meshBytes-=g.bytes;release(g.i);release(g.v)}throw e;}finally{gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null)}}
  function evict(name,g){release(g.a);release(g.b);groups.delete(name);instanceBytes-=g.capacity;const m=geometry.get(g.modelKey);if(m&&!--m.refs){geometry.delete(g.modelKey);meshBytes-=m.bytes;release(m.i);release(m.v)}}
  function acquire(name,projected,alpha){const key=(alpha?'alpha:':'')+name,detailed=!alpha&&quality.mode!=='Low'&&projected>=quality.lod&&assets.high[name]&&!blocked.has(name);let g;if(detailed){const hi='high:'+name;g=groups.get(hi);if(!g&&highUploads<2){highUploads++;try{g=allocate(hi,hi,assets.high[name]);}catch(e){if(gl.isContextLost())throw e;blocked.add(name);}}if(g)return g;}if(assets.high[name])stats.lod++;g=groups.get(key);if(!g){if(!assets.base[name])throw Error('Required model unavailable.');g=allocate(key,name,assets.base[name]);}return g;}
  try{
@@ -61,8 +61,8 @@ export function backend(gl,assets){
  // High detail streams in at two meshes per frame and stays until Low is selected.
  for(const [name,model] of Object.entries(assets.base))mesh(name,model);
  function begin(vp,background,settings,eye){
-  frame++;highUploads=0;quality=settings;clip.update(vp);stats={draws:0,triangles:0,culled:0,lod:0,newGpuMs:timer.poll()};
-  for(const [n,g] of groups){if(quality.mode==='Low'&&n.startsWith('high:'))evict(n,g);else g.used=0;}
+  frame++;highUploads=0;quality=settings;clip.update(vp);stats={started:performance.now(),uploadBytes:0,skips:0,draws:0,triangles:0,culled:0,lod:0,newGpuMs:timer.poll()};
+  for(const [n,g] of groups){if((quality.mode==='Low'||frame-g.last>240)&&n.startsWith('high:'))evict(n,g);else g.used=0;}
   if(Boolean(settings.texture)!==textureOn){textureOn=Boolean(settings.texture);if(texture!==neutral)release(texture);texture=neutral;textureBytes=4;if(textureOn)try{texture=makeTexture(assets.size,assets.pixels);textureBytes+=Math.ceil(assets.pixels.byteLength*4/3)}catch(e){if(gl.isContextLost())throw e;}}
   timer.start();const c=rgb(background);gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clearColor(...c,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);gl.uniformMatrix4fv(u.vp,false,vp);gl.uniform3fv(u.eye,eye);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.uniform1i(u.detailMap,0);gl.uniform1f(u.strength,texture===neutral?0:.36);
  }
@@ -79,7 +79,34 @@ export function backend(gl,assets){
   data[at+23]=Math.max(0,Math.min(3,material));data[at+24]=opacity;
   data[at+25]=options.spin||0;data[at+26]=options.unlit?1:0;g.used+=STRIDE;
  }
- function draw(g){if(!g.used)return;gl.bindVertexArray(g.a);gl.bindBuffer(gl.ARRAY_BUFFER,g.b);const bytes=g.used*4;if(bytes>g.capacity){let size=Math.max(4096,g.capacity);while(size<bytes)size*=2;gl.bufferData(gl.ARRAY_BUFFER,size,gl.DYNAMIC_DRAW);check(gl,'upload');instanceBytes+=size-g.capacity;g.capacity=size;}gl.bufferSubData(gl.ARRAY_BUFFER,0,g.data,0,g.used);gl.drawElementsInstanced(gl.TRIANGLES,g.count,gl.UNSIGNED_SHORT,0,g.used/STRIDE);stats.draws++;stats.triangles+=g.count/3*g.used/STRIDE;}
- return {begin,model,end(){for(const g of groups.values())if(!g.alpha)draw(g);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);try{for(const g of groups.values())if(g.alpha)draw(g)}finally{gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);timer.end();}return {...stats,gpuMs:timer.value(),resident:geometry.size,assetBytes:meshBytes+textureBytes+instanceBytes}},dispose};
+ // Track the valid prefix of this particular GPU allocation. A resize
+ // invalidates it. Retain the last submitted CPU array as a comparison source.
+ function draw(g){
+  if(!g.used)return;
+  gl.bindVertexArray(g.a);
+  const bytes=g.used*4;
+  if(bytes>g.capacity){
+   let size=Math.max(4096,g.capacity);
+   while(size<bytes)size*=2;
+   gl.bindBuffer(gl.ARRAY_BUFFER,g.b);
+   gl.bufferData(gl.ARRAY_BUFFER,size,gl.DYNAMIC_DRAW);check(gl,'upload');
+   instanceBytes+=size-g.capacity;g.capacity=size;g.valid=0;
+  }
+  const current=g.data,old=g.previous,n=Math.min(g.used,g.valid);
+  let first=0,last=g.used;
+  while(first<n&&old[first]===current[first])first++;
+  if(first===last)stats.skips++;
+  else{
+   if(g.used<=g.valid)while(last>first&&old[last-1]===current[last-1])last--;
+   gl.bindBuffer(gl.ARRAY_BUFFER,g.b);
+   gl.bufferSubData(gl.ARRAY_BUFFER,first*4,current,first,last-first);
+   stats.uploadBytes+=(last-first)*4;
+   g.data=old&&old.length>=current.length?old:new Float32Array(current.length);
+   g.previous=current;g.valid=g.used;
+  }
+  gl.drawElementsInstanced(gl.TRIANGLES,g.count,gl.UNSIGNED_SHORT,0,g.used/STRIDE);
+  stats.draws++;stats.triangles+=g.count/3*g.used/STRIDE;
+ }
+ return {begin,model,end(){for(const g of groups.values())if(!g.alpha)draw(g);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);try{for(const g of groups.values())if(g.alpha)draw(g)}finally{gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);timer.end();}return {...stats,cpuMs:performance.now()-stats.started,gpuMs:timer.value(),resident:geometry.size,assetBytes:meshBytes+textureBytes+instanceBytes}},dispose};
  }catch(e){dispose(gl.isContextLost());throw e;}
 }

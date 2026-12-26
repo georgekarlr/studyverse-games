@@ -1,3 +1,4 @@
+import {reportGraphicsDiagnostic} from 'studyverse/sdk';
 import {display} from './platform-display.js';
 import {backend as createRenderer,check} from './mesh-renderer.js';
 import {sampleMotion} from './study-assets.js';
@@ -6,7 +7,7 @@ import {createGraphicsControl,PRESETS} from './graphics-quality.js';
 // The overlay also renders the software scene when WebGL is unavailable.
 export function createGpuView(overlay,assets){
  const graphics=createGraphicsControl();
- let settings=PRESETS.Auto,canvas=null,gl=null,renderer=null,closed=false,failed=false,frames=0;
+ let lastReport=-Infinity,settings=PRESETS.Auto,canvas=null,gl=null,renderer=null,closed=false,failed=false,frames=0;
  function hide(){if(canvas)canvas.style.display='none';}
  function fallback(){hide();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
  function release(){
@@ -51,6 +52,12 @@ export function createGpuView(overlay,assets){
    const stats=renderer.end();display.finish();
    if(gl.isContextLost())return false;
    if(++frames===1||frames%120===0)check(gl,'render');
+   const now=performance.now();
+   if(now-lastReport>=1000){
+    lastReport=now;
+    reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',
+     metrics:{reportedGpuBytes:stats.assetBytes+display.bytes,canvasWidth:gl.drawingBufferWidth,canvasHeight:gl.drawingBufferHeight,cpuSubmissionMs:stats.cpuMs,gpuElapsedMs:stats.gpuMs}});
+   }
    graphics.publish({...stats,renderer:'WebGL 2',scale:settings.scale});return true;
   }catch{fail();return false;}
  }

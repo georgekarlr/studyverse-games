@@ -1,3 +1,4 @@
+import {uploadSpan} from './arena-upload-cache.js';
 // Required indexed rigid-skin renderer. Actors submit baked local palettes;
 // standalone composed effects submit their explicitly authored effect variants.
 import {COMPOSITE_STRIDE,MAX_COMPOSITE_PARTS,COMPOSITE_FLOATS,packCompositePart} from './arena-composite-format.js';
@@ -63,7 +64,7 @@ export function createCompositeRenderer(gl,scope,assets,compile,fragment,metrics
    finally{gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindBuffer(gl.UNIFORM_BUFFER,null);}
   }
   if(models.size!==COMPOSITE_KEYS.length)throw Error('Required composed graphics could not load.');
-  const slots=Array.from({length:MAX_DRAWS},(_,i)=>({i,placement:IDENTITY,identity:null,data:new Float32Array(BLOCK_FLOATS),previous:new Float32Array(BLOCK_FLOATS),lastCount:0,rotation:-1,used:0,valid:false,model:null,variant:null,kind:''})),queue=[];
+  const slots=Array.from({length:MAX_DRAWS},(_,i)=>({i,placement:IDENTITY,identity:null,data:new Float32Array(BLOCK_FLOATS),previous:new Float32Array(BLOCK_FLOATS),lastCount:0,history:[{},{},{}],rotation:-1,used:0,valid:false,model:null,variant:null,kind:''})),queue=[];
   const used=new Uint8Array(MAX_DRAWS),reserved=new Uint8Array(MAX_DRAWS),actorSlots=new Map(),actorIds=[];
   function findSlot(identity){for(let i=0;i<slots.length;i++)if(!used[i]&&!reserved[i]&&slots[i].identity===identity)return i;return -1;}
   function findFree(){for(let i=0;i<slots.length;i++)if(!used[i]&&!reserved[i])return i;return -1;}
@@ -123,12 +124,11 @@ export function createCompositeRenderer(gl,scope,assets,compile,fragment,metrics
     if(s.rotation>=0&&s.lastCount===n&&same(s.previous,s.data,n)){skips++;continue;}
     s.rotation=(s.rotation+1)%3;
     s.lastCount=n;
-    gl.bufferSubData(gl.UNIFORM_BUFFER,(s.i*3+s.rotation)*stride,s.data,0,n);
+    const bytes=uploadSpan(gl,gl.UNIFORM_BUFFER,(s.i*3+s.rotation)*stride,s.history[s.rotation],s.data,n);
     const previous=s.previous;
     s.previous=s.data;
     s.data=previous;
-    uploads++;
-    uploadBytes+=n*4;
+    if(bytes){uploads++;uploadBytes+=bytes;}else skips++;
    }
   }
   function render({vp,eye,player,boss,budget,detailMap,contactQuality,guardianScale,restoreWinding}){

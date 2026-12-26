@@ -12,7 +12,7 @@ export function createGraphicsQuality(){
  const intervals=new Float64Array(240),sorted=new Float64Array(240);let count=0,cursor=0,dirty=false;
  function resetClock(){last=null;slow=fast=0;}
  function set(value){if(!QUALITY_NAMES.includes(value)||mode===value)return;mode=value;tier=2;scale=.9;ema=0;samples=0;stats=null;count=cursor=0;dirty=false;resetClock();}
- function config(){const name=mode==='Auto'?levels[tier]:mode,preset=PRESETS[name];return {...preset,name,scale:mode==='Auto'?Math.min(preset.scale,scale):preset.scale};}
+ function config(){const name=mode==='Auto'?levels[tier]:mode,preset=PRESETS[name];return {...preset,name,automatic:mode==='Auto',scale:mode==='Auto'?Math.min(preset.scale,scale):preset.scale};}
  function sample(now,active,report,managed=false){
   stats=report;
   if(!active){resetClock();return;}
@@ -31,4 +31,10 @@ export function createGraphicsQuality(){
      p95:count?sorted[Math.ceil(count*.95)-1]:null,worst:count?sorted[count-1]:null}:null};
  }
  return {set,config,sample,resetClock,view};
+}
+
+export function renderSize(width,height,dpr,limits,scale,pixels){
+ const factor=Math.min(Math.min(1.6,dpr,Math.sqrt(pixels/(width*height)))*scale,
+  limits.width/width,limits.height/height);
+ return {w:Math.max(1,Math.round(width*factor)),h:Math.max(1,Math.round(height*factor))};
 }

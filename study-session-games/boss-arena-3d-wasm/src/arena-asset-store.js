@@ -1,3 +1,4 @@
+import {readAsset,loadPairs} from './asset-stream.js';
 import {loadVisibility} from '../visibility.js';
 import {bodyPalettePageName,decodeBodyPalette} from './arena-body-palettes.js';
 import {COMPOSITE_FILES,COMPOSITE_KEYS,decodeCompositeAsset} from './arena-composite-format.js';
@@ -7,7 +8,7 @@ async function read(path,limit,signal){
  const api=window.StudyVerseAssets;
  if(signal.aborted||!api?.has?.(path)||typeof api.readArrayBuffer!=='function')throw Error('Required arena resources are missing.');
  const meta=api.getMetadata?.(path);if(meta&&(!Number.isSafeInteger(meta.byteLength)||meta.byteLength<1||meta.byteLength>limit))throw Error('Invalid arena resource size.');
- const bytes=await api.readArrayBuffer(path,{signal,cache:false});
+ const bytes=await readAsset(api,path,meta,signal);
  if(signal.aborted||!(bytes instanceof ArrayBuffer)||!bytes.byteLength||bytes.byteLength>limit||(meta&&bytes.byteLength!==meta.byteLength))throw Error('Arena resource read failed.');return bytes;
 }
 export async function loadArenaAssets(signal,onProgress=()=>{}){
@@ -27,7 +28,17 @@ export async function loadArenaAssets(signal,onProgress=()=>{}){
  onProgress(7,15);const composites=Object.create(null);composites.environment=environment;
  for(let i=0;i<COMPOSITE_KEYS.length;i++){const kind=COMPOSITE_KEYS[i];if(kind==='environment'){onProgress(8+i,15);continue;}
   const asset=decodeCompositeAsset(await read('assets/'+COMPOSITE_FILES[kind],8*1024*1024,signal),kind);if(kind!=='effects'){
-   const descriptor=asset.bodyDescriptor,body=new Uint8Array(descriptor.bytes);let offset=0;for(let p=0;p<descriptor.pageBytes.length;p++){const size=descriptor.pageBytes[p],bytes=await read(bodyPalettePageName(kind,p),size,signal);if(bytes.byteLength!==size)throw Error('Required character animation data is incomplete.');body.set(new Uint8Array(bytes),offset);offset+=size;}
+   const descriptor=asset.bodyDescriptor,body=new Uint8Array(descriptor.bytes);
+   let offset=0;
+   const pages=descriptor.pageBytes.map((size,index)=>{
+    const start=offset;offset+=size;return {size,index,start};
+   });
+   if(offset!==body.length)throw Error('Invalid character animation size.');
+   await loadPairs(pages,signal,async ({size,index,start},signal)=>{
+    const bytes=await read(bodyPalettePageName(kind,index),size,signal);
+    if(bytes.byteLength!==size)throw Error('Required character animation data is incomplete.');
+    body.set(new Uint8Array(bytes),start);
+   });
    asset.body=decodeBodyPalette(descriptor,body.buffer);
   }composites[kind]=asset;onProgress(8+i,15);
  }

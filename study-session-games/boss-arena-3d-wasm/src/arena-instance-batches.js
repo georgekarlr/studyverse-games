@@ -3,7 +3,7 @@
 // All authored joint hierarchies use rigid transforms and local nonuniform scale.
 import {assertGpuUpload} from './arena-gpu-scope.js';
 import {meshWinding,positiveOrientation} from './arena-mesh-winding.js';
-import {createBatchRevision} from './arena-upload-cache.js';
+import {createBatchRevision,uploadSpan} from './arena-upload-cache.js';
 export const INSTANCE_STRIDE=18;
 const STRIDE=INSTANCE_STRIDE,MAX_INSTANCES=2048;
 function capacity(n){let c=8;while(c<n)c*=2;return Math.min(MAX_INSTANCES,c);}
@@ -51,9 +51,14 @@ export function createInstanceBatches(gl,scope,geometry,palette,metrics){
  function reserve(batch,count){
   if(count>MAX_INSTANCES)throw Error('Arena instance budget exceeded.');
   gl.bindBuffer(gl.ARRAY_BUFFER,batch.buffer);
-  if(count>batch.capacity){const next=capacity(count);gl.bufferData(gl.ARRAY_BUFFER,next*STRIDE*4,gl.DYNAMIC_DRAW);assertGpuUpload(gl,'Arena instance allocation');instanceBytes+=(next-batch.capacity)*STRIDE*4;batch.capacity=next;batch.count=0;if(!warming)instanceGrowth++;}
+  if(count>batch.capacity){const next=capacity(count);gl.bufferData(gl.ARRAY_BUFFER,next*STRIDE*4,gl.DYNAMIC_DRAW);assertGpuUpload(gl,'Arena instance allocation');instanceBytes+=(next-batch.capacity)*STRIDE*4;batch.capacity=next;batch.count=0;batch.validFloats=0;if(!warming)instanceGrowth++;}
  }
- function upload(batch,data,count){reserve(batch,count);if(count){gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,count*STRIDE);uploadBytes+=count*STRIDE*4;uploadCalls++;}batch.count=count;}
+ function upload(batch,data,count){
+  reserve(batch,count);
+  const bytes=uploadSpan(gl,gl.ARRAY_BUFFER,0,batch,data,count*STRIDE);
+  if(bytes){uploadBytes+=bytes;uploadCalls++;}else skippedUploads++;
+  batch.count=count;
+ }
  function warm(name){const m=acquire(name),base=name.replace(/^high_/,'');const count=['facet','ball','low_ball','greave','crystal','ring','low_ring'].includes(base)?128:['energyArc','plinth'].includes(base)?64:32;
   for(let i=0;i<3;i++)reserve(bufferFor(m,'dynamic'+i),count);
   dynamic.set(name,{data:new Float32Array(count*STRIDE),count:0,revision:createBatchRevision(STRIDE,count),mesh:m,slot:-1,last:null});
