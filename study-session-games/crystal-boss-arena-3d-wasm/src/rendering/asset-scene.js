@@ -26,9 +26,17 @@ function showAim(add,boss,warning){
   }
 }
 export function createAssetPresentation(){
-  const hero=createHeroPlayback(),commands=[];
-  function add(...args){commands.push(object(...args));}
-  return {frame(v,reduced){
+  const hero=createHeroPlayback(),commands=[],pool=[];
+  function add(mesh,x,y,z,angle=0,sx=1,sy=1,sz=1,extra){
+    const i=commands.length;
+    const item=pool[i]||(pool[i]={});
+    item.mesh=mesh;item.x=x;item.y=y;item.z=z;item.angle=angle;
+    item.sx=sx;item.sy=sy;item.sz=sz;item.color=extra?.color||white;
+    item.glow=extra?.glow||0;item.time=extra?.time;item.clip=extra?.clip;
+    item.hero=extra?.hero;item.warden=extra?.warden;
+    commands.push(item);
+  }
+  return {frame(v,reduced,particleScale=1){
     commands.length=0;
     const p=v.player,b=v.boss,w=v.warning;
     for(const tower of v.towers)add('tower',tower.x,0,tower.z,0,1,1,1,{
@@ -50,7 +58,12 @@ export function createAssetPresentation(){
         color:orb.fromTower?white:[1,.42,1.82],time:(orb.age*1.5)%1,clip:reduced?'reduced':'base'});
     }
     if(!reduced){
-      for(const e of p.effects)add(e.kind+'Effect',e.x,0,e.z,0,1,1,1,{time:1-e.remaining/e.life});
+      // Keep the newest visual echoes. Never thin warnings, bolts or hit cues.
+      const first=p.effects.length-Math.ceil(p.effects.length*particleScale);
+      for(let i=first;i<p.effects.length;i++){
+        const e=p.effects[i];
+        add(e.kind+'Effect',e.x,0,e.z,0,1,1,1,{time:1-e.remaining/e.life});
+      }
       if(p.skill==='dash')add('dashTrail',p.x,0,p.z,p.heading);
     }
     if(p.protected||v.guard>0||v.recovery>0)add('protection',p.x,0,p.z);

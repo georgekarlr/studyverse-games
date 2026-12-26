@@ -24,5 +24,5 @@ export function createArenaCamera(){
     const vp=viewProjection(eye,[x,.82,z],aspect);
     return {eye,vp,reduced,aim:target(vp,b,aspect)};
   }
-  return {frame};
+  return {frame,resetClock(){last=null;}};
 }

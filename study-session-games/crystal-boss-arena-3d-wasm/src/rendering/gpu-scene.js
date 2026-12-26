@@ -1,6 +1,6 @@
+import * as platform from 'studyverse/sdk';
 import {PROJECTILE_LIMIT} from '../gameplay/fireballs.js';
 import {display} from '../platform-display.js';
-import {attachContextLossHandler,reportGraphicsDiagnostic} from 'studyverse/sdk';
 import {fail,checkGraphics} from '../arena-errors.js';
 import {createArenaCamera} from './camera.js';
 import {createTemple,createAssetPresentation} from './asset-scene.js';
@@ -11,6 +11,7 @@ import {createGraphicsQuality,renderSize} from './graphics-quality.js';
 import {meshRadii,unionBounds,chooseMesh,castsShadow} from './mesh-visibility.js';
 import {createGpuTimer} from './gpu-timer.js';
 import {createCrystalViewport} from './viewport.js';
+const {attachContextLossHandler,reportGraphicsDiagnostic}=platform;
 const VS=`#version 300 es
 precision highp float;
 precision highp int;
@@ -53,7 +54,7 @@ float shadow(vec3 N,vec3 L){if(shadowMode==0)return 1.;vec4 q=lightVP*vec4(world
 void main(){vec3 N=normalize(n),L=normalize(vec3(-.48,.84,.34)),V=normalize(eye-world);vec3 H=normalize(L+V);float diff=max(dot(N,L),0.),vis=shadow(N,L);vec3 a=abs(N);vec2 uv=a.y>max(a.x,a.z)?world.xz*.55:a.x>a.z?local.zy*1.6:local.xy*1.6;float g=texture(atlas,vec3(uv,material.z)).r;float rough=clamp(.82-material.y*.54+(g-.5)*.12,.15,.92);float spec=pow(max(dot(N,H),0.),mix(12.,96.,1.-rough))*material.y*.65*vis;float grain=(g-.5)*.32;float seam=0.;if(material.z<.5&&N.y>.9&&world.y<.03){vec2 tile=abs(fract(world.xz*.49+.5)-.5);seam=smoothstep(.478,.497,max(tile.x,tile.y))*.20;}float rim=pow(1.-max(dot(N,V),0.),3.);vec3 base=color*(.32+diff*.68*mix(.30,1.,vis)+grain-seam)+vec3(spec)+color*material.x*.62+vec3(.08,.15,.22)*rim*.33;float fog=smoothstep(32.,90.,length(eye-world));frag=vec4(mix(base,vec3(.07,.11,.16),fog*.42),1.);}
 `;
 const STRIDE=15;
-function backend(gl,assets,staticCommands,layout){
+async function backend(gl,assets,staticCommands,layout,signal){
  const cleanup=new Map(),groups=new Map(),radii=meshRadii(assets.meshes),timer=createGpuTimer(gl);
  const viewFrustum=assets.visibility,dynamic=new Map(),offscreen=new Map();let residentBaseBytes=0;
  let closed=false,frame=0,shadowSize=-1,shadowFrame=-Infinity,staticKey='',staticGroups=new Map(),uploadBytes=0,uploads=0,skips=0;
@@ -63,11 +64,32 @@ function backend(gl,assets,staticCommands,layout){
  try{
  if(VERTEX_FLOATS!==10||PART_FLOATS!==32||PART_TEXELS!==8||typeof paletteTextureLayout!=='function')fail('graphics_contract');
  const maxTextureSize=gl.getParameter(gl.MAX_TEXTURE_SIZE);if(!Number.isSafeInteger(maxTextureSize)||maxTextureSize<1)fail('palette_dimensions');
- const shader=(kind,source)=>{const s=own(gl.createShader(kind),gl.deleteShader);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))fail('shader_compile');return s;};
- function makeProgram(vs,fs){const program=own(gl.createProgram(),gl.deleteProgram),v=shader(gl.VERTEX_SHADER,vs),f=shader(gl.FRAGMENT_SHADER,fs);gl.attachShader(program,v);gl.attachShader(program,f);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))fail('shader_link');gl.detachShader(program,v);gl.detachShader(program,f);release(v);release(f);return program;}
- const program=makeProgram(VS,FS),depthProgram=makeProgram(VS,`#version 300 es
+ // Submit both links before waiting for driver work. The synchronous
+ // compatibility path still checks every link before querying uniforms.
+ const shader=(kind,source)=>{
+  const handle=own(gl.createShader(kind),gl.deleteShader);
+  gl.shaderSource(handle,source);gl.compileShader(handle);return handle;
+ };
+ const vertex=shader(gl.VERTEX_SHADER,VS),links=[];
+ function makeProgram(source){
+  const program=own(gl.createProgram(),gl.deleteProgram);
+  const fragment=shader(gl.FRAGMENT_SHADER,source);
+  gl.attachShader(program,vertex);gl.attachShader(program,fragment);
+  gl.linkProgram(program);links.push({program,fragment});return program;
+ }
+ const program=makeProgram(FS),depthProgram=makeProgram(`#version 300 es
  precision highp float;
- void main(){}`);checkGraphics(gl,'shader');
+ void main(){}`);
+ if(platform.prepareWebGLPrograms)await platform.prepareWebGLPrograms(gl,[program,depthProgram],signal);
+ if(signal.aborted||gl.isContextLost())fail('cancelled');
+ for(const link of links){
+  if(!gl.getProgramParameter(link.program,gl.LINK_STATUS)){
+   if(!gl.getShaderParameter(vertex,gl.COMPILE_STATUS)||!gl.getShaderParameter(link.fragment,gl.COMPILE_STATUS))fail('shader_compile');
+   fail('shader_link');
+  }
+  gl.detachShader(link.program,vertex);gl.detachShader(link.program,link.fragment);release(link.fragment);
+ }
+ release(vertex);checkGraphics(gl,'shader');
  const vp=gl.getUniformLocation(program,'vp'),eye=gl.getUniformLocation(program,'eye'),atlas=gl.getUniformLocation(program,'atlas'),lightVP=gl.getUniformLocation(program,'lightVP'),shadowUniform=gl.getUniformLocation(program,'shadowDepth'),shadowMode=gl.getUniformLocation(program,'shadowMode'),depthVP=gl.getUniformLocation(depthProgram,'vp');
  let light=lightMatrix(layout.radius);
  const poseUniform=gl.getUniformLocation(program,'poses'),depthPose=gl.getUniformLocation(depthProgram,'poses');if(poseUniform===null||depthPose===null||gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)<1)fail('allocation');
@@ -103,14 +125,44 @@ function backend(gl,assets,staticCommands,layout){
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,poseTexture);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,width,height);checkGraphics(gl,'palette_setup');gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   checkGraphics(gl,'palette_setup');gl.bindVertexArray(null);return {vao,instances,poseTexture,width,cap,m,data:new Float32Array(cap*STRIDE),scratch:new Float32Array(cap*STRIDE),palette:new Float32Array(floats),poseScratch:new Float32Array(floats),count:0,lastCount:-1};
  }
- function same(a,b,n){for(let i=0;i<n;i++)if(a[i]!==b[i])return false;return true;}
+ // Compare only existing rows. A growing batch always uploads its new tail.
+ function changedRows(before,after,rows,previous,stride,range){
+  const end=Math.min(rows,Math.max(0,previous))*stride;
+  let first=0;
+  while(first<end&&before[first]===after[first])first++;
+  if(first===rows*stride)return false;
+  let last=rows*stride;
+  if(rows<=previous)while(last>first&&before[last-1]===after[last-1])last--;
+  range.start=Math.floor(first/stride);
+  range.count=Math.ceil(last/stride)-range.start;
+  return true;
+ }
+ const dirty={start:0,count:0};
  function upload(b,commands){
   b.count=commands.length;if(!b.count)return;if(b.count>b.cap)fail('allocation');
-  const n=b.count*STRIDE,pn=b.count*b.m.slots*PART_FLOATS;pack(commands,b.scratch);
-  for(let i=0;i<b.count;i++)samplePalette(b.m,commands[i],b.poseScratch,i*b.m.slots*PART_FLOATS);
-  const changed=b.lastCount!==b.count,instanceChanged=changed||!same(b.data,b.scratch,n),poseChanged=changed||!same(b.palette,b.poseScratch,pn);
-  if(instanceChanged){gl.bindBuffer(gl.ARRAY_BUFFER,b.instances);gl.bufferSubData(gl.ARRAY_BUFFER,0,b.scratch,0,n);if(b.lastCount<0)checkGraphics(gl,'instance');const previous=b.data;b.data=b.scratch;b.scratch=previous;uploadBytes+=n*4;uploads++;}else skips++;
-  if(poseChanged){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,b.poseTexture);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,b.width,b.count,gl.RGBA,gl.FLOAT,b.poseScratch,0);if(b.lastCount<0)checkGraphics(gl,'palette_upload');const previous=b.palette;b.palette=b.poseScratch;b.poseScratch=previous;uploadBytes+=pn*4;uploads++;}else skips++;
+  pack(commands,b.scratch);
+  if(changedRows(b.data,b.scratch,b.count,b.lastCount,STRIDE,dirty)){
+   const offset=dirty.start*STRIDE,length=dirty.count*STRIDE;
+   gl.bindBuffer(gl.ARRAY_BUFFER,b.instances);
+   gl.bufferSubData(gl.ARRAY_BUFFER,offset*4,b.scratch,offset,length);
+   if(b.lastCount<0)checkGraphics(gl,'instance');
+   const previous=b.data;b.data=b.scratch;b.scratch=previous;
+   uploadBytes+=length*4;uploads++;
+  }else skips++;
+  // A static palette is identical across all instances. Only fill new rows.
+  const stride=b.m.slots*PART_FLOATS;
+  const start=b.m.animated?0:Math.max(0,b.lastCount);
+  if(b.m.animated||b.count>start){
+   if(start)b.poseScratch.set(b.palette.subarray(0,start*stride));
+   for(let i=start;i<b.count;i++)samplePalette(b.m,commands[i],b.poseScratch,i*stride);
+   if(changedRows(b.palette,b.poseScratch,b.count,b.lastCount,stride,dirty)){
+    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,b.poseTexture);
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,dirty.start,b.width,dirty.count,gl.RGBA,gl.FLOAT,b.poseScratch,dirty.start*stride);
+    if(b.lastCount<0)checkGraphics(gl,'palette_upload');
+    const previous=b.palette;b.palette=b.poseScratch;b.poseScratch=previous;
+    uploadBytes+=dirty.count*stride*4;uploads++;
+   }else skips++;
+  }else skips++;
   b.lastCount=b.count;
  }
  function acquire(name){
@@ -180,12 +232,23 @@ export async function createGpuScene({canvas,layout,assets,signal,onAvailability
  if(gl.isContextLost())fail('context');if(signal.aborted)fail('cancelled');
  const viewportLimits=gl.getParameter(gl.MAX_VIEWPORT_DIMS),renderLimit=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),limits={width:Math.min(viewportLimits[0],renderLimit),height:Math.min(viewportLimits[1],renderLimit)};
  let staticCommands=createTemple(layout);const presentation=createAssetPresentation(assets.meshes);let engine=null,closed=false,reported=false,unavailable=false,lastReport=-Infinity;
- engine=backend(gl,assets,staticCommands,layout);const viewport=createCrystalViewport(canvas);
+ let generation=0,lastGpuMs=null;
+ async function rebuild(){
+   const ticket=++generation;
+   const next=await backend(gl,assets,staticCommands,layout,signal);
+   if(ticket!==generation||closed||signal.aborted||gl.isContextLost()){
+     next.dispose(gl.isContextLost());return;
+   }
+   engine=next;
+ }
+ await rebuild();
+ if(!engine)fail('cancelled');
+ const viewport=createCrystalViewport(canvas);
  reportGraphicsDiagnostic({code:'unknown_error',stage:'init',severity:'info',rendererKind:'webgl2',rendererSupport:'supported'});
  display.attach(canvas,gl,true);
  const recovery=attachContextLossHandler(canvas,{
-  onLost(){if(closed)return;quality.resetClock();engine?.dispose(true);engine=null;unavailable=true;onAvailability(false,'3D graphics interrupted. Waiting for WebGL 2 to recover.');},
-  onRebuildResources(){if(!closed&&!signal.aborted)engine=backend(gl,assets,staticCommands,layout);},
+  onLost(){if(closed)return;generation++;lastGpuMs=null;quality.resetClock();engine?.dispose(true);engine=null;unavailable=true;onAvailability(false,'3D graphics interrupted. Waiting for WebGL 2 to recover.');},
+  onRebuildResources(){if(!closed&&!signal.aborted)return rebuild();},
   onRestored(){if(closed||signal.aborted)return;quality.resetClock();reported=false;lastReport=-Infinity;unavailable=false;onAvailability(true,'3D graphics restored.');},
   onRestoreFailed(error){if(closed)return;unavailable=true;onFailure(error,'recovery');}
  });
@@ -193,10 +256,12 @@ export async function createGpuScene({canvas,layout,assets,signal,onAvailability
  const shadowLevels={off:0,low:512,medium:1024,high:1536};
  function frameQuality(){
    const base=quality.config(),level=display.shadow;
+   const profile=platform.getPerformanceProfile?.();
    // Local geometry and pixel budgets remain upper bounds.
    return {...base,scale:base.scale*display.scale,
+     lod:base.lod*(profile?.lodScale??1),particleScale:profile?.particleScale??1,
      shadow:level?shadowLevels[level]:base.shadow,
-     shadowEvery:level?(level==='low'?2:1):base.shadowEvery};
+     shadowEvery:level?(level==='low'?Math.max(2,profile?.shadowInterval??1):1):base.shadowEvery};
  }
  let aim=null;
  function hitsWarden(x,y){
@@ -207,21 +272,30 @@ export async function createGpuScene({canvas,layout,assets,signal,onAvailability
   return (dx*rect.width/Math.max(23,aim.rx*rect.width))**2+
     (dy*rect.height/Math.max(23,aim.ry*rect.height))**2<=1;
  }
- function draw(view){
+ function draw(view,mark){
   if(closed||unavailable||!engine||gl.isContextLost())return;
   try{
    if(view.layout!==layout){layout=view.layout;staticCommands=createTemple(layout);engine.updateLayout(staticCommands,layout);}
    const now=performance.now(),config=frameQuality(),{width:w,height:h,dpr}=viewport.read();
    const {w:bw,h:bh}=renderSize(w,h,dpr,limits,config.scale);if(canvas.width!==bw)canvas.width=bw;if(canvas.height!==bh)canvas.height=bh;
    const cameraFrame=camera.frame(view,w,h);aim=cameraFrame.aim;
-   const report={...engine.draw(cameraFrame,presentation.frame(view,cameraFrame.reduced),config),backlogMs:view.presentation?.backlogMs??0,discardedMs:view.presentation?.discardedMs??0};display.finish();report.residentBytes+=display.bytes;quality.sample(now,view.phase==='arena'&&!view.paused&&!document.hidden,report);if(!reported||now-lastReport>=1000){checkGraphics(gl,'frame');reported=true;}
-   if(now-lastReport>=1000){lastReport=now;const s=quality.view().stats,metrics={reportedGpuBytes:Math.max(0,report.residentBytes),canvasWidth:report.width,canvasHeight:report.height,cpuSubmissionMs:report.cpuMs,gpuElapsedMs:report.gpuMs};const frameMs=s?.frameMs;if(Number.isFinite(frameMs)&&frameMs>0&&!view.paused&&!document.hidden){metrics.fps=Math.min(240,1000/frameMs);metrics.frameIntervalP50Ms=s.p50;metrics.frameIntervalP95Ms=s.p95;metrics.worstFrameIntervalMs=s.worst;metrics.longFrameCount=s.longFrames;}reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',metrics});}
-
+   const commands=presentation.frame(view,cameraFrame.reduced,config.particleScale);
+   mark?.('effects');
+   const report=engine.draw(cameraFrame,commands,config);
+   display.finish();lastGpuMs=report.gpuMs;
+   mark?.('render');
+   report.residentBytes+=display.bytes;
+   if(!reported||now-lastReport>=1000){
+     checkGraphics(gl,'frame');reported=true;lastReport=now;
+     // The platform loop reports FPS and CPU/GPU timings once per second.
+     reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:'webgl2',
+       metrics:{reportedGpuBytes:Math.max(0,report.residentBytes),canvasWidth:report.width,canvasHeight:report.height}});
+   }
   }catch(error){
    if(gl.isContextLost())return;
    unavailable=true;quality.resetClock();engine?.dispose();engine=null;
    onFailure(error,'render');
   }
  }
- return {draw,hitsWarden,dispose(){if(closed)return;closed=true;display.dispose();viewport.dispose();signal.removeEventListener('abort',cancelRecovery);recovery.dispose();engine?.dispose(gl.isContextLost());engine=null;}};
+ return {draw,hitsWarden,get gpuMs(){return lastGpuMs;},resetClock(){quality.resetClock();camera.resetClock?.();},dispose(){if(closed)return;closed=true;display.dispose();viewport.dispose();signal.removeEventListener('abort',cancelRecovery);recovery.dispose();engine?.dispose(gl.isContextLost());engine=null;}};
 }

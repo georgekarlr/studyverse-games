@@ -1,6 +1,6 @@
 import './styles/arena.css';
 import './session/study-standard.css';
-import {createLoop} from 'studyverse/sdk';
+import {createFixedStep,createLoop} from 'studyverse/sdk';
 import {createArenaAudio} from './audio/arena-audio.js';
 import {createDuel} from './gameplay/duel.js';
 import {createEncounter} from './session/encounter-state.js';
@@ -22,7 +22,11 @@ export function renderSession(ctx){
   const duel=createDuel(encounter,cue=>audio.play(cue));
   let host=ctx.getState(),ready=false,blocked=false,disposed=false,started=false;
   let renderer=null,unsubscribe=null,input=null,clock=null,live=false;
-  let debt=0,hudTime=0,finishTimer=0,menu=false;
+  // Never repay a long browser stall as a burst of accelerated movement.
+  const simulation=createFixedStep(dt=>{
+    if(encounter.phase()==='arena')duel.step(dt,presentation.capture);
+  },{fixedDt:1/60,maxSubSteps:3,maxFrameDt:.05});
+  let hudTime=0,finishTimer=0,menu=false;
   ctx.container.append(root);
   const supported=()=>host?.checkMode==='after_answering'&&['completion','mastery'].includes(host.encounter?.mode);
   const enabled=()=>!disposed&&ready&&started&&!blocked&&!document.hidden&&overlay.hidden&&supported()
@@ -30,7 +34,7 @@ export function renderSession(ctx){
   function sync(){
     const running=enabled();
     if(live===running)return;
-    live=running;debt=hudTime=0;presentation.reset();
+    live=running;hudTime=0;simulation.reset();presentation.reset();renderer?.resetClock();
     audio.pause(!running);
     if(!running){input?.release();duel.halt();clock?.stop();}
     else clock?.start();
@@ -96,23 +100,21 @@ export function renderSession(ctx){
     }
     sync();
   }
-  function draw(){
+  function draw(mark){
     const view=duel.view();
-    renderer.draw(presentation.frame(view,debt*60));
+    renderer.draw(presentation.frame(view,simulation.getAlpha()),mark);
     if(hudTime<=0||encounter.phase()!=='arena'){
       ui.update(view,encounter.view(),host,duel.cooldowns());hudTime=.1;
     }
   }
-  function frame(dt){
+  function frame(dt,elapsed,mark){
     if(disposed)return;
     if(!root.isConnected){dispose();return;}
     if(!enabled()){sync();return;}
-    // One platform-paced renderer, with at most six fixed physics steps per frame.
-    debt=Math.min(.1,debt+dt);hudTime-=dt;
-    while(debt>=1/60&&encounter.phase()==='arena'){
-      duel.step(1/60,presentation.capture);debt-=1/60;
-    }
-    draw();
+    hudTime-=dt;
+    simulation.update(dt);
+    mark?.('physics');
+    draw(mark);
     if(blocked)return;
     if(encounter.phase()==='question'){sync();flow.question();}
     else if(encounter.phase()!=='arena')terminal();
@@ -173,7 +175,7 @@ export function renderSession(ctx){
         onMove:duel.move,onQuestion:guide,onInfo:guide,onSkill:duel.skill,onAttack:duel.strike,
         onInteract:()=>duel.skill('guard'),enabled,signal,
         actions:Object.entries(ui.actions).map(([key,button])=>({button,activate:()=>activate(key)}))});
-      clock=createLoop(frame,{maxDt:.1});
+      clock=createLoop(frame,{maxDt:.05,profile:true,getGpuElapsedMs:()=>renderer.gpuMs});
       stage='render';
       ready=true;ui.loading.hidden=true;
       draw();receive(ctx.getState());

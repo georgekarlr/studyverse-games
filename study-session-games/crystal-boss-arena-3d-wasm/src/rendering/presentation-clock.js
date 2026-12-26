@@ -16,7 +16,9 @@ export function createPresentationClock(){
   }
   function frame(view,t){
     if(!fresh||t>=1||view.phase!=='arena')return view;
-    return {...view,player:blend(view.player,0,t),boss:blend(view.boss,1,t)};
+    // Follow the interpolated pose on high-refresh displays even on frames
+    // between fixed updates. Keep gameplay and encounter clocks untouched.
+    return {...view,elapsed:Math.max(0,view.elapsed-(1-t)/60),player:blend(view.player,0,t),boss:blend(view.boss,1,t)};
   }
   return {capture,frame,reset(){fresh=false;}};
 }
