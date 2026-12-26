@@ -28,9 +28,9 @@ const palette={
 export function createScene3D(canvas,onAvailability){
  const gpu=createGpuView(canvas,onAvailability);let width=0,height=0,camera=null,follow=null,cachedTrack=null,cachedLanes=[];
  function resize(){width=canvas.clientWidth;height=canvas.clientHeight;}
- function plane(x1,y1,x2,y2,color,z=0){gpu.model((x1+x2)/2,(y1+y2)/2,z,x2-x1,y2-y1,.01,[color],0,'slab',3,{unlit:z>.3});}
+ function plane(x1,y1,x2,y2,color,z=0){gpu.model((x1+x2)/2,(y1+y2)/2,z,x2-x1,y2-y1,.01,[color],0,'slab',3,{surface:z>.3?1:2});}
  function box(car,cx,cy,z,w,l,h,colors,asset='block',material=0){const a=car.heading*Math.PI/180,c=Math.cos(a),s=Math.sin(a);gpu.model(car.x+cx*c-cy*s,car.y+cx*s+cy*c,z,w,l,h,colors,a,asset||'block',material);}
- function shadow(car,w,l){gpu.model(car.x,car.y,.8,w*1.23,l*1.25,.01,['#071218'],car.heading*Math.PI/180,'slab',3,{opacity:gpu.quality().mode==='Low'?.23:.43});}
+ function shadow(car,w,l){gpu.model(car.x,car.y,.8,w*1.23,l*1.25,.01,['#071218'],car.heading*Math.PI/180,'slab',3,{contact:true});}
  const rear=['#ef8175','#952f38','#c7464b','#7b2931','#af353d'],bright=['#fff0cb','#df5c4d','#ff9281','#ba403b','#f36d59'],rimColor=['#b9c9d1','#627a87','#91a7b2','#4b626f','#8297a3'];
  function wheel(car,x,y,sx,sy,phase,steer){const a=car.heading*Math.PI/180,c=Math.cos(a),s=Math.sin(a),cx=car.x+x*c-y*s,cy=car.y+x*s+y*c,heading=a+steer;gpu.model(cx,cy,10-9*sy,10*sx,18*sy,18*sy,palette.rubber,heading,'tyre',2,{spin:phase});const sign=x<0?-1:1;gpu.model(cx+sign*5.1*sx*Math.cos(heading),cy+sign*5.1*sx*Math.sin(heading),10-6*sy,1.2*sx,12*sy,12*sy,rimColor,heading,'rim',2,{spin:phase});}
   function model(car,colors,w=50,l=82,visual=null){
@@ -59,8 +59,6 @@ export function createScene3D(canvas,onAvailability){
   const delta=follow?Math.atan2(Math.sin(heading-follow.heading),Math.cos(heading-follow.heading)):0;
   follow=instant?{x:vehicle.x,y:vehicle.y,heading}:{x:blend(follow.x,vehicle.x,alpha),y:blend(follow.y,vehicle.y,alpha),heading:follow.heading+delta*(1-Math.exp(-8*(visual.dt||0)))};
   camera=makeCamera(follow.x,follow.y,follow.heading,width,height,visual.mode);if(!gpu.begin(camera.matrix,'#6c8895',[camera.cam.x,camera.cam.y,camera.cam.z]))return [];
-    plane(-55,-50,track.width+55,track.height+50,'#344b41');
-    plane(0,0,track.width,track.height,'#4b5053',.1);
     plane(18,20,track.width-18,48,'#77858b',.4);
     plane(18,track.height-18,track.width-18,track.height-5,'#7d8a8d',.4);
     plane(8,10,18,track.height-10,'#dfb45e',.5);
@@ -75,6 +73,10 @@ export function createScene3D(canvas,onAvailability){
     if(cachedTrack!==track){cachedTrack=track;cachedLanes=[];for(const lane of LANES)for(let x=35;x<track.width-30;x+=95)cachedLanes.push([x,lane,Math.min(x+52,track.width-30),lane+3,'#a3acaf',.35]);}
     for(const lane of cachedLanes)plane(...lane);
     plane(track.width/2-70,track.height-32,track.width/2+70,track.height-27,'#7ecbd8',.5);
+    // Submit the painted surfaces first so depth rejection can skip
+    // covered asphalt and the grass beneath the road.
+    plane(0,0,track.width,track.height,'#4b5053',.1);
+    plane(-55,-50,track.width+55,track.height+50,'#344b41');
     // Decorative geometry stays outside the playable track or within the existing curb margins.
     for(const [x,y,z,w,d,h,paint,name,material,margin] of STREET){
       if(x>=track.width-margin||Math.abs(x-follow.x)>1100)continue;

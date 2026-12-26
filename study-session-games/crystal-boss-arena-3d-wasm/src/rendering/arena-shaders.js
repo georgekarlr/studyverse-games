@@ -10,6 +10,7 @@ struct Frame {
 @group(2) @binding(0) var atlas: texture_2d_array<f32>;
 @group(2) @binding(1) var linearRepeat: sampler;
 @group(2) @binding(2) var shadowMap: texture_depth_2d;
+@group(2) @binding(3) var shadowFilter: sampler_comparison;
 
 struct Vertex {
  @location(0) pos: vec3f,
@@ -25,6 +26,7 @@ struct Surface {
  @location(2) local: vec3f,
  @location(3) @interpolate(flat) color: vec3f,
  @location(4) @interpolate(flat) material: vec3f,
+ @location(5) @interpolate(flat) terrain: f32,
 }
 fn rotateY(v:vec3f,cs:vec2f)->vec3f {
  return vec3f(cs.x*v.x+cs.y*v.z,v.y,cs.x*v.z-cs.y*v.x);
@@ -54,6 +56,7 @@ fn point(v:Vertex,start:u32,part:u32)->vec3f {
  let norm=vec3f(dot(rows[part+3u],n),dot(rows[part+4u],n),dot(rows[part+5u],n));
  let col=rows[part+6u];
  var s:Surface;
+ s.terrain=rows[0].y;
  s.world=point(v,start,part);
  s.normal=normalize(rotateY(norm/vec3f(first.w,second.xy),second.zw));
  s.local=v.local;
@@ -63,46 +66,50 @@ fn point(v:Vertex,start:u32,part:u32)->vec3f {
  return s;
 }
 fn visibility(world:vec3f,diff:f32)->f32 {
- if(scene.eye.w==0.0){return 1.0;}
+ if(scene.eye.w==0.0||diff<=0.0){return 1.0;}
  let q=scene.light*vec4f(world,1.0);
  let p=q.xyz/q.w*vec3f(0.5,-0.5,0.5)+vec3f(0.5);
  if(any(p<vec3f(0.0))||any(p>vec3f(1.0))){return 1.0;}
- let dims=vec2i(textureDimensions(shadowMap));
- let pixel=vec2i(p.xy*vec2f(dims));
- let depth=p.z-max(0.0007,0.0025*(1.0-diff));
- let radius=select(0,1,scene.eye.w>1.0);
- var sum=0.0;
- for(var x=-radius;x<=radius;x++){
-  for(var y=-radius;y<=radius;y++){
-   let at=clamp(pixel+vec2i(x,y),vec2i(0),dims-vec2i(1));
-   sum+=select(0.0,1.0,depth<=textureLoad(shadowMap,at,0));
-  }
- }
- return sum/select(1.0,9.0,radius==1);
+ let texel=vec2f(1.0)/vec2f(textureDimensions(shadowMap));
+ let receiver=p.z-max(0.00035,(0.38+1.5*(1.0-diff))*texel.x);
+ if(scene.eye.w==1.0){return textureSampleCompareLevel(shadowMap,shadowFilter,p.xy,receiver);}
+ let stepUV=texel*select(0.55,0.9,scene.eye.w==3.0);
+ let pair=textureSampleCompareLevel(shadowMap,shadowFilter,p.xy+stepUV,receiver)
+         +textureSampleCompareLevel(shadowMap,shadowFilter,p.xy-stepUV,receiver);
+ if(scene.eye.w==2.0){return pair*0.5;}
+ let other=vec2f(stepUV.x,-stepUV.y);
+ return (pair+textureSampleCompareLevel(shadowMap,shadowFilter,p.xy+other,receiver)
+             +textureSampleCompareLevel(shadowMap,shadowFilter,p.xy-other,receiver))*0.25;
 }
 @fragment fn shade(s:Surface)->@location(0) vec4f {
  let n=normalize(s.normal);
  let lightDir=normalize(vec3f(-0.48,0.84,0.34));
- let viewDir=normalize(scene.eye.xyz-s.world);
- let halfDir=normalize(lightDir+viewDir);
  let diff=max(dot(n,lightDir),0.0);
  let a=abs(n);
  let side=select(s.local.xy,s.local.zy,a.x>a.z)*1.6;
  let uv=select(side,s.world.xz*0.55,a.y>max(a.x,a.z));
- let g=textureSample(atlas,linearRepeat,uv,i32(round(s.material.z))).r;
+ let grain=textureSample(atlas,linearRepeat,uv,i32(round(s.material.z))).r-0.5;
+ let coord=s.world.xz*0.49;
+ let width=max(fwidth(coord),vec2f(0.0001));
  let vis=visibility(s.world,diff);
- let rough=clamp(0.82-s.material.y*0.54+(g-0.5)*0.12,0.15,0.92);
- let spec=pow(max(dot(n,halfDir),0.0),mix(12.0,96.0,1.0-rough))*s.material.y*0.65*vis;
- var seam=0.0;
- if(s.material.z<0.5&&n.y>0.9&&s.world.y<0.03){
-  let tile=abs(fract(s.world.xz*0.49+vec2f(0.5))-vec2f(0.5));
-  seam=smoothstep(0.478,0.497,max(tile.x,tile.y))*0.20;
+ let fill=mix(vec3f(0.29,0.255,0.24),vec3f(0.345,0.38,0.43),n.y*0.5+0.5);
+ var lit=s.color*(fill+vec3f(1.0,0.965,0.90)*diff*0.64*mix(0.24,1.0,vis)+vec3f(grain*0.28+s.material.x*0.62));
+ if(s.terrain>0.5){
+  if(s.terrain<1.5&&n.y>0.9&&s.world.y<0.03&&s.material.z<0.5){
+   let d=abs(fract(coord)-vec2f(0.5));
+   var coverage=clamp((vec2f(0.0125)-d)/width+vec2f(0.5),vec2f(0.0),vec2f(1.0));
+   coverage*=min(vec2f(1.0),vec2f(0.025)/width)*(vec2f(1.0)-smoothstep(vec2f(0.12),vec2f(0.6),width));
+   lit=lit*(1.0-max(coverage.x,coverage.y)*0.19);
+  }
+  return vec4f(lit,1.0);
  }
- let rim=pow(max(0.0,1.0-max(dot(n,viewDir),0.0)),3.0);
- let base=s.color*(0.32+diff*0.68*mix(0.30,1.0,vis)+(g-0.5)*0.32-seam)
-  +vec3f(spec)+s.color*s.material.x*0.62+vec3f(0.08,0.15,0.22)*rim*0.33;
+ let viewDir=normalize(scene.eye.xyz-s.world);
+ let rough=clamp(0.82-s.material.y*0.54+grain*0.12,0.15,0.92);
+ let spec=pow(max(dot(n,normalize(lightDir+viewDir)),0.0),mix(12.0,96.0,1.0-rough))*s.material.y*0.65*vis;
+ let rim=clamp(1.0-dot(n,viewDir),0.0,1.0);
+ lit+=vec3f(1.0,0.93,0.82)*spec+vec3f(0.08,0.15,0.22)*rim*rim*rim*0.33;
  let fog=smoothstep(32.0,90.0,length(scene.eye.xyz-s.world));
- return vec4f(mix(base,vec3f(0.07,0.11,0.16),fog*0.42),1.0);
+ return vec4f(mix(lit,vec3f(0.07,0.11,0.16),fog*0.42),1.0);
 }
 `;
 

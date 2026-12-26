@@ -1,14 +1,11 @@
 import {BACK_EDGE,SIDE_EDGE,START_PAD,CARGO_PAD} from './scenery-data.js';
 // World-space concrete and painted markings. Heights never depend on visibility,
 // iteration order, camera position or graphics quality. No overlapping tile seams.
-const LEVEL=Object.freeze({concrete:0,seam:.003,lane:.006,paint:.010,bay:.014,bayInset:.018,detail:.021});
+const LEVEL=Object.freeze({concrete:0,lane:.006,paint:.010,bay:.014,bayInset:.018,detail:.021});
 export function drawYardSurface(view,yard,target,pairs){
  const {width:w,height:h,lane}=yard,cx=(w-1)/2,cy=(h-1)/2;
  const ground=(x,y,width,depth,color,z)=>view.ground(x,y,width,depth,color,undefined,z);
- // Single continuous slab, with stable expansion joints rather than checkerboard quads.
- ground(cx,cy,w,h,'#52636a',LEVEL.concrete);
  const ranges=view.range(w,h);
- for(let x=Math.max(0,Math.floor(ranges.x0/4)*4);x<ranges.x1;x+=4)if(x>0)ground(x-.5,cy,.028,h,'#46565d',LEVEL.seam);
  ground(cx,lane,w,1.28,'#333f46',LEVEL.lane);
  for(const side of [-1,1])ground(cx,lane+side*.60,w,.035,'#d2b36a',LEVEL.paint);
  for(let x=Math.max(0,Math.floor(ranges.x0/2)*2);x<ranges.x1;x+=2)ground(x,lane,.64,.055,'#d2b36a',LEVEL.paint);
@@ -38,6 +35,9 @@ export function drawYardSurface(view,yard,target,pairs){
  }
  const s=yard.start;
  pad(s,START_PAD);
+ // The slab shader filters the four-cell expansion joints. Keep the
+ // markings in front and avoid one extra surface per visible joint.
+ ground(cx,cy,w,h,'#52636a',LEVEL.concrete);
  view.label(s.x,s.y+.35,.06,'START','#b8ded5');
 }
 // Decorative dockside curbs and short bollards outside the playable yard.

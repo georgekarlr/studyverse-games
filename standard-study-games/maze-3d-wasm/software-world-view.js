@@ -40,9 +40,9 @@ export function createSoftwareWorldView(canvas){
       polygon([[x1,y2,z],[x2,y2,z],[x2,y2,t],[x1,y2,t]],colors[1],colors[2]||colors[1]);
     }});
   }
-  function shadow(x,y,w,d){
+  function shadow(x,y,w,d,level){
     const [sx,sy]=project(x,y,0);ctx.beginPath();ctx.ellipse(sx,sy,w*scale/2,d*scale*.38,0,0,Math.PI*2);
-    ctx.fillStyle='rgba(0,0,0,.32)';ctx.fill();
+    ctx.fillStyle=level==='low'?'rgba(0,0,0,.22)':level==='high'?'rgba(0,0,0,.42)':'rgba(0,0,0,.32)';ctx.fill();
   }
   function label(x,y,z,text,accent='#eaf9ff'){
     if(!text)return;

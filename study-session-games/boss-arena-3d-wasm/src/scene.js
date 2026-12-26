@@ -52,7 +52,7 @@ flat in vec4 colorGlow;
 flat in vec2 params;
 uniform vec3 eye;
 uniform highp sampler2DArray detailMap;
-uniform float detailStrength,lightingQuality,gridReady,contactQuality,guardianScale;
+uniform float detailStrength,lightingQuality,gridLayer,contactQuality,guardianScale;
 uniform vec4 contactActors;
 out vec4 frag;
 // Filter the authored grout profile separately along each tile axis. A
@@ -62,9 +62,11 @@ float floorSeam(vec2 tile){
  const float halfWidth=4./256.;
  vec2 footprint=max(fwidth(tile),vec2(halfWidth));
  vec2 weight=halfWidth/footprint;
+ vec2 fade=1.-smoothstep(vec2(.12),vec2(.55),footprint);
+ if(max(fade.x,fade.y)<=0.)return 0.;
  vec2 d=abs(fract(tile+.5)-.5)*weight;
- float x=textureLod(detailMap,vec3(d.x,.5,4.),0.).r*weight.x;
- float z=textureLod(detailMap,vec3(.5,d.y,4.),0.).r*weight.y;
+ float x=textureLod(detailMap,vec3(d.x,.5,gridLayer),0.).r*weight.x*fade.x;
+ float z=textureLod(detailMap,vec3(.5,d.y,gridLayer),0.).r*weight.y*fade.y;
  return max(x,z);
 }
 void main(){
@@ -75,17 +77,25 @@ void main(){
  if(detailStrength>0.){vec2 uv=ground>.5?world.xz*.46:vec2(local.x+local.z*.57,local.y-local.z*.43)*.75;float layer=ground>.5?0.:metal>.55?1.:glow>.3?2.:3.;base*=1.+(texture(detailMap,vec3(uv,layer)).r-.5)*detailStrength;}
  if(ground>.5){
    if(ground<1.5)base*=1.-floorSeam(world.xz*.65)*.26;
-   vec3 lit=base*.93+color*glow;
+   // World-space contact lobes follow the key light. Bound their reach
+   // to the actor footprints, independently of camera angle or distance.
+   vec3 lit=base*vec3(.93,.94,.96)+color*glow;
    if(contactQuality>0.){
-     vec2 a=world.xz-contactActors.xy,b=(world.xz-contactActors.zw)/guardianScale;
-     float hero=1.-smoothstep(.04,.9,dot(a,a)),guardian=1.-smoothstep(.25,4.,dot(b,b));
-     float shadow=max(hero*.21,guardian*.31);
-     if(contactQuality>1.)shadow+=.07*max(hero*hero,guardian*guardian);
-     if(contactQuality>2.){
-       vec2 offset=b-vec2(.4,-.65);
-       shadow+=.08*(1.-smoothstep(.1,3.,dot(offset,offset)));
+     vec2 a=world.xz-contactActors.xy,b=(world.xz-contactActors.zw)/max(.05,guardianScale);
+     float da=dot(a,a),db=dot(b,b);
+     if(da<2.25||db<9.){
+       float hero=1.-smoothstep(.04,.9,da),guardian=1.-smoothstep(.25,4.,db);
+       float shade=max(hero*.21,guardian*.31);
+       if(contactQuality>1.)shade+=.07*max(hero*hero,guardian*guardian);
+       if(contactQuality>2.){
+         vec2 dir=vec2(.613,-.790);
+         vec2 across=vec2(-dir.y,dir.x);
+         vec2 h=vec2((dot(a,dir)-.36)*1.05,dot(a,across)*1.75);
+         vec2 g=vec2((dot(b,dir)-.64)*.47,dot(b,across)*.82);
+         shade+=.11*(1.-smoothstep(.04,1.,min(dot(h,h),dot(g,g))));
+       }
+       lit*=1.-shade;
      }
-     lit*=1.-shadow;
    }
    // Distance fog quantizes into moving arcs on flat stone and inlays.
    frag=vec4(lit,1.);
@@ -95,7 +105,8 @@ void main(){
  float diff=max(0.,dot(N,L)),rim=1.-max(0.,dot(N,V));rim=rim*rim*rim;
  float spec=lightingQuality>0.?pow(max(0.,dot(N,normalize(L+V))),mix(9.,58.,metal)):0.;
  float bounce=lightingQuality>0.?max(0.,dot(N,vec3(.61,.38,-.70))):0.;
- vec3 lit=base*(.35+.69*diff)+base*vec3(.20,.28,.45)*bounce+vec3(.40,.61,1.)*rim*.16+vec3(1.,.87,.64)*spec*(.09+metal*.58)+color*glow;
+ vec3 ambient=mix(vec3(.32,.275,.245),vec3(.38,.415,.46),N.y*.5+.5);
+ vec3 lit=base*(ambient+vec3(.69,.66,.61)*diff)+base*vec3(.16,.21,.32)*bounce+vec3(.40,.61,1.)*rim*.16+vec3(1.,.87,.64)*spec*(.09+metal*.58)+color*glow;
  float fog=smoothstep(28.,85.,length(eye-world));
  frag=vec4(mix(lit,vec3(.045,.075,.13),fog*.65),1.);
 }`;
@@ -112,7 +123,7 @@ function createRenderer(canvas,assets){
   const viewport=gl.getParameter(gl.MAX_VIEWPORT_DIMS),renderbuffer=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),limits={width:Math.min(viewport[0],renderbuffer),height:Math.min(viewport[1],renderbuffer)};
   let instances=null,viewportSize=null;
   try{
-  viewportSize=createArenaViewport(canvas);const p=scope.program(program(gl)),uniforms=Object.fromEntries(['vp','eye','lightingQuality','gridReady'].map(k=>[k,gl.getUniformLocation(p,k)]));
+  viewportSize=createArenaViewport(canvas);const p=scope.program(program(gl)),uniforms=Object.fromEntries(['vp','eye','lightingQuality','contactActors','contactQuality','guardianScale'].map(k=>[k,gl.getUniformLocation(p,k)]));
   assertGpuUpload(gl,'Arena shader setup');
   const detailMap=createMaterialDetail(gl,scope);detailMap.upload(assets.material);
   const geometry={...assets.base,...Object.fromEntries(Object.entries(assets.high).map(([name,m])=>['high_'+name,m]))};
@@ -207,7 +218,8 @@ function createRenderer(canvas,assets){
     // One logical resize per selected target; do not assign unchanged dimensions.
     if(canvas.width!==w||canvas.height!==h){if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;resizeCount++;}
     const {player,boss,t,camera}=world;
-    const contactQuality=contactLevels[display.shadow]??2;
+    const lowPower=platform.getPerformanceProfile?.().tier==='low';
+    const contactQuality=contactLevels[display.shadow]??(lowPower?1:2);
     const guardianScale=world.victory?Math.max(.05,1-world.victory):1;
     const follow=camera.mode==='follow',guardianFocus=camera.mode==='guardian';
     const direct=follow||camera.mode==='crystal';
@@ -219,7 +231,8 @@ function createRenderer(canvas,assets){
     vp=viewProjection(eye,[target.x,1.55,target.z],w/h);frustum.update(vp);
     display.begin();
     gl.viewport(0,0,w,h);gl.clearColor(.045,.075,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);
-    gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform1f(uniforms.gridReady,detailMap.ready()?1:0);
+    gl.uniformMatrix4fv(uniforms.vp,false,vp);gl.uniform3fv(uniforms.eye,eye);detailMap.bind(p,budget.materialStrength);gl.uniform1f(uniforms.lightingQuality,budget.lighting);gl.uniform4f(uniforms.contactActors,player.x,player.z,boss.x,boss.z);
+    gl.uniform1f(uniforms.contactQuality,contactQuality);gl.uniform1f(uniforms.guardianScale,guardianScale);
     const visibilityStarted=performance.now();
     // Only Guardian focus checks scenery against the guardian directly.
     const sameVisibility=visibilityKey.matches(eye[0],eye[1],eye[2],target.x,target.z,

@@ -1,3 +1,4 @@
+import {CRYSTAL_FRAGMENT,createFloorFilter,terrainKind,shadowPlan,createShadowClock,removeContactMeshes} from './crystal-lighting.js';
 import * as platform from 'studyverse/sdk';
 import {capacity,writeInstance} from './scene-batches.js';
 import {createPoseScheduler} from './pose-scheduler.js';
@@ -31,6 +32,7 @@ uniform mat4 vp;
 uniform highp sampler2D poses;
 out vec3 world,n,local;
 flat out vec3 color,material;
+flat out float terrain;
 vec4 row(int i){return texelFetch(poses,ivec2(int(part)*8+i,gl_InstanceID),0);}
 void main(){
  vec4 p0=vec4(pos,1.),n0=vec4(normal,0.);
@@ -39,22 +41,9 @@ void main(){
  vec4 col=row(6),mat=row(7);
  mat2 r=mat2(turn.x,-turn.y,turn.y,turn.x);
  p*=size;nn/=size;p.xz=r*p.xz;nn.xz=r*nn.xz;
- world=p+origin;n=normalize(nn);local=sourceLocal;color=col.rgb*tint;material=vec3(col.a+params.x,mat.x,mat.y);
+ terrain=params.y;world=p+origin;n=normalize(nn);local=sourceLocal;color=col.rgb*tint;material=vec3(col.a+params.x,mat.x,mat.y);
  gl_Position=vp*vec4(world,1.);
 }
-`;
-const FS=`#version 300 es
-precision highp float;
-in vec3 world,n,local;
-flat in vec3 color,material;
-uniform vec3 eye;
-uniform highp sampler2DArray atlas;
-uniform highp sampler2D shadowDepth;
-uniform mat4 lightVP;
-uniform int shadowMode;
-out vec4 frag;
-float shadow(vec3 N,vec3 L){if(shadowMode==0)return 1.;vec4 q=lightVP*vec4(world,1.);vec3 p=q.xyz/q.w*.5+.5;if(any(lessThan(p,vec3(0.)))||any(greaterThan(p,vec3(1.))))return 1.;float bias=max(.0007,.0025*(1.-max(dot(N,L),0.)));if(shadowMode==1)return p.z-bias<=texture(shadowDepth,p.xy).r?1.:0.;vec2 texel=1./vec2(textureSize(shadowDepth,0));float sum=0.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)sum+=p.z-bias<=texture(shadowDepth,p.xy+vec2(float(x),float(y))*texel).r?1.:0.;return sum/9.;}
-void main(){vec3 N=normalize(n),L=normalize(vec3(-.48,.84,.34)),V=normalize(eye-world);vec3 H=normalize(L+V);float diff=max(dot(N,L),0.),vis=shadow(N,L);vec3 a=abs(N);vec2 uv=a.y>max(a.x,a.z)?world.xz*.55:a.x>a.z?local.zy*1.6:local.xy*1.6;float g=texture(atlas,vec3(uv,material.z)).r;float rough=clamp(.82-material.y*.54+(g-.5)*.12,.15,.92);float spec=pow(max(dot(N,H),0.),mix(12.,96.,1.-rough))*material.y*.65*vis;float grain=(g-.5)*.32;float seam=0.;if(material.z<.5&&N.y>.9&&world.y<.03){vec2 tile=abs(fract(world.xz*.49+.5)-.5);seam=smoothstep(.478,.497,max(tile.x,tile.y))*.20;}float rim=pow(1.-max(dot(N,V),0.),3.);vec3 base=color*(.32+diff*.68*mix(.30,1.,vis)+grain-seam)+vec3(spec)+color*material.x*.62+vec3(.08,.15,.22)*rim*.33;float fog=smoothstep(32.,90.,length(eye-world));frag=vec4(mix(base,vec3(.07,.11,.16),fog*.42),1.);}
 `;
 const STRIDE=15;
 async function backend(gl,assets,staticCommands,layout,signal){
@@ -80,7 +69,7 @@ async function backend(gl,assets,staticCommands,layout,signal){
   gl.attachShader(program,vertex);gl.attachShader(program,fragment);
   gl.linkProgram(program);links.push({program,fragment});return program;
  }
- const program=makeProgram(FS),depthProgram=makeProgram(`#version 300 es
+ const program=makeProgram(CRYSTAL_FRAGMENT),depthProgram=makeProgram(`#version 300 es
  precision highp float;
  void main(){}`);
  if(platform.prepareWebGLPrograms)await platform.prepareWebGLPrograms(gl,[program,depthProgram],signal);
@@ -100,7 +89,11 @@ async function backend(gl,assets,staticCommands,layout,signal){
  function resizeShadow(size){
   if(size===shadowSize)return;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depth);const n=Math.max(1,size);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,n,n,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depth,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);checkGraphics(gl,'shadow');if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)fail('shadow');gl.bindFramebuffer(gl.FRAMEBUFFER,null);shadowSize=size;shadowFrame=-Infinity;
  }
  resizeShadow(0);
@@ -108,8 +101,11 @@ async function backend(gl,assets,staticCommands,layout,signal){
  const texture=own(gl.createTexture(),gl.deleteTexture);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);const alignment=gl.getParameter(gl.UNPACK_ALIGNMENT);try{gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage3D(gl.TEXTURE_2D_ARRAY,0,gl.R8,material.size,material.size,4,0,gl.RED,gl.UNSIGNED_BYTE,material.pixels);checkGraphics(gl,'material');}finally{gl.pixelStorei(gl.UNPACK_ALIGNMENT,alignment);}gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);checkGraphics(gl,'material');
  function push(map,name,c){let list=map.get(name);if(!list){list=[];map.set(name,list);}list.push(c);}
 
- function pack(commands,dst){
-  for(let i=0;i<commands.length;i++)writeInstance(commands[i],dst,i*STRIDE);
+ function pack(commands,dst,terrain){
+  for(let i=0;i<commands.length;i++){
+   const offset=i*STRIDE;
+   writeInstance(commands[i],dst,offset);dst[offset+12]=terrain;
+  }
  }
  function batch(vbo,ibo,m,cap){
   const dims=paletteTextureLayout(m.slots,cap,maxTextureSize);if(!dims)fail('palette_dimensions');
@@ -139,7 +135,7 @@ async function backend(gl,assets,staticCommands,layout,signal){
  const dirty={start:0,count:0};
  function upload(b,commands){
   b.count=commands.length;if(!b.count)return;if(b.count>b.cap)fail('allocation');
-  pack(commands,b.scratch);
+  pack(commands,b.scratch,b.terrain);
   if(changedRows(b.data,b.scratch,b.count,b.lastCount,STRIDE,dirty)){
    const offset=dirty.start*STRIDE,length=dirty.count*STRIDE;
    gl.bindBuffer(gl.ARRAY_BUFFER,b.instances);
@@ -175,20 +171,27 @@ async function backend(gl,assets,staticCommands,layout,signal){
   const vbo=own(gl.createBuffer(),gl.deleteBuffer),ibo=own(gl.createBuffer(),gl.deleteBuffer);
   gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,m.vertices,gl.STATIC_DRAW);checkGraphics(gl,'vertex_upload');gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.indices,gl.STATIC_DRAW);checkGraphics(gl,'index_upload');
   const fixed=scenery.has(name),cap=capacity(name,layout);
-  g={vbo,ibo,static:fixed?batch(vbo,ibo,m,cap):empty,
+  g={vbo,ibo,cast:castsShadow(name)&&terrainKind(name)!==1,static:fixed?batch(vbo,ibo,m,cap):empty,
    dynamic:fixed?empty:batch(vbo,ibo,m,cap),
    offscreen:!fixed&&castsShadow(name)?batch(vbo,ibo,m,cap):empty,
-   count:m.indices.length,bytes:m.vertices.byteLength+m.indices.byteLength,bounds:null};checkGraphics(gl,'mesh');groups.set(name,g);return g;
+   count:m.indices.length,bytes:m.vertices.byteLength+m.indices.byteLength,bounds:null};
+  for(const b of [g.static,g.dynamic,g.offscreen])if(b!==empty)b.terrain=terrainKind(name);
+  checkGraphics(gl,'mesh');groups.set(name,g);return g;
  }
  // Every required object and authored detail variant is resident before gameplay.
  for(const name of Object.keys(assets.meshes))acquire(name);
  residentBaseBytes=Math.ceil(material.pixels.byteLength*4/3);for(const g of groups.values()){residentBaseBytes+=g.bytes;for(const b of [g.static,g.dynamic,g.offscreen])if(b!==empty)residentBaseBytes+=b.data.byteLength+b.palette.byteLength;}
+ const floor=createFloorFilter(viewFrustum,radii,upload);
  function prepareStatic(config){
   const key=String(config.staticLow);if(key===staticKey)return;
-  staticKey=key;staticGroups=new Map();shadowFrame=-Infinity;
+  floor.reset();staticKey=key;staticGroups=new Map();shadowFrame=-Infinity;
   for(const c of staticCommands)push(staticGroups,chooseMesh(c,assets.meshes,config.staticLow),c);
   for(const g of groups.values()){g.static.count=0;g.bounds=null;}
-  for(const [name,list] of staticGroups){const g=acquire(name);upload(g.static,list,true);g.bounds=unionBounds(list,radii);}
+  for(const [name,list] of staticGroups){
+   const g=acquire(name);
+   if(!g.cast&&name.startsWith('floor'))floor.add(g.static,list);
+   else{upload(g.static,list);g.bounds=unionBounds(list,radii);}
+  }
  }
  gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);
  checkGraphics(gl,'setup');
@@ -202,6 +205,7 @@ async function backend(gl,assets,staticCommands,layout,signal){
    // Batch culling and detail selection. Off-screen shadow casters still
    // participate on frames that refresh the shadow map.
    const height=gl.drawingBufferHeight;
+   culled+=floor.update(camera.vp,height,config.lod);
    for(let start=0;start<commands.length;){
     const count=viewFrustum.classify(commands,start,radii,height,config.lod);
     for(let i=0;i<count;i++){
@@ -219,9 +223,9 @@ async function backend(gl,assets,staticCommands,layout,signal){
    function drawBatch(g,b,shadow){if(!b.count)return;gl.bindVertexArray(b.vao);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,b.poseTexture);gl.drawElementsInstanced(gl.TRIANGLES,g.count,gl.UNSIGNED_INT,0,b.count);if(shadow){shadowCalls++;shadowTriangles+=g.count/3*b.count;}else{calls++;triangles+=g.count/3*b.count;}}
    if(updateShadow){
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);gl.viewport(0,0,config.shadow,config.shadow);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.3,2.);gl.useProgram(depthProgram);gl.uniformMatrix4fv(depthVP,false,light);gl.uniform1i(depthPose,2);
-    for(const [name,g] of groups)if(castsShadow(name)){drawBatch(g,g.static,true);drawBatch(g,g.dynamic,true);drawBatch(g,g.offscreen,true);}gl.bindVertexArray(null);gl.disable(gl.POLYGON_OFFSET_FILL);shadowFrame=frame;
+    for(const g of groups.values())if(g.cast){drawBatch(g,g.static,true);drawBatch(g,g.dynamic,true);drawBatch(g,g.offscreen,true);}gl.bindVertexArray(null);gl.disable(gl.POLYGON_OFFSET_FILL);shadowFrame=frame;config.rememberShadow(config.shadowPlayer);
    }
-   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clearColor(.07,.11,.16,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.uniformMatrix4fv(vp,false,camera.vp);gl.uniform1i(poseUniform,2);gl.uniform3fv(eye,camera.eye);gl.uniformMatrix4fv(lightVP,false,light);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.uniform1i(atlas,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depth);gl.uniform1i(shadowUniform,1);gl.uniform1i(shadowMode,config.shadow===0?0:config.shadow<=512?1:2);
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clearColor(.07,.11,.16,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.uniformMatrix4fv(vp,false,camera.vp);gl.uniform1i(poseUniform,2);gl.uniform3fv(eye,camera.eye);gl.uniformMatrix4fv(lightVP,false,light);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture);gl.uniform1i(atlas,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depth);gl.uniform1i(shadowUniform,1);gl.uniform1i(shadowMode,config.shadowMode);
    for(const [name,g] of groups){
     if(g.static.count){if(visible(g.bounds))drawBatch(g,g.static,false);else culled+=g.static.count;if(name.endsWith('Low'))simplified+=g.static.count;}
     drawBatch(g,g.dynamic,false);
@@ -340,12 +344,12 @@ export async function createGpuScene({canvas,layout,assets,signal,onAvailability
   if(!unavailable)reportReady();
  }catch(error){dispose();throw error;}
 
- const shadowLevels={off:0,low:512,medium:1024,high:1536};
+ const cadence=createShadowClock();
  function frameQuality(){
-  const base=quality.config(),level=display.shadow;
+  const base=quality.config();
+  const profile=base.automatic===false?null:platform.getPerformanceProfile?.();
   return {...base,scale:base.scale*display.scale,aa:display.aa,
-   shadow:level?shadowLevels[level]:base.shadow,
-   shadowEvery:level&&level!=='low'?1:base.shadowEvery};
+   ...shadowPlan(base,display.shadow,profile)};
  }
  function hitsWarden(x,y){
   if(!aim)return false;
@@ -364,6 +368,8 @@ export async function createGpuScene({canvas,layout,assets,signal,onAvailability
    if(gl){if(canvas.width!==bw)canvas.width=bw;if(canvas.height!==bh)canvas.height=bh;}
    const cameraFrame=camera.frame(view,w,h);aim=cameraFrame.aim;
    const commands=presentation.frame(view,cameraFrame.reduced,config.particleScale);
+   if(!config.contacts)removeContactMeshes(commands);
+   cadence(config,view.player);
    mark?.('effects');
    poses.prepare(commands,view.elapsed);
    mark?.('animation');

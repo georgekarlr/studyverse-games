@@ -12,6 +12,10 @@ On compatible devices the arena tries WebGPU. Low-tier profiles use WebGL 2. If 
 
 The arena uses the graphics settings in StudyVerse. Automatic quality can reduce decorative echoes and adjust resolution under load. Fixed presets and explicit shadow and edge-filter controls still apply. Reduced motion suppresses movement echoes. Every projectile, tower warning, attack marker and protection indicator remains available.
 
+## Adjust floor and shadow detail
+
+The floor stays matte as you turn the camera. Distant tile lines fade automatically. If the ground appears to ripple behind the guardian, try **Shadows → Off** and look from the same angle. This removes cast shadows and dark patches under characters while leaving tower warnings and attack markers visible. Choose **Low** for a smaller shadow map or **Medium** for shadows that refresh every frame.
+
 ## Read the performance overlay
 
 Enable Show performance overlay in the session configuration. In Live Test, open Performance to see more detail.

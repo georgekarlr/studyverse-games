@@ -56,6 +56,16 @@ WebAssembly checks which objects are in view. Parking, Cargo and Maze also use i
 
 For graphics troubleshooting, use **Live Test → Performance** to check the active renderer, graphics memory estimate and timing. GPU timing is available only where supported. The Crystal Arena triangle estimate includes all instances submitted for GPU filtering. Large assets use verified ranges when the player supports them. Imported copies need to be saved again and published copies need a rebuilt release.
 
+## Lighting and shadows
+
+Start with automatic graphics. If you notice moving bands on the floor, try **Shadows → Off** in the StudyVerse graphics controls. This removes the dark patches beneath characters and vehicles. Answer markings, tower warnings and attack indicators stay visible.
+
+- **Crystal Arena and Crystal Boss Arena** use matte floors and soften distant tile lines. **Low** reduces shadow resolution and can update shadows less often. **Medium** and **High** use finer shadows that update every frame.
+- **Boss Arena** keeps shadows close to the player and guardian. Turning off material detail keeps the arena floor pattern.
+- **Car Parking, Cargo Crane and Maze Quest** adjust the darkness of contact shadows. Parking markers keep their painted colors. Yard joints and maze tile borders soften in the distance.
+
+The [Phase 9 rendering notes](wasm-3d-phase-9.md) describe how the settings work in each edition.
+
 ## Offline scenery and graphics
 
 Import the entire updated game folder. Maze Quest now needs its base and detailed model libraries and its material pack before play begins. The same assets work with randomized routes and changing answer gates. If a package is incomplete, import it again from the current branch. The software drawing fallback remains available when WebGL is unavailable.

@@ -66,6 +66,7 @@ export async function createWebGpuBackend(adapter,{canvas,assets,staticCommands,
   const sampler=device.createSampler({magFilter:'linear',minFilter:'linear'});
   const repeat=device.createSampler({addressModeU:'repeat',addressModeV:'repeat',
    minFilter:'linear',magFilter:'linear',mipmapFilter:'linear'});
+  const shadowFilter=device.createSampler({compare:'less-equal',magFilter:'linear',minFilter:'linear'});
   const atlas=uploadAtlas(device,assets.material,compact);
   batches=await createBatches({device,assets,layout,staticCommands,signal,bind,main,shadow,buffer});check();
   bytes+=atlas.bytes+batches.cullBytes;
@@ -87,7 +88,7 @@ export async function createWebGpuBackend(adapter,{canvas,assets,staticCommands,
     shadowSize=config.shadow;shadowFrame=-Infinity;map?.destroy();
     const n=Math.max(1,shadowSize);
     map=target(n,n,'depth24plus',true);mapView=map.createView();
-    materials=bind(main,2,[atlas.view,repeat,mapView]);
+    materials=bind(main,2,[atlas.view,repeat,mapView,shadowFilter]);
    }
    if(aa!==config.aa){
     aa=config.aa;
@@ -112,7 +113,7 @@ export async function createWebGpuBackend(adapter,{canvas,assets,staticCommands,
    check();resize(width,height,config);tick++;
    const updateShadow=shadowSize>0&&tick-shadowFrame>=config.shadowEvery;
    frame.set(camera.vp);frame.set(camera.eye,32);
-   frame[35]=!shadowSize?0:shadowSize<=512?1:2;
+   frame[35]=config.shadowMode;
    device.queue.writeBuffer(uniform,0,frame);
    const encoder=device.createCommandEncoder();
    batches.prepare(encoder,camera,commands,height,config,updateShadow);
@@ -120,7 +121,7 @@ export async function createWebGpuBackend(adapter,{canvas,assets,staticCommands,
    if(updateShadow){
     const pass=encoder.beginRenderPass({timestampWrites:timing?.writes(true,false),colorAttachments:[],depthStencilAttachment:depthAttachment(mapView)});
     pass.setPipeline(shadow);pass.setBindGroup(0,sun);
-    batches.draw(pass,true);pass.end();shadowFrame=tick;
+    batches.draw(pass,true);pass.end();shadowFrame=tick;config.rememberShadow(config.shadowPlayer);
    }
    const view=context.getCurrentTexture().createView();
    const pass=encoder.beginRenderPass({timestampWrites:timing?.writes(!updateShadow,!edges),colorAttachments:[output(colorView||view)],depthStencilAttachment:depthAttachment(depthView)});

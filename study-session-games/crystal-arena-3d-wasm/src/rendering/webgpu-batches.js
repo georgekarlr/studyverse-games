@@ -1,3 +1,4 @@
+import {terrainKind} from './crystal-lighting.js';
 import * as sdk from 'studyverse/sdk';
 import {PART_FLOATS,VERTEX_FLOATS} from './composite-format.js';
 import {capacity,frustumPlanes,writeInstance} from './scene-batches.js';
@@ -53,12 +54,12 @@ export async function createBatches({device,assets,layout,staticCommands,signal,
  for(const [name,mesh] of Object.entries(assets.meshes)){
   const limit=capacity(name,layout),stride=12+mesh.slots*PART_FLOATS;
   const data=new Float32Array(4+stride*limit);
-  data[0]=stride/4;
+  data[0]=stride/4;data[1]=terrainKind(name);
   const storage=buffer(data.byteLength,usage.STORAGE);
   groups.set(name,{mesh,limit,stride,data,storage,previous:new Float32Array(data.length),
    vertex:buffer(mesh.vertices,usage.VERTEX),index:buffer(mesh.indices,usage.INDEX),
    normal:bind(main,1,[{buffer:storage}]),depth:bind(shadow,1,[{buffer:storage}]),
-   fixed:false,cast:castsShadow(name),list:[],visible:0,cull:null});
+   fixed:false,cast:castsShadow(name)&&data[1]!==1,list:[],visible:0,cull:null});
  }
  function updateLayout(commands){
   staticCommands=commands;fixedLow=null;

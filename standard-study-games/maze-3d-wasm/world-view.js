@@ -5,11 +5,12 @@ export {projectPoint};
 export function createWorldView(canvas,assets){
  const software=createSoftwareWorldView(canvas),gpu=createGpuView(canvas,assets),ctx=canvas.getContext('2d');
  let width=0,height=0,scale=48,cx=0,cy=0,active=false;
- const labels=[];const groundOptions={unlit:true},shadowOptions={opacity:.4};
+ const labels=[];const groundOptions={surface:4},shadowOptions={contact:true};
  const shadowColor=['#000000'],swatches=new Map();
- function paint(color){
-  let palette=swatches.get(color);
-  if(!palette){palette=[color];swatches.set(color,palette);}
+ function paint(color,stroke){
+  const key=color+'|'+stroke;
+  let palette=swatches.get(key);
+  if(!palette){palette=[color,stroke||color];swatches.set(key,palette);}
   return palette;
  }
  function resize(){
@@ -26,15 +27,15 @@ export function createWorldView(canvas,assets){
  }
  function ground(x,y,w,d,color,stroke){
   if(!active)return software.ground(x,y,w,d,color,stroke);
-  if(stroke)gpu.model(x,y,0,w,d,.001,paint(stroke),0,'slab',3,groundOptions);
-  gpu.model(x,y,.0005,stroke?w-.018:w,stroke?d-.018:d,.001,paint(color),0,'slab',3,groundOptions);
+  gpu.model(x,y,.0005,w,d,.001,paint(color,stroke),0,'slab',3,groundOptions);
  }
  function model(x,y,z,w,d,h,palette,name,material=0,angle=0){
   if(!active)return software.box(x,y,z,w,d,h,palette);
   gpu.model(x,y,z,w,d,h,palette,angle,name,material);
  }
  function shadow(x,y,w,d){
-  if(!active)return software.shadow(x,y,w,d);
+  if(gpu.shadow==='off')return;
+  if(!active)return software.shadow(x,y,w,d,gpu.shadow);
   gpu.model(x,y,.012,w,d,.001,shadowColor,0,'slab',3,shadowOptions);
  }
  function label(...args){if(!active)return software.label(...args);if(args[3])labels.push(args);}

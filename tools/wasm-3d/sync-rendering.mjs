@@ -13,7 +13,7 @@ async function distribute(source,folders,names){
 await distribute('tools/wasm-3d/',[...standard,...crystal,boss],['asset-stream.js']);
 await distribute('tools/wasm-3d/',standard,['mesh-renderer.js']);
 await distribute('study-session-games/crystal-boss-arena-3d-wasm/src/rendering/',crystal,
- ['arena-shaders.js','material-atlas.js','gpu-timer.js']);
+ ['arena-shaders.js','crystal-lighting.js','material-atlas.js','gpu-timer.js']);
 await distribute('tools/wasm-3d/crystal/',crystal,[
  'scene-batches.js','webgpu-batches.js','webgpu-scene.js','pose-work.js','arena-backend.js'
 ]);

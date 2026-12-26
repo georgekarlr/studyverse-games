@@ -1,4 +1,5 @@
-import {reportGraphicsDiagnostic} from 'studyverse/sdk';
+import * as sdk from 'studyverse/sdk';
+const {reportGraphicsDiagnostic}=sdk;
 import {display} from './platform-display.js';
 import {backend as createRenderer,check} from './mesh-renderer.js';
 import {sampleMotion} from './study-assets.js';
@@ -7,6 +8,7 @@ import {createGraphicsControl,PRESETS} from './graphics-quality.js';
 // The overlay also renders the software scene when WebGL is unavailable.
 export function createGpuView(overlay,assets){
  const graphics=createGraphicsControl();
+ let softwareShadow=null,detachSoftware=null;
  let lastReport=-Infinity,settings=PRESETS.Auto,canvas=null,gl=null,renderer=null,closed=false,failed=false,frames=0;
  function hide(){if(canvas)canvas.style.display='none';}
  function fallback(){hide();graphics.publish({renderer:'Canvas2D'});graphics.refresh();}
@@ -19,7 +21,11 @@ export function createGpuView(overlay,assets){
   try{renderer=createRenderer(gl,assets);frames=0;}catch{fail();}
  }
  function fail(){
-  failed=true;release();display.dispose();fallback();
+  failed=true;release();display.dispose();
+  if(!detachSoftware&&sdk.registerGraphicsEffects){
+   detachSoftware=sdk.registerGraphicsEffects({shadows(level){softwareShadow=level;}});
+  }
+  fallback();
  }
  try{
   canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');
@@ -27,7 +33,7 @@ export function createGpuView(overlay,assets){
   overlay.parentNode.insertBefore(canvas,overlay);
   gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,powerPreference:'high-performance'});
   if(!gl)throw Error('WebGL unavailable.');
-  renderer=createRenderer(gl,assets);display.attach(overlay,gl);
+  renderer=createRenderer(gl,assets);display.attach(overlay,gl,true);
   canvas.addEventListener('webglcontextlost',lost);
   canvas.addEventListener('webglcontextrestored',restored);
  }catch{fail();}
@@ -39,7 +45,7 @@ export function createGpuView(overlay,assets){
    if(!overlay.width||!overlay.height)return false;
    if(canvas.width!==w)canvas.width=w;
    if(canvas.height!==h)canvas.height=h;
-   renderer.begin(matrix,background,settings,eye);canvas.style.display='block';return true;
+   renderer.begin(matrix,background,settings,eye,display.shadow);canvas.style.display='block';return true;
   }catch{fail();return false;}
  }
  function model(x,y,z,w,d,h,palette,angle,name,material,options){
@@ -63,12 +69,12 @@ export function createGpuView(overlay,assets){
  }
  function dispose(){
   if(closed)return;
-  closed=true;display.dispose();graphics.dispose();release();
+  closed=true;detachSoftware?.();display.dispose();graphics.dispose();release();
   canvas?.removeEventListener('webglcontextlost',lost);
   canvas?.removeEventListener('webglcontextrestored',restored);
   canvas?.remove();
  }
- return {begin,model,end,motion:t=>sampleMotion(assets.curve,t),dispose};
+ return {begin,model,end,get shadow(){return failed?softwareShadow:display.shadow;},motion:t=>sampleMotion(assets.curve,t),dispose};
 }
 // Preserve the exact Canvas2D projection for world labels and directional inputs.
 export function orthographicMatrix(cx,cy,w,h,scale){
