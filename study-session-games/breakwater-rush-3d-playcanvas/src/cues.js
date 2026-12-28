@@ -50,6 +50,10 @@ export function guidance(p) {
         ? 'Moving forward • Jump at the stripe'
         : 'Moving back • Watch the gap';
   }
+  if (p.section === 13)
+    label =
+      p.s < 8.6 ? 'Take the right opening →' : p.s < 16.6 ? '← Take the left opening' : 'Run to the dock';
+  if (p.section === 18 && p.deck >= 3) label = 'Keep moving • Deck sinking!';
   if (p.stun) label = 'Recover your footing';
   return label;
 }

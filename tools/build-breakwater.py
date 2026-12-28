@@ -7,6 +7,7 @@ import struct
 from pathlib import Path
 from random import Random
 import numpy as np
+from breakwater_hazards import attackers, expansion, layout
 from harbor_materials import sky, timber, waves
 
 ROOT = Path(__file__).resolve().parents[1] / "study-session-games/breakwater-rush-3d-playcanvas"
@@ -191,7 +192,7 @@ class Model:
             bounds[mesh['name']]=[pos['min'],pos['max']]
         section=int(key[len("section"):]) if key.startswith('section') else 0
         assert key not in catalog
-        catalog[key]=dict(path='assets/'+key+'.glb',revision=3,section=section,
+        catalog[key]=dict(path='assets/'+key+'.glb',revision=4 if key.startswith("harbor") else 3,section=section,
             tier={'harbor':'full','harbor-lite':'low'}.get(key,'shared'),
             fallback='harbor-lite' if key=='harbor' else None,
             dependencies=['courier'] if section else [],required=not key.startswith('harbor'),
@@ -299,8 +300,8 @@ def shoreline(a,rng,detail):
     # Continuous, uneven ridges with different stone, grass and forest bands.
     for side in (-1,1):
         prev=None
-        for i in range(95 if detail else 48):
-            z=22-i*(2 if detail else 4)
+        for i in range(111 if detail else 56):
+            z=22-i*(2.4 if detail else 4.8)
             shore=20+3*m.cos(z*.16+side)+rng.uniform(-1.7,1.7)
             height=4+1.7*m.sin(z*.28+side)+rng.random()*2
             peak=14+6*m.sin(z*.137)+3*m.cos(z*.32+side)+rng.random()*5
@@ -334,7 +335,7 @@ def harbor(detail):
     size=512 if detail else 256
     for name,y,scale,opacity in [('Water',-1.60,11,1),('Ripple',-1.589,7,.28)]:
         a.surface(name,waves(size),lambda x,y,z:(x/scale,z/scale),opacity)
-        a.face('ffffff',(-140,y,-195),(-140,y,50),(140,y,50),(140,y,-195))
+        a.face('ffffff',(-140,y,-292),(-140,y,50),(140,y,50),(140,y,-292))
     a.surface('Sky',sky(size),lambda x,y,z:(.5+x/91, .22+y/36))
     a.face('ffffff',(-205,-7,-91),(205,-7,-91),(205,27,-91),(-205,27,-91))
     a.part('Coast')
@@ -343,27 +344,27 @@ def harbor(detail):
     for j in range(-8,9):
         x=j*5
         height=13+6*m.sin(j*.78)+rng.uniform(-2,3)
-        c(x,height*.5-2,-159,12,height,'527779',8,1.7)
+        c(x,height*.5-2,-231,12,height,'527779',8,1.7)
     for side in (-1,1):
-        for j in range(16):
+        for j in range(25):
             x,z=side*rng.uniform(7,9),-j*8
             c(x,-1.42,z,.29,.48,'f04925',8,.16)
             c(x,-1.24,z,.196,.09,white,8,.169)
             c(x,-1.066,z,.074,.24,coral,8)
     # Harbor beacon and two distant sails.
-    c(-6,-.8,-134,6,4,'477685',9,4.6)
+    c(-6,-.8,-206,6,4,'477685',9,4.6)
     for i in range(5):
-        c(-6,2+i*1.7,-134,1.96-i*.16,1.7,[white,coral][i%2],14,1.8-i*.16)
-    c(-6,9.86,-134,1.72,.37,ink,14)
-    c(-6,10.7,-134,1,1.4,'ffde6c',14)
-    c(-6,11.85,-134,1.55,1.1,coral,14,.06)
+        c(-6,2+i*1.7,-206,1.96-i*.16,1.7,[white,coral][i%2],14,1.8-i*.16)
+    c(-6,9.86,-206,1.72,.37,ink,14)
+    c(-6,10.7,-206,1,1.4,'ffde6c',14)
+    c(-6,11.85,-206,1.55,1.1,coral,14,.06)
     a.part('ShadowShore')
     for side in [-1,1]:
-        for i in range(18):
+        for i in range(26):
             z=5-i*9
             a.shade(side*(21+2*m.cos(z*.16+side)),-1.56,z,6,7,74,4)
     a.part('Boats')
-    for x,z in [(11,-23),(-13,-12),(-9,-54),(13,-69),(-10,-95),(10,-119)]:
+    for x,z in [(11,-23),(-13,-12),(-9,-54),(13,-69),(-10,-95),(10,-119),(-11,-148),(12,-173)]:
         a.loft(x,z,[(-1.8,1.38,.39,0),(-1.36,1.94,.57,0),(-1.14,2.1,.6,0)],navy)
         a.loft(x,z,[(-1.26,2.02,.607,0),(-1.1,2.11,.617,0)],white)
         c(x,1.12,z,.044,4.7,wood,6)
@@ -382,6 +383,7 @@ def harbor(detail):
     c(0,0,0,.066,.24,'d4fbff',6,.022)
     a.part('Trail')
     b(0,0,0,.176,.018,.27,white)
+    attackers(a)
     a.save('harbor' if detail else 'harbor-lite')
 
 def deck(a,x,z,w,d,take=None,edge=sea):
@@ -545,7 +547,7 @@ def section(n):
     def surface(name):
         a.surface(name,timber(),lambda x,y,z:(x/4,(z+y)/2))
     surface('Course')
-    deck(a,0,-2,6,4,{1:2.99,3:3.08,10:3.08}.get(n))
+    deck(a,0,-2,6,4,{1:2.99,3:3.08,10:3.08,12:3.08,17:3.08}.get(n))
     deck(a,0,-22,6,4,edge=gold)
     for sign in [-1,1]:
         x=sign*2.67
@@ -629,15 +631,17 @@ def section(n):
     extra={6:swing,7:rollers,8:gates,9:switchback,10:shuttles}
     if n in extra:
         extra[n](a)
+    if n>10:
+        expansion(a,n,deck,arch)
     a.save('section'+str(n))
 
 steps=[[-.6,5.6,9.2,8.12],[.6,11,14.6,13.52],[0,16.4,18.4,17.84]]
 runner()
 harbor(True)
 harbor(False)
-for i in range(1,11):
+for i in range(1,21):
     section(i)
-assert set(catalog)=={'courier','harbor','harbor-lite',*('section'+str(i) for i in range(1,11))}
+assert set(catalog)=={'courier','harbor','harbor-lite',*('section'+str(i) for i in range(1,21))}
 assert catalog['courier']['clips']==['Idle','Run','Takeoff','Flight','Land','Stumble','Rescue']
 assert catalog['harbor']['nodes']==catalog['harbor-lite']['nodes']
 assert abs(catalog['section2']['bounds']['Spar'][1][0]-6.4)<.001
@@ -647,4 +651,4 @@ for item in catalog.values():
         assert catalog[item['fallback']]['fallback'] is None
 (ROOT/'src/catalog.js').write_text('// Generated by the offline art build.\nexport const assets = '+
         json.dumps(catalog,indent=2)+';\nexport const steps = '+json.dumps(steps)+';\n'+
-        'export const geometry = '+json.dumps(geometry)+';\n')
+        'export const geometry = '+json.dumps({**geometry,**layout})+';\n')

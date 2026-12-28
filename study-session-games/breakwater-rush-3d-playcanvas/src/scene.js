@@ -1,3 +1,5 @@
+import { drawAttack } from './attack.js';
+import { animateExtra } from './expansion.js';
 import {
   Application,
   Entity,
@@ -235,6 +237,8 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     const h = shared.nodes,
       drops = particles(shared.root, h.Drop, low ? 10 : 24),
       trail = particles(shared.root, h.Trail, low ? 4 : 12);
+    h.Wingman = h.Drone.clone();
+    shared.root.addChild(h.Wingman);
     const steerRunner = steer(actor.root);
     h.Ripple.enabled = !low;
     function resize() {
@@ -337,7 +341,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
       for (let i = 0; i < order.length; i++) {
         const model = sections[order[i] - 1];
         // Keep the previous apron in view while the camera crosses the seam.
-        const visible = warm || i >= p.slot || (i === p.slot - 1 && p.s < 9);
+        const visible = warm || (i >= p.slot && i <= p.slot + (low ? 3 : 5)) || (i === p.slot - 1 && p.s < 9);
         if (model.root.enabled !== visible) model.root.enabled = visible;
         if (!visible) continue;
         model.nodes.ShadowCourse.enabled = contacts;
@@ -346,8 +350,10 @@ export async function createScene(canvas, signal, onLost, invalidate) {
           model.nodes.ShadowFerry1.enabled = contacts;
         }
         model.nodes.Beacon.enabled = warm || i < p.slot || p.outcome === 'clear';
-        animateSection(model.nodes, t, reduced, warm, s - span * i);
+        if (order[i] > 10) animateExtra(model.nodes, order[i], t, s - span * i, p, i === p.slot, contacts);
+        else animateSection(model.nodes, t, reduced, warm, s - span * i);
       }
+      drawAttack(h, p, span * p.slot, warm, reduced);
       const speed = Math.hypot(p.vx, p.v);
       const moving = speed > 0.15;
       pose(
@@ -376,7 +382,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
       h.Boats.setLocalPosition(0, 0.08 * Math.sin(seaTime * 1.65), 0);
       h.Sky.setLocalPosition(0, 0, -s);
       h.ShadowShore.enabled = contacts && !low;
-      h.Shadow.enabled = contacts && y >= 0 && !!support(p.section, x, p.s, t);
+      h.Shadow.enabled = contacts && y >= 0 && !!support(p.section, x, p.s, t, p);
       h.Shadow.setLocalPosition(x + 0.06, 0.063, -s - 0.07);
       const spread = 1 + Math.max(0, y) * 0.19;
       h.Shadow.setLocalScale(spread, 1, spread);

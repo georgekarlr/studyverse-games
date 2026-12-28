@@ -1,3 +1,4 @@
+import { heartsPerSection, flightTicks, warningTicks } from './attack.js';
 import './theme.css';
 import { guidance } from './cues.js';
 import { createLoop } from 'studyverse/sdk';
@@ -19,6 +20,8 @@ export function renderSession(ctx) {
   const sceneRoot = el('div', 'sea'),
     top = el('div', 'status'),
     progress = el('strong'),
+    hearts = el('b', 'hearts'),
+    alert = el('div', 'incoming'),
     course = el('span'),
     bar = el('div', 'track'),
     fill = el('i');
@@ -69,7 +72,9 @@ export function renderSession(ctx) {
   const loop = createLoop(frame, { profile: true, maxDt: 0.05 });
   const input = controls(root, signal, () => screen === 'run' && !blocked(), pause);
   const header = el('div', 'info');
-  header.append(course, progress);
+  header.append(course, progress, hearts);
+  hearts.setAttribute('role', 'status');
+  alert.setAttribute('role', 'status');
   top.append(header, finishBtn, pauseBtn);
   bar.append(fill);
   card.tabIndex = -1;
@@ -78,7 +83,7 @@ export function renderSession(ctx) {
   message.setAttribute('role', 'status');
   tip.setAttribute('aria-live', 'polite');
   overlay.append(card);
-  root.append(sceneRoot, bar, top, tip, count, overlay, message);
+  root.append(sceneRoot, bar, top, alert, tip, count, overlay, message);
   const live = () => screen === 'run' || screen === 'count' || screen === 'splash';
   function blocked() {
     return (
@@ -172,8 +177,30 @@ export function renderSession(ctx) {
     play('clear');
     go('question');
   }
+  function updateAttackHud() {
+    hearts.hidden = !p.slot;
+    if (p.slot && hearts.dataset.value !== String(p.hearts)) {
+      hearts.dataset.value = String(p.hearts);
+      hearts.textContent = '♥'.repeat(p.hearts) + '♡'.repeat(heartsPerSection - p.hearts);
+      hearts.setAttribute('aria-label', p.hearts + ' of ' + heartsPerSection + ' hearts');
+    }
+    const left = p.strike - p.tick;
+    const label =
+      screen !== 'run' || !p.slot
+        ? ''
+        : p.tick - p.lastDamage < 36
+          ? 'Hit! One heart lost'
+          : left > flightTicks
+            ? 'Target locked • Move or jump'
+            : left > 0
+              ? 'Dodge now!'
+              : '';
+    if (alert.textContent !== label) alert.textContent = label;
+    alert.hidden = !label;
+  }
   function updateHud() {
-    course.textContent = p.slot + 1 + ' / 5   ·   ' + names[p.section - 1];
+    updateAttackHud();
+    course.textContent = p.slot + 1 + ' / ' + p.route.order.length + '   ·   ' + names[p.section - 1];
     progress.textContent = 'Run ' + (round + 1) + '   ·   ' + p.route.speed.toFixed(2) + '×';
     fill.style.transform = 'scaleX(' + progressOf(p) + ')';
   }
@@ -197,7 +224,11 @@ export function renderSession(ctx) {
     overlay.hidden = active;
     top.hidden = !active;
     tip.hidden = screen !== 'run';
-    count.hidden = screen !== 'count';
+    const depleted = screen === 'splash' && p.outcome === 'restart';
+    count.hidden = screen !== 'count' && !depleted;
+    count.classList.toggle('depleted', depleted);
+    if (depleted) count.textContent = 'Out of hearts • Retrying';
+    else if (screen === 'count') count.textContent = String(Math.ceil(seconds / 0.75));
 
     input.zone.hidden = screen !== 'run';
     bar.hidden = !active;
@@ -239,12 +270,19 @@ export function renderSession(ctx) {
       if (failed) recovery();
       else {
         showTitle('Preparing course…');
-        hint('Clear five obstacles to unlock a question. Each dock is a checkpoint.');
+        hint('Clear eight obstacles to unlock a question. Each dock is a checkpoint.');
       }
     } else if (screen === 'question') {
       if (p.outcome === 'clear')
         card.append(
-          el('div', 'tag badge', clean ? '5 / 5   ·   Gold pennant!' : '5 / 5   ·   Course clear!'),
+          el(
+            'div',
+            'tag badge',
+            p.route.order.length +
+              ' / ' +
+              p.route.order.length +
+              (clean ? '   ·   Gold pennant!' : '   ·   Course clear!'),
+          ),
         );
       if (!form) form = studyForm(host.item, (a) => issue('submit', a));
       card.append(form);
@@ -259,7 +297,14 @@ export function renderSession(ctx) {
     } else if (screen === 'pause') {
       showTitle('Run paused');
       hint(
-        'Obstacle ' + (p.slot + 1) + ' of 5   ·   ' + names[p.section - 1] + '\n' + tips[p.section - 1],
+        'Obstacle ' +
+          (p.slot + 1) +
+          ' of ' +
+          p.route.order.length +
+          '   ·   ' +
+          names[p.section - 1] +
+          '\n' +
+          tips[p.section - 1],
       );
       add('Resume', resume, 'primary needs');
       add(
@@ -276,7 +321,7 @@ export function renderSession(ctx) {
     } else if (screen === 'settings') {
       showTitle('Run controls');
       hint(
-        'WASD or arrows to move. Space to jump. P to pause. On touch, move the stick and tap Jump. Jump from the white stripes. Falls return you to the last checkpoint. Clear all five without a hit, fall or retry for gold.',
+        'WASD or arrows to move. Space to jump. P to pause. On touch, move the stick and tap Jump. Jump from the white stripes. Falls return you to the last checkpoint. From obstacle two, move out of the red ring or jump before impact. Three drone hits restart that obstacle. Clear all eight without a hit, fall or retry for gold.',
       );
       function toggle(label, state, set) {
         const b = action(
@@ -435,7 +480,7 @@ export function renderSession(ctx) {
       } else if (screen === 'splash') {
         timings.sample(performance.now());
         seconds += r;
-        if (seconds >= 0.45) {
+        if (seconds >= (p.outcome === 'restart' ? 0.95 : 0.45)) {
           start(p.slot);
           return;
         }
@@ -449,6 +494,11 @@ export function renderSession(ctx) {
           view.clock = p.clock;
           const pressed = input.jump();
           step(p, input.readX(), input.readF(), !!pressed);
+          if (p.strike === p.tick + warningTicks) play('warn');
+          if (p.lastDamage === p.tick) {
+            clean = false;
+            play('hit');
+          }
           if (pressed && p.event === 'jump') timings.jump(pressed);
           acc -= dt;
           if (p.event) {
@@ -465,10 +515,10 @@ export function renderSession(ctx) {
             complete();
             return;
           }
-          if (p.outcome === 'fall') {
+          if (p.outcome === 'fall' || p.outcome === 'restart') {
             clean = false;
             falls++;
-            play('fall');
+            if (p.outcome === 'fall') play('fall');
             seconds = 0;
             go('splash');
             return;
@@ -483,6 +533,7 @@ export function renderSession(ctx) {
           if (state === 1 && state !== lastWind) play('warn');
           lastWind = state;
         }
+        updateAttackHud();
         const label = guidance(p);
         if (lastTip !== label) {
           tip.textContent = label;
@@ -501,7 +552,14 @@ export function renderSession(ctx) {
         pose.clock = view.clock + (p.clock - view.clock) * alpha;
         framePose = pose;
       }
-      scene.draw(framePose, r, screen === 'splash' ? seconds : -1, reduced, false, mark);
+      scene.draw(
+        framePose,
+        r,
+        screen === 'splash' && p.outcome === 'fall' ? seconds : -1,
+        reduced,
+        false,
+        mark,
+      );
       mark('render');
       timings.submitted();
     } catch {

@@ -1,3 +1,14 @@
+import { resetAttack, attackStep } from './attack.js';
+import {
+  newNames,
+  newTips,
+  resetTiles,
+  extraSupport,
+  rotateFoot,
+  startTile,
+  belt,
+  extraImpact,
+} from './expansion.js';
 import { span } from './course.js';
 import { raft, bridgeX, impact } from './challenges.js';
 import { geometry, steps } from './catalog.js';
@@ -12,6 +23,7 @@ export const names = [
   'Floodgates',
   'Switchback',
   'Surge Rafts',
+  ...newNames,
 ];
 export const tips = [
   'Run and jump from each white stripe.',
@@ -24,11 +36,12 @@ export const tips = [
   'Run under each gate as it rises.',
   'Follow the white arrows around both bends.',
   'Ride the rafts forward. Jump from each white stripe.',
+  ...newTips,
 ];
 export const dt = 1 / 60;
 export function runner(route, slot = 0) {
   const section = route.order[slot];
-  return {
+  const p = {
     route,
     slot,
     section,
@@ -54,7 +67,11 @@ export function runner(route, slot = 0) {
     land: 0,
     outcome: '',
     event: '',
+    waveHit: -1,
   };
+  resetAttack(p);
+  resetTiles(p);
+  return p;
 }
 export function hurdle(t) {
   return 17.2 + 0.5 * Math.sin(t * Math.PI);
@@ -79,9 +96,10 @@ function planted(x, s, halfWidth, start, end) {
   const ds = Math.max(0, start - s, s - end);
   return dx * dx + ds * ds <= footRadiusSquared;
 }
-export function support(n, x, s, t) {
+export function support(n, x, s, t, p = null) {
   if (planted(x, s, 3, 0, 4)) return 1;
   if (planted(x, s, 3, 20, span)) return 2;
+  if (n > 10) return extraSupport(n, x, s, footRadius, planted, p);
   if (n === 1) {
     for (let i = 0; i < steps.length; i++) {
       const a = steps[i];
@@ -128,7 +146,7 @@ function resolveDeck(p, x, s, y, t) {
       contactX = x + (p.x - x) * f,
       contactS = s + (p.s - s) * f,
       contactTime = t + (p.clock - t) * f,
-      deck = support(n, contactX, Math.min(contactS, span), contactTime);
+      deck = support(n, contactX, Math.min(contactS, span), contactTime, p);
     if (deck) {
       // Only apply the moving deck’s travel after contact.
       // Preserve forward movement unless it would lose the landing immediately.
@@ -137,15 +155,16 @@ function resolveDeck(p, x, s, y, t) {
         ds = n === 10 ? shift : 0;
       p.x += dx;
       p.s += ds;
-      if (!support(n, p.x, Math.min(p.s, span), p.clock)) {
+      if (!support(n, p.x, Math.min(p.s, span), p.clock, p)) {
         p.x = contactX + dx;
         p.s = contactS + ds;
       }
+      if (n === 17) rotateFoot(p, deck, p.clock - contactTime);
       return deck;
     }
   }
   // Also catch a toe arriving at the edge during this landing tick.
-  const surface = support(n, p.x, endS, p.clock);
+  const surface = support(n, p.x, endS, p.clock, p);
   if (y >= 0 || !surface) return surface;
   // Already below the deck. Stay outside its side in deck-local coordinates
   // even if the ferry itself moved into the runner. Gravity keeps acting.
@@ -226,6 +245,8 @@ export function step(p, ax, forward, jump) {
     p.event = 'jump';
   }
   if (p.buffer > 0) p.buffer--;
+  if (n === 17) rotateFoot(p, p.deck, p.clock - t);
+  if (n === 15) belt(p, p.clock - t);
   const carry = deckShift(n, p.deck, t, p.clock);
   p.x += (n === 3 ? carry : 0) + (p.vx + (p.stun ? p.kx : 0)) * dt;
   p.s = clamp(
@@ -237,7 +258,13 @@ export function step(p, ax, forward, jump) {
     const i = p.s >= 12 ? 1 : 0;
     if (Math.abs(p.s - 8 - 6 * i) <= 1 && wind(i, p.clock) === 2) p.x += (i ? -1 : 1) * 5.2 * dt * rate;
   }
-  if (n === 5 && p.deck === 3 && !p.launched && s < 7.5 && p.s >= 7.5 && Math.abs(p.x) <= 2.2 + footRadius) {
+  const spring =
+    n === 5 && p.deck === 3 && !p.launched
+      ? 7.5
+      : n === 20 && (p.deck === 3 || p.deck === 4)
+        ? geometry.pads[p.deck - 3]
+        : 0;
+  if (spring && s < spring && p.s >= spring && Math.abs(p.x) <= (n === 5 ? 2.2 : 2.1) + footRadius) {
     p.v = 5.4;
     p.vx = 0;
     p.vy = 10;
@@ -258,6 +285,7 @@ export function step(p, ax, forward, jump) {
     p.y = 0;
     p.vy = 0;
     p.deck = surface;
+    if (n === 18) startTile(p);
     p.coyote = 6;
     p.boost = false;
   } else {
@@ -287,9 +315,10 @@ export function step(p, ax, forward, jump) {
     p.deck = 4;
     p.event = 'hit';
   }
-  if (n >= 6 && n <= 8) {
-    const retry = impact(p);
+  if ((n >= 6 && n <= 8) || n > 10) {
+    const retry = n > 10 ? extraImpact(p) : impact(p);
     if (retry) {
+      if (n === 14) p.waveHit = Math.floor(p.clock / 4.6);
       p.recoil = retry;
       p.stun = 18;
       p.v = p.vx = p.kx = p.ks = p.buffer = 0;
@@ -301,12 +330,17 @@ export function step(p, ax, forward, jump) {
     p.outcome = 'fall';
     return;
   }
+  attackStep(p);
+  if (p.outcome) return;
   // No scene switch or controller reset at a checkpoint. The join is
   // eight metres of uninterrupted dock, including the next start platform.
   if (p.slot + 1 < p.route.order.length) {
     if (p.s >= span) {
       p.s -= span;
       p.section = p.route.order[++p.slot];
+      resetAttack(p);
+      resetTiles(p);
+      p.waveHit = -1;
       p.launched = false;
       p.hit = 0;
       if (p.deck) p.deck = 1;
