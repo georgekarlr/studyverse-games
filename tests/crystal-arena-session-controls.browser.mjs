@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const {chromium}=await import(process.env.CRYSTAL_PLAYWRIGHT||'playwright');
-const root=new URL('../study-session-games/crystal-arena-3d/',import.meta.url);
+const root=new URL('../study-session-games/crystal-arena-3d-playcanvas/',import.meta.url);
 const css=['base.css','hud.css','controls-layout.css'].map(p=>readFileSync(new URL('src/styles/'+p,root),'utf8')).join('\n');
 const source=readFileSync(new URL('src/ui/session-markup.js',root),'utf8');
 const html=JSON.parse(source.slice(source.indexOf('template.innerHTML=')+19,source.indexOf(';return template.content')));

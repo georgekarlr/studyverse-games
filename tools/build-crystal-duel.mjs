@@ -1,15 +1,15 @@
 // Run with Node from any directory. The source game is read only.
 // All vertices, normals, palette tracks and clip ranges are baked here.
 import {readFileSync,writeFileSync} from 'node:fs';
-import {OBJECTS} from '../study-session-games/crystal-arena-3d-wasm/src/rendering/asset-manifest.js';
-import {decodeObject} from '../study-session-games/crystal-arena-3d-wasm/src/rendering/composite-format.js';
+import {OBJECTS} from '../study-session-games/crystal-arena-3d-playcanvas/src/rendering/asset-manifest.js';
+import {decodeObject} from '../study-session-games/crystal-arena-3d-playcanvas/src/rendering/composite-format.js';
 const root=new URL('../study-session-games/',import.meta.url);
-const dest=new URL('crystal-boss-arena-3d-wasm/',root);
+const dest=new URL('crystal-boss-arena-3d-playcanvas/',root);
 const manifest={};
 const raw=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength);
 const header=(...values)=>raw(Uint32Array.from(values));
 function source(key){
- const d=OBJECTS[key],data=readFileSync(new URL('crystal-arena-3d-wasm/'+d.path,root));
+ const d=OBJECTS[key],data=readFileSync(new URL('crystal-arena-3d-playcanvas/'+d.path,root));
  const m=decodeObject(Uint8Array.from(data).buffer,d);
  return {...m,clips:structuredClone(m.clips),vertices:Array.from(m.vertices),indices:Array.from(m.indices)};
 }

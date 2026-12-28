@@ -1,8 +1,8 @@
 # Crystal Boss Arena 3D – PlayCanvas
 
-This edition runs the Crown Warden duel with PlayCanvas and JavaScript. It has its own title and can be installed alongside the WASM edition. The game uses the packaged models and animation clips and requires no WebAssembly module.
+This edition runs the Crown Warden duel with PlayCanvas and JavaScript. The game uses the packaged models and animation clips and requires no WebAssembly module.
 
-## Install alongside your current game
+## Install in StudyVerse Offline
 
 1. In StudyVerse Offline, open **Games → Study Session Games** and create a new local game. Leave your existing project in place.
 2. Choose **Import from GitHub**, enter [StudyVerse Games](https://github.com/georgekarlr/studyverse-games), and select **main**.

@@ -1,8 +1,8 @@
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
 import {readGlb,sourceModules,bake,packAssets} from './crystal-arena-asset-core.mjs';
-const root="standard-study-games/crystal-arena-3d/",source="c50601a68b5f0aca7097e0d9b7fd445b43eca621";
-const read=p=>execFileSync('git',['show',source+':'+root+p],{maxBuffer:32*1024*1024});
+const root="standard-study-games/crystal-arena-3d-playcanvas/",source="c50601a68b5f0aca7097e0d9b7fd445b43eca621";
+const read=p=>execFileSync('git',['show',source+':standard-study-games/crystal-arena-3d/'+p],{maxBuffer:32*1024*1024});
 const meshes={...readGlb(Uint8Array.from(read('assets/crystal-base.glb'))),...readGlb(Uint8Array.from(read('assets/crystal-detail.glb')))};
 const b=packAssets(bake(meshes,sourceModules(p=>read(p).toString('utf8'))));
 for(const [path,bytes] of Object.entries(b.files))writeFileSync(root+path,bytes);

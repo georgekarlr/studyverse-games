@@ -1,3 +1,5 @@
+> This is a design record for retired editions. For current installation and controls, see the [PlayCanvas guide](playcanvas-standard-games.md).
+
 # Standard Study Games 3D — controls, graphics and offline import
 
 The three 3D games remain standalone imports. Each retains its study contract, keyboard bindings, and underlying simulation. Parking and Cargo now use mandatory asset-first native WebGL 2; Maze retains its original renderer. All retain game-specific controls and session-local graphics settings. The 2D games are unchanged.

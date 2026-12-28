@@ -4,9 +4,9 @@ import {buildBakedJoints,buildEffectCurves} from './boss-arena-baked-authoring.m
 // Offline-only factorized clips sampled from the exact existing presentation.
 // Shared gait/cast keyframes retain their original timing; dynamic world state
 // and independent rig channels must still be blended in the renderer.
-import {ANIMATION_DATA} from '../study-session-games/boss-arena-3d/src/arena-animation-data.js';
-import {guardianPoseTarget} from '../study-session-games/boss-arena-3d/src/arena-art.js';
-import {mobilityPose} from '../study-session-games/boss-arena-3d/src/arena-mobility-visuals.js';
+import {ANIMATION_DATA} from '../study-session-games/boss-arena-3d-playcanvas/src/arena-animation-data.js';
+import {guardianPoseTarget} from '../study-session-games/boss-arena-3d-playcanvas/src/arena-art.js';
+import {mobilityPose} from '../study-session-games/boss-arena-3d-playcanvas/src/arena-mobility-visuals.js';
 const round=n=>Math.round(n*1e8)/1e8||0;
 function sampled(count,stride,fn){const values=[];for(let i=0;i<=count;i++){const v=fn(i/count);for(const n of v)values.push(round(n));}return {count,stride,values};}
 const period=(amplitude,offset=0)=>sampled(128,1,p=>[offset+amplitude*Math.sin(p*2*Math.PI)]);
