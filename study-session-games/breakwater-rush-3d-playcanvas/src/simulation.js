@@ -1,0 +1,188 @@
+import { steps } from './catalog.js';
+export const names = ['Lantern Steps', 'Signal Boom', 'Crosscurrent', 'Wind Locks', 'Beacon Leap'];
+export const tips = [
+  'Run and jump from each white stripe.',
+  'Vault the striped boom as it approaches.',
+  'Ride the ferries. Jump from their white stripes.',
+  'Wait for calm air or steer into the wind.',
+  'Run across the mint spring. Jump over the last hurdle.',
+];
+export const dt = 1 / 60;
+export function runner(section, guided = false) {
+  return {
+    section,
+    guided,
+    x: 0,
+    s: 2,
+    y: 0,
+    vx: 0,
+    v: 0,
+    vy: 0,
+    clock: 0,
+    tick: 0,
+    deck: 1,
+    coyote: 6,
+    buffer: 0,
+    arrival: 0,
+    hit: 0,
+    stun: 0,
+    kx: 0,
+    ks: 0,
+    boost: false,
+    launched: false,
+    land: 0,
+    outcome: '',
+    event: '',
+  };
+}
+export function ferry(i, t) {
+  return 1.8 * Math.sin((2 * Math.PI * (i ? 2.8 - t : t - 0.95)) / 4.8);
+}
+export function angle(t) {
+  return Math.PI - (2 * Math.PI * t) / 4.8;
+}
+export function wind(i, t) {
+  const phase = (t + 1.8 * i) % 3.6;
+  return phase < 1.8 ? 0 : phase < 2.4 ? 1 : 2;
+}
+export function support(n, x, s, t) {
+  const side = Math.abs(x);
+  if (s >= 0 && s <= 4 && side <= 3) return 1;
+  if (s >= 20 && s <= 24 && side <= 3) return 2;
+  if (s < 4 || s > 20) return 0;
+  if (n === 1) {
+    for (let i = 0; i < steps.length; i++) {
+      const a = steps[i];
+      if (s >= a[1] && s <= a[2] && Math.abs(x - a[0]) <= 2.2) return 3 + i;
+    }
+  } else if (n === 2) return side <= 2.2 ? 3 : 0;
+  else if (n === 3) {
+    for (let i = 0; i < 2; i++)
+      if (s >= 6 + i * 7 && s <= 11 + i * 7 && Math.abs(x - ferry(i, t)) <= 1.6) return 3 + i;
+  } else if (n === 4) return side <= 1.8 ? 3 : 0;
+  else if (n === 5) return s <= 8.4 && side <= 2.2 ? 3 : s >= 12.4 && side <= 2.5 ? 4 : 0;
+  return 0;
+}
+export function clamp(x, lo, hi) {
+  return Math.max(lo, Math.min(hi, x));
+}
+function spar(p, oldX, oldS, oldY, oldTime) {
+  // Swept capsule against a moving line segment. Four substeps cover the fastest tip.
+  for (let i = 1; i <= 4; i++) {
+    const f = i * 0.25,
+      theta = angle(oldTime + (p.clock - oldTime) * f),
+      cx = Math.cos(theta),
+      cs = Math.sin(theta);
+    const x = oldX + (p.x - oldX) * f + 3.4,
+      s = oldS + (p.s - oldS) * f - 12,
+      y = Math.max(0, oldY + (p.y - oldY) * f + 0.32 - 0.48);
+    const r = clamp(x * cx + s * cs, 0, 6.4);
+    if ((x - r * cx) ** 2 + (s - r * cs) ** 2 + y * y < 0.46 ** 2) {
+      if (p.hit <= 0) {
+        p.event = 'hit';
+        p.stun = 12;
+        p.kx = 3 * cs;
+        p.ks = -3 * cx;
+      }
+      p.hit = 24;
+      return;
+    }
+  }
+  if (p.hit > 0) p.hit--;
+}
+export function step(p, ax, forward, jump) {
+  if (p.outcome) return;
+  const n = p.section,
+    x = p.x,
+    s = p.s,
+    y = p.y,
+    t = p.clock,
+    rate = p.guided ? 0.6 : 1;
+  p.event = '';
+  p.clock = ++p.tick * dt * rate;
+  if (p.land > 0) p.land--;
+  if (p.deck >= 3 && n === 3) p.x += ferry(p.deck - 3, p.clock) - ferry(p.deck - 3, t);
+  const scale = 5.4 / Math.max(1, Math.hypot(ax, forward));
+  if (jump) p.buffer = 7;
+  if (p.stun > 0) {
+    p.stun--;
+    p.buffer = 0;
+  } else if (!p.boost) {
+    const a = (p.deck ? (ax || forward ? 36 : 45) : 12) * dt;
+    if (p.deck || ax || forward) {
+      p.vx += clamp(ax * scale - p.vx, -a, a);
+      p.v += clamp(forward * scale - p.v, -a, a);
+      const speed = Math.hypot(p.vx, p.v);
+      if (speed > 5.4) {
+        p.vx *= 5.4 / speed;
+        p.v *= 5.4 / speed;
+      }
+    }
+  } else p.vx += clamp(2 * ax - p.vx, -0.12, 0.12);
+  if (p.buffer > 0 && p.coyote > 0 && !p.stun) {
+    p.vy = 7.4;
+    p.coyote = 0;
+    p.buffer = 0;
+    p.deck = 0;
+    p.event = 'jump';
+  }
+  if (p.buffer > 0) p.buffer--;
+  p.x += (p.vx + (p.stun ? p.kx : 0)) * dt;
+  p.s = clamp(p.s + (p.v + (p.stun ? p.ks : 0)) * dt, 0.4, 23.6);
+  if (n === 4) {
+    const i = p.s >= 12 ? 1 : 0;
+    if (Math.abs(p.s - 8 - 6 * i) <= 1 && wind(i, p.clock) === 2) p.x += (i ? -1 : 1) * 3.8 * dt * rate;
+  }
+  if (n === 5 && p.deck === 3 && !p.launched && s < 7.5 && p.s >= 7.5 && Math.abs(p.x) <= 2.2) {
+    p.v = 5.4;
+    p.vx = 0;
+    p.vy = 10;
+    p.boost = true;
+    p.launched = true;
+    p.deck = 0;
+    p.coyote = 0;
+    p.event = 'launch';
+  }
+  p.y += p.vy * dt - 10 * dt * dt;
+  p.vy -= 20 * dt;
+  const surface = support(n, p.x, p.s, p.clock);
+  if (y >= 0 && p.y <= 1e-8 && p.vy <= 0 && surface) {
+    if (!p.deck) {
+      p.land = 9;
+      p.event = 'land';
+    }
+    p.y = 0;
+    p.vy = 0;
+    p.deck = surface;
+    p.coyote = 6;
+    p.boost = false;
+  } else {
+    if (p.deck) p.coyote = 6;
+    else if (p.coyote > 0) p.coyote--;
+    p.deck = 0;
+    // Leave a ledge without immediately sinking during jump grace.
+    if (p.coyote && y === 0) {
+      p.y = 0;
+      p.vy = 0;
+    }
+  }
+  if (n === 2) spar(p, x, s, y, t);
+  if (n === 5 && s < 16.755 && p.s >= 16.755 && p.y < 0.55 && Math.abs(p.x) <= 2.5) {
+    p.s = 15;
+    p.y = 0;
+    p.v = p.vx = p.vy = p.kx = p.ks = p.buffer = 0;
+    p.stun = 18;
+    p.deck = 4;
+    p.event = 'hit';
+  }
+  if (p.y <= -1.6) {
+    p.outcome = 'fall';
+    return;
+  }
+  p.arrival = p.deck === 2 && p.s >= 20.35 ? p.arrival + 1 : 0;
+  if (p.arrival >= 6) {
+    p.s = 22;
+    p.x = 0;
+    p.outcome = 'clear';
+  }
+}
