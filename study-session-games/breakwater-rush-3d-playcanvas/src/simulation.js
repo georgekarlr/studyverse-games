@@ -1,3 +1,4 @@
+import { span } from './course.js';
 import { steps } from './catalog.js';
 export const names = ['Lantern Steps', 'Signal Boom', 'Crosscurrent', 'Wind Locks', 'Beacon Leap'];
 export const tips = [
@@ -5,11 +6,14 @@ export const tips = [
   'Vault the striped boom as it approaches.',
   'Ride the ferries. Jump from their white stripes.',
   'Wait for calm air or steer into the wind.',
-  'Run across the mint spring. Jump over the last hurdle.',
+  'Run across the mint spring. Jump the sliding hurdle.',
 ];
 export const dt = 1 / 60;
-export function runner(section, guided = false) {
+export function runner(route, guided = false, slot = 0) {
+  const section = route.order[slot];
   return {
+    route,
+    slot,
     section,
     guided,
     x: 0,
@@ -18,7 +22,7 @@ export function runner(section, guided = false) {
     vx: 0,
     v: 0,
     vy: 0,
-    clock: 0,
+    clock: route.phase,
     tick: 0,
     deck: 1,
     coyote: 6,
@@ -34,6 +38,9 @@ export function runner(section, guided = false) {
     outcome: '',
     event: '',
   };
+}
+export function hurdle(t) {
+  return 17.2 + 0.5 * Math.sin(t * Math.PI);
 }
 export function ferry(i, t) {
   return 1.8 * Math.sin((2 * Math.PI * (i ? 2.8 - t : t - 0.95)) / 4.8);
@@ -82,7 +89,8 @@ function spar(p, oldX, oldS, oldY, oldTime) {
         p.event = 'hit';
         p.stun = 12;
         p.kx = 3 * cs;
-        p.ks = -3 * cx;
+        p.ks = -8 * cx;
+        p.v = 0;
       }
       p.hit = 24;
       return;
@@ -97,9 +105,9 @@ export function step(p, ax, forward, jump) {
     s = p.s,
     y = p.y,
     t = p.clock,
-    rate = p.guided ? 0.6 : 1;
+    rate = p.route.speed * (p.guided ? 0.6 : 1);
   p.event = '';
-  p.clock = ++p.tick * dt * rate;
+  p.clock = p.route.phase + ++p.tick * dt * rate;
   if (p.land > 0) p.land--;
   if (p.deck >= 3 && n === 3) p.x += ferry(p.deck - 3, p.clock) - ferry(p.deck - 3, t);
   const scale = 5.4 / Math.max(1, Math.hypot(ax, forward));
@@ -128,10 +136,14 @@ export function step(p, ax, forward, jump) {
   }
   if (p.buffer > 0) p.buffer--;
   p.x += (p.vx + (p.stun ? p.kx : 0)) * dt;
-  p.s = clamp(p.s + (p.v + (p.stun ? p.ks : 0)) * dt, 0.4, 23.6);
+  p.s = clamp(
+    p.s + (p.v + (p.stun ? p.ks : 0)) * dt,
+    p.slot ? 0 : 0.4,
+    p.slot + 1 < p.route.order.length ? span + 0.2 : span - 0.4,
+  );
   if (n === 4) {
     const i = p.s >= 12 ? 1 : 0;
-    if (Math.abs(p.s - 8 - 6 * i) <= 1 && wind(i, p.clock) === 2) p.x += (i ? -1 : 1) * 3.8 * dt * rate;
+    if (Math.abs(p.s - 8 - 6 * i) <= 1 && wind(i, p.clock) === 2) p.x += (i ? -1 : 1) * 5.2 * dt * rate;
   }
   if (n === 5 && p.deck === 3 && !p.launched && s < 7.5 && p.s >= 7.5 && Math.abs(p.x) <= 2.2) {
     p.v = 5.4;
@@ -145,7 +157,7 @@ export function step(p, ax, forward, jump) {
   }
   p.y += p.vy * dt - 10 * dt * dt;
   p.vy -= 20 * dt;
-  const surface = support(n, p.x, p.s, p.clock);
+  const surface = support(n, p.x, Math.min(p.s, span), p.clock);
   if (y >= 0 && p.y <= 1e-8 && p.vy <= 0 && surface) {
     if (!p.deck) {
       p.land = 9;
@@ -167,7 +179,13 @@ export function step(p, ax, forward, jump) {
     }
   }
   if (n === 2) spar(p, x, s, y, t);
-  if (n === 5 && s < 16.755 && p.s >= 16.755 && p.y < 0.55 && Math.abs(p.x) <= 2.5) {
+  if (
+    n === 5 &&
+    s < hurdle(t) - 0.445 &&
+    p.s >= hurdle(p.clock) - 0.445 &&
+    p.y < 0.55 &&
+    Math.abs(p.x) <= 2.5
+  ) {
     p.s = 15;
     p.y = 0;
     p.v = p.vx = p.vy = p.kx = p.ks = p.buffer = 0;
@@ -179,10 +197,22 @@ export function step(p, ax, forward, jump) {
     p.outcome = 'fall';
     return;
   }
-  p.arrival = p.deck === 2 && p.s >= 20.35 ? p.arrival + 1 : 0;
+  // No scene switch or controller reset at a checkpoint. The join is
+  // eight metres of uninterrupted dock, including the next start platform.
+  if (p.slot + 1 < p.route.order.length) {
+    if (p.s >= span) {
+      p.s -= span;
+      p.section = p.route.order[++p.slot];
+      p.launched = false;
+      p.hit = 0;
+      if (p.deck) p.deck = 1;
+      p.event = 'checkpoint';
+    }
+    return;
+  }
+  p.arrival = p.deck === 2 && p.s >= 20.6 ? p.arrival + 1 : 0;
   if (p.arrival >= 6) {
-    p.s = 22;
-    p.x = 0;
+    p.s = Math.max(21, p.s);
     p.outcome = 'clear';
   }
 }

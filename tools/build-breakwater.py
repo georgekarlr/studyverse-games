@@ -115,7 +115,7 @@ class Model:
             bounds[mesh['name']]=[pos['min'],pos['max']]
         section=int(key[-1]) if key.startswith('section') else 0
         assert key not in catalog
-        catalog[key]=dict(path='assets/'+key+'.glb',revision=1,section=section,
+        catalog[key]=dict(path='assets/'+key+'.glb',revision=1 if key=='courier' else 2,section=section,
             tier={'harbor':'full','harbor-lite':'low'}.get(key,'shared'),
             fallback='harbor-lite' if key=='harbor' else None,
             dependencies=['courier'] if section else [],required=not key.startswith('harbor'),
@@ -188,39 +188,39 @@ def harbor(detail):
     b,c=a.block,a.drum
     rng=Random(893)
     a.part('Water')
-    b(0,-1.72,-26,260,.24,185,'0babc4')
+    b(0,-1.72,-62,260,.24,245,'0babc4')
     a.part('Ripple')
-    for _ in range(180 if detail else 70):
-        b(rng.uniform(-29,29),-1.585,rng.uniform(-45,6),rng.uniform(.22,2),.01,.058,
+    for _ in range(415 if detail else 150):
+        b(rng.uniform(-29,29),-1.585,rng.uniform(-151,6),rng.uniform(.22,2),.01,.058,
           rng.choice(['48d9df','a1f6ed','179cbd']))
     a.part('Coast')
     for side in [-1,1]:
-        for j in range(11):
+        for j in range(25):
             x,z=side*rng.uniform(20,35),6-j*6
             c(x,.15,z,rng.uniform(4,8),rng.uniform(3,9),'37869a',7,2.5)
             c(x,2,z,3.7,3.8,'4bb48e',7,1.1)
             if detail:
                 c(x,4.6,z,.64,3.6,'0e8077',6,.03)
-        for k in range(9):
+        for k in range(30):
             x,z=side*rng.uniform(7,11),2-k*4
             c(x,-1.45,z,.38,.65,coral,8,.23)
             c(x,-1.18,z,.26,.13,white,8)
             c(x,-1.00,z,.12,.26,gold,8)
         for k in range(6):
-            x,z=side*rng.uniform(7,50),-47-rng.uniform(0,12)
+            x,z=side*rng.uniform(7,50),-145-rng.uniform(0,12)
             c(x,2,z,12,rng.uniform(7,18),'68b7bc',7,.22)
-    for j in range(14):
-        x,y,z=rng.uniform(-60,60),rng.uniform(7,21),rng.uniform(-65,-35)
+    for j in range(28):
+        x,y,z=rng.uniform(-60,60),rng.uniform(7,21),rng.uniform(-165,-45)
         b(x,y,z,12,1.3,4,'e5ffff')
         b(x+1,y+1,z,5,1.6,3,'ffffff')
     # Harbor beacon and two distant sails.
-    c(-6,-.8,-38,6,4,'477685',9,4.6)
+    c(-6,-.8,-134,6,4,'477685',9,4.6)
     for i in range(5):
-        c(-6,2+i*1.7,-38,1.96-i*.16,1.7,[white,coral][i%2],14,1.8-i*.16)
-    c(-6,9.86,-38,1.72,.37,ink,14)
-    c(-6,10.7,-38,1,1.4,'ffde6c',14)
-    c(-6,11.85,-38,1.55,1.1,coral,14,.06)
-    for x,z in [(10,-23),(-14,-12)]:
+        c(-6,2+i*1.7,-134,1.96-i*.16,1.7,[white,coral][i%2],14,1.8-i*.16)
+    c(-6,9.86,-134,1.72,.37,ink,14)
+    c(-6,10.7,-134,1,1.4,'ffde6c',14)
+    c(-6,11.85,-134,1.55,1.1,coral,14,.06)
+    for x,z in [(10,-23),(-14,-12),(-9,-54),(13,-69),(-10,-95),(10,-119)]:
         b(x,-1.28,z,3,.62,1.1,navy)
         b(x,.98,z,.10,4.1,.10,wood)
         a.face(white,(x+.06,-.78,z),(x+1.65,-.78,z),(x+.06,3,z))
@@ -266,6 +266,7 @@ def section(n):
         for j in [0,1,2]:
             c(sign*2.85,.12,-j*1.58-.3,.137,.88,navy)
             c(sign*2.85,.59,-j*1.58-.3,.145,.13,white)
+    a.part('Finish')
     b(0,3.59,-21,5.65,.44,.32,navy)
     for i in range(22):
         b((i-10.5)*.25,3.6,-20.82,.25,.25,.05,white if i%2 else ink)
@@ -329,7 +330,9 @@ def section(n):
             a.face(blue,(x-.22,.055,-7.76),(x+.22,.055,-7.76),(x,.055,-8.21))
         for side in (-1,1):
             b(side*2.43,1.8,-17.2,.12,3.6,.12,navy)
-        b(0,3.6,-17.2,5,.13,.14,gold)
+        for side in (-1,1):
+            b(side*2.43,3.6,-17.2,.35,.15,.35,gold)
+        a.part('Hurdle')
         b(0,.275,-17.2,5,.55,.25,coral)
         for i in range(-4,5):
             b(i*.54,.28,-17.2,.19,.56,.26,white)

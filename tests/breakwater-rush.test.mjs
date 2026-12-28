@@ -9,12 +9,13 @@ import {
   ferry,
   wind,
 } from '../study-session-games/breakwater-rush-3d-playcanvas/src/simulation.js';
-import {
-  sectionFor,
-  createBridge,
-  key,
-} from '../study-session-games/breakwater-rush-3d-playcanvas/src/session.js';
+import { createBridge, key } from '../study-session-games/breakwater-rush-3d-playcanvas/src/session.js';
 import { assets } from '../study-session-games/breakwater-rush-3d-playcanvas/src/catalog.js';
+import {
+  routeFor,
+  distance,
+  progressOf,
+} from '../study-session-games/breakwater-rush-3d-playcanvas/src/course.js';
 const base = new URL('../study-session-games/breakwater-rush-3d-playcanvas/', import.meta.url);
 
 test('all assets are local GLBs, with named nodes and one animated rig', () => {
@@ -67,37 +68,131 @@ test('all assets are local GLBs, with named nodes and one animated rig', () => {
     }
   }
 });
-const commands = [[15, 72, 132, 180], [100], [16, 94, 172], [], [152]];
-function trace(section, hz = 60, guided = false) {
-  const player = runner(section, guided);
-  let credit = 0;
-  for (let i = 0; i < 8 * hz && !player.outcome; i++) {
-    credit += 60;
-    while (credit >= hz) {
-      step(player, 0, 1, commands[section - 1].includes(player.tick));
-      credit -= hz;
+
+// Look for a clear window by waiting at each safe dock. Never change the runner
+// during a replay. Only the same stick, jump and idle inputs as a player are used.
+const marks = [[], [2.99, 8.12, 13.52, 17.84], [10], [3.08, 10.1, 17.1], [], [15.32]];
+function pilot(p) {
+  const result = [];
+  for (let slot = 0; slot < p.route.order.length; slot++) {
+    const marksHere = marks[p.section];
+    let found = false;
+    for (let wait = 0; wait <= 420; wait += 3) {
+      const q = { ...p },
+        actions = [];
+      for (let i = 0; i < wait; i++) {
+        step(q, 0, 0, false);
+        actions.push(0);
+      }
+      let m = 0,
+        hit = false;
+      for (let i = 0; i < 330 && q.slot === slot && !q.outcome; i++) {
+        const jump = q.s >= marksHere[m] && !!q.deck;
+        if (jump) m++;
+        const steer =
+          q.s >= 20 && q.deck === 2 && Math.abs(q.x + q.vx * 0.075) > 0.06
+            ? -Math.sign(q.x + q.vx * 0.075)
+            : 0;
+        step(q, steer, 1, jump);
+        actions.push(steer > 0 ? 3 : steer < 0 ? 4 : jump ? 2 : 1);
+        if (q.event === 'hit') {
+          hit = true;
+          break;
+        }
+      }
+      if (!hit && (q.outcome === 'clear' || q.slot > slot)) {
+        Object.assign(p, q);
+        result.push(...actions);
+        found = true;
+        break;
+      }
+    }
+    if (!found) throw Error(JSON.stringify([p.section, p.slot, p.s, p.x, p.clock, p.route, p.guided]));
+  }
+  return result;
+}
+function solo(section) {
+  return runner({ order: [section], speed: 1, phase: 0 });
+}
+test('every order has a timed route at normal and guided speeds', () => {
+  const seen = new Set();
+  for (let i = 0; i < 120; i++) {
+    const route = routeFor(i);
+    assert.deepEqual([...route.order].sort(), [1, 2, 3, 4, 5]);
+    assert.notEqual(route.order[0], routeFor(i + 1).order[0]);
+    assert.ok(route.speed >= 1.25 && route.speed <= 1.45);
+    seen.add(route.order.join());
+    for (const guided of [false, true]) {
+      const p = runner(route, guided);
+      pilot(p);
+      assert.equal(p.slot, 4);
+      assert.equal(p.outcome, 'clear');
+      assert.equal(progressOf(p), 1);
     }
   }
-  return player;
-}
-for (let n = 1; n <= 5; n++)
-  test('section ' + n + ' has a repeatable clear path across display cadences', () => {
-    const ref = trace(n);
-    assert.equal(ref.outcome, 'clear');
-    for (const rate of [30, 60, 90, 120]) assert.deepEqual(trace(n, rate), ref);
-    assert.equal(trace(n, 60, true).outcome, 'clear');
-  });
+  assert.equal(seen.size, 120);
+});
+test('one uninterrupted course reaches four checkpoints before the only finish', () => {
+  const route = routeFor(2, 13);
+  const reference = runner(route);
+  const actions = pilot(reference);
+  for (const hz of [30, 60, 90, 120]) {
+    const p = runner(route);
+    let credit = 0,
+      checkpoints = 0;
+    while (p.tick < actions.length) {
+      credit += 60;
+      while (credit >= hz && p.tick < actions.length) {
+        const a = actions[p.tick],
+          before = distance(p);
+        assert.equal(p.outcome, '');
+        step(p, a === 3 ? 1 : a === 4 ? -1 : 0, a ? 1 : 0, a === 2);
+        if (p.event === 'checkpoint') {
+          checkpoints++;
+          assert.equal(p.slot, checkpoints);
+          assert.ok(Math.abs(distance(p) - before) < 0.1);
+          assert.ok(p.v > 0);
+          assert.equal(p.section, route.order[checkpoints]);
+          const retry = runner(p.route, true, p.slot);
+          assert.equal(retry.section, p.section);
+          assert.equal(retry.slot, p.slot);
+          assert.equal(retry.s, 2);
+          assert.equal(retry.route, p.route);
+        }
+        credit -= hz;
+      }
+    }
+    assert.equal(checkpoints, 4);
+    assert.deepEqual(p, reference);
+  }
+});
+test('the sliding hurdle and the finish bar are independent meshes', () => {
+  assert.ok(assets.section5.nodes.includes('Hurdle'));
+  for (let i = 1; i <= 5; i++) assert.ok(assets['section' + i].nodes.includes('Finish'));
+});
+test('guidance slows the hazard clock and leaves the jump arc unchanged', () => {
+  const route = routeFor(0);
+  const a = runner(route),
+    b = runner(route, true);
+  for (let i = 0; i < 32; i++) {
+    step(a, 0, 1, i === 15);
+    step(b, 0, 1, i === 15);
+    assert.equal(a.s, b.s);
+    assert.equal(a.y, b.y);
+    assert.ok(Math.abs(a.clock * 0.6 - b.clock) < 1e-8);
+  }
+});
 test('a splash freezes the simulation and retry starts on a dry dock', () => {
-  const p = runner(1);
+  const p = solo(1);
   for (let i = 0; i < 100; i++) step(p, 0, 1, false);
   assert.equal(p.outcome, 'fall');
   const tick = p.tick;
   step(p, 0, 1, true);
   assert.equal(p.tick, tick);
-  assert.equal(runner(1).s, 2);
+  assert.equal(solo(1).s, 2);
 });
 test('idle ferry support follows the deck until jump, with no mid-air carry', () => {
-  const p = Object.assign(runner(3), { s: 8, x: ferry(0, 0), deck: 3 });
+  const p = Object.assign(solo(3), { s: 8, x: ferry(0, 0), deck: 3 });
   for (let i = 0; i < 288; i++) {
     step(p, 0, 0, false);
     assert.ok(Math.abs(p.x - ferry(0, p.clock)) < 1e-6);
@@ -109,7 +204,7 @@ test('idle ferry support follows the deck until jump, with no mid-air carry', ()
   assert.equal(support(3, 0, 12, 0), 0);
 });
 test('spar does not repeatedly strike during overlap and wind signals precede bursts', () => {
-  const p = runner(2);
+  const p = solo(2);
   let hits = 0;
   for (let i = 0; i < 190; i++) {
     step(p, 0, 1, false);
@@ -122,7 +217,7 @@ test('spar does not repeatedly strike during overlap and wind signals precede bu
   );
 });
 test('spring launches once and a missed hurdle is recoverable on the apron', () => {
-  const p = runner(5);
+  const p = solo(5);
   let count = 0;
   while (!p.stun && p.tick < 300) {
     step(p, 0, 1, false);
@@ -133,22 +228,6 @@ test('spring launches once and a missed hurdle is recoverable on the apron', () 
   while (p.stun) step(p, 0, 0, false);
   for (let i = 0; i < 120; i++) step(p, 0, 1, i === 5);
   assert.equal(p.outcome, 'clear');
-});
-test('the offer schedule handles short, partial and repeated blocks', () => {
-  for (let n = 1; n <= 100; n++) {
-    const offers = [];
-    for (let i = 1; i <= n; i++) {
-      const id = sectionFor(i, n, 1);
-      if (id) offers.push([i, id]);
-      assert.equal(sectionFor(i, n, 2), 0);
-    }
-    assert.equal(offers.length, Math.floor(n / 10) * 5 + Math.min(5, n % 10));
-    if (n === 12)
-      assert.deepEqual(
-        offers.map((x) => x[0]),
-        [1, 3, 5, 7, 9, 11, 12],
-      );
-  }
 });
 test('rejected, duplicate, stale and delayed requests do not move the queue twice', () => {
   let state = { index: 0, revision: 0, answer: null, encounter: { pass: 1, canAdvance: false } },

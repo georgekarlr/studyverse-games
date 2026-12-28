@@ -14,6 +14,7 @@ export function createSound() {
           ['launch', 640, 0.26],
           ['hit', 90, 0.18],
           ['fall', 0, 0.35],
+          ['checkpoint', 710, 0.15],
           ['clear', 880, 0.25],
           ['warn', 260, 0.12],
         ]) {

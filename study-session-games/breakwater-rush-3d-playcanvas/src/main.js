@@ -1,7 +1,8 @@
 import './theme.css';
 import { guidance } from './cues.js';
 import { createLoop } from 'studyverse/sdk';
-import { accepted, createBridge, key, sectionFor } from './session.js';
+import { routeFor, progressOf } from './course.js';
+import { accepted, createBridge, key } from './session.js';
 import { runner, step, dt, names, tips, wind, clamp } from './simulation.js';
 import { createScene } from './scene.js';
 import { el, button, studyForm } from './study.js';
@@ -42,22 +43,19 @@ export function renderSession(ctx) {
     back = 'welcome',
     form,
     restored = false,
-    savedOffer = 0,
-    offer = 0,
+    round = 0,
     falls = 0,
-    cleared = 0,
     gold = 0,
-    skipped = 0,
     clean = true;
   let guided = false,
     left = false,
     quiet = true,
     reduced = matchMedia('(prefers-reduced-motion: reduce)').matches,
     light = false;
-  let p = runner(1),
+  const seed = Math.floor(Math.random() * 120);
+  let p = runner(routeFor(round, seed)),
     scene = null,
-    ready = 0,
-    wanted = 1,
+    ready = false,
     sceneLife,
     busy = false,
     failed = false,
@@ -138,28 +136,19 @@ export function renderSession(ctx) {
       return;
     }
     const changed = !prev || key(s) !== key(prev);
-    if (changed) {
-      restored = !prev && s.answeredCount > 0;
-      form = null;
-      offer = 0;
-      savedOffer = 0;
-      falls = 0;
-      clean = true;
-    }
     if (accepted(s) && (changed || !accepted(prev))) {
-      // A restored accepted answer is settled. Only a live acceptance earns a new break.
-      savedOffer = prev && !changed ? sectionFor(s.answeredCount, s.total, s.encounter.pass) : 0;
-      if (s.encounter.limitReached && !s.encounter.eligible) savedOffer = 0;
-      offer = savedOffer;
-      if (offer) {
-        p = runner(offer, guided);
-        prepare(offer);
-      }
       go('feedback');
       return;
     }
     if (changed) {
-      go(!prev && s.answeredCount === 0 ? 'welcome' : 'question');
+      restored = !prev && s.answeredCount > 0;
+      form = null;
+      falls = 0;
+      clean = true;
+      round = prev ? round + 1 : s.answeredCount;
+      p = runner(routeFor(round, seed), guided);
+      if (!prev || !ready || pausedHost) go('welcome');
+      else start(guided, 0);
       return;
     }
     if (pausedHost && live()) pause();
@@ -172,7 +161,7 @@ export function renderSession(ctx) {
     go('pause');
   }
   function resume() {
-    if (ready !== offer || blocked()) return;
+    if (!ready || blocked()) return;
     if (beforeResume === 'splash') {
       go('splash');
       return;
@@ -180,25 +169,28 @@ export function renderSession(ctx) {
     seconds = 0.85;
     go('count');
   }
-  function start(assist) {
-    if (!offer || ready !== offer || blocked()) return;
+  function start(assist, slot) {
+    if (!ready || blocked()) return;
     guided = assist;
-    p = runner(offer, guided);
-    seconds = 2.25;
+    if (assist) clean = false;
+    p = runner(p.route, guided, slot);
+    seconds = slot || falls ? 0.75 : 1.5;
     lastWind = 0;
     lastTip = '';
+    lastProgress = -1;
     go('count');
+    if (pausedHost || document.hidden) pause();
   }
-  function settle(boat) {
-    if (!offer) return;
-    if (boat) skipped++;
-    else {
-      cleared++;
-      if (clean && !guided) gold++;
-      play('clear');
-    }
-    offer = 0;
-    go(boat ? 'rescued' : 'arrived');
+  function complete() {
+    if (clean && !guided) gold++;
+    play('clear');
+    go('question');
+  }
+  function updateHud() {
+    course.textContent = p.slot + 1 + ' / 5   ·   ' + names[p.section - 1];
+    progress.textContent =
+      'Run ' + (round + 1) + (p.guided ? '   ·   Guided' : '   ·   ' + p.route.speed.toFixed(2) + '×');
+    fill.style.transform = 'scaleX(' + progressOf(p) + ')';
   }
   function openSettings() {
     back = screen;
@@ -226,15 +218,13 @@ export function renderSession(ctx) {
     bar.hidden = !active;
     finishBtn.hidden = !e.eligible;
     const info = 'Item ' + (host.index + 1) + ' / ' + host.total + '   ·   Pass ' + e.pass;
-    course.textContent = String(p.section).padStart(2, '0') + '   /   ' + names[p.section - 1];
-    progress.textContent = info + (p.guided ? '   ·   Guided' : '');
+    updateHud();
     if (active) {
       if (screen === 'run') {
         tip.textContent = tips[p.section - 1];
         lastTip = '';
       }
       root.focus({ preventScroll: true });
-      fill.style.transform = 'scaleX(' + clamp((p.s - 2) / 20, 0, 1) + ')';
       return;
     }
     card.replaceChildren();
@@ -243,7 +233,8 @@ export function renderSession(ctx) {
       'card' + (screen === 'welcome' ? ' welcome' : '') + (screen === 'question' ? ' form' : '');
     const tag = el('div', 'tag', screen === 'welcome' ? 'STUDYVERSE   /   HARBOR SERIES' : info);
     card.append(tag);
-    if (restored) hint('Back on the dock. StudyVerse restored your session. Course awards have reset.');
+    if (restored && screen === 'welcome')
+      hint('StudyVerse restored your session. Start a new course for this item.');
     const actions = el('div', 'actions');
     function add(label, fn, style = '') {
       actions.append(action(label, fn, style));
@@ -251,35 +242,41 @@ export function renderSession(ctx) {
     function finish() {
       if (e.eligible) add('Finish & Review', () => issue('finish'), 'finish');
     }
-    function options() {
-      add('Take rescue boat', () => settle(true));
-      finish();
+    function rescue() {
+      if (!failed) return;
+      hint('Graphics unavailable. The rescue boat opens this question without a course award.');
+      add('Take rescue boat', () => go('question'));
+      add('Reload course', () => prepare());
     }
     function hint(text) {
       card.append(el('p', 'copy', text));
     }
     function next() {
       if (e.eligible) finish();
-      else if (e.canAdvance) add('Next question', () => issue('next'), 'primary');
+      else if (e.canAdvance) add('Next run →', () => issue('next'), 'primary');
       else hint('Use Finish & Review in the StudyVerse menu.');
-    }
-    function runButtons() {
-      const option = guided || falls >= 2;
-      add(option ? 'Guided run' : falls ? 'Retry' : 'Run section', () => start(option), 'primary needs');
-      add(option ? (falls ? 'Retry' : 'Run section') : 'Guided run', () => start(!option), 'needs');
-      options();
     }
     if (screen === 'welcome') {
       const heading = el('h1', '', 'Breakwater');
       heading.append(el('span', '', 'Rush 3D'));
       card.append(heading);
-      hint('Light the harbor. Answer a question, then leap across the water.');
+      hint('Clear five obstacles to unlock one question. Each dock saves your progress.');
       const route = el('div', 'route');
-      for (let i = 1; i <= 5; i++) route.append(el('span', '', String(i)));
+      for (const id of p.route.order) route.append(el('span', '', names[id - 1].split(' ')[0]));
       card.append(route);
-      add('Study   →', () => go('question'), 'primary');
+      add('Start run', () => start(false, 0), 'primary needs');
+      add('Guided run', () => start(true, 0), 'needs');
+      rescue();
       add('Controls', openSettings);
     } else if (screen === 'question') {
+      if (p.outcome === 'clear')
+        card.append(
+          el(
+            'div',
+            'tag badge',
+            clean && !guided ? '5 / 5   ·   Gold pennant!' : '5 / 5   ·   Course clear!',
+          ),
+        );
       if (!form) form = studyForm(host.item, (a) => issue('submit', a));
       card.append(form);
     } else if (screen === 'feedback') {
@@ -288,53 +285,37 @@ export function renderSession(ctx) {
       if (f.feedback) hint(f.feedback);
       if (f.correctAnswerDisplay && !f.isCompletionOnly) hint('Answer   ' + f.correctAnswerDisplay);
       if (f.explanation) hint(f.explanation);
-      if (offer) {
-        card.append(el('div', 'tag section', names[offer - 1]));
-        hint(tips[offer - 1]);
-        runButtons();
-      } else next();
-    } else if (screen === 'fall') {
-      showTitle('Splashdown!');
-      hint(tips[offer - 1] + ' Your answer is safe.');
-      if (falls >= 2) hint('Guided run slows the hazards and shows your landing.');
-      runButtons();
-    } else if (screen === 'arrived' || screen === 'rescued') {
-      showTitle(
-        screen === 'rescued'
-          ? 'Back on the dock'
-          : clean && !guided
-            ? 'Gold pennant!'
-            : 'Section clear!',
-      );
-      hint(
-        names[savedOffer - 1] +
-          '   ·   ' +
-          cleared +
-          ' cleared   ·   ' +
-          gold +
-          ' gold   ·   ' +
-          skipped +
-          ' rescued',
-      );
+      if (e.eligible && gold) hint('Gold pennants earned   ·   ' + gold);
       next();
     } else if (screen === 'pause') {
       showTitle('Run paused');
-      hint(tips[offer - 1]);
+      hint(
+        'Obstacle ' + (p.slot + 1) + ' of 5   ·   ' + names[p.section - 1] + '\n' + tips[p.section - 1],
+      );
       add('Resume', resume, 'primary needs');
       add(
-        'Retry section',
+        'Retry checkpoint',
         () => {
           clean = false;
-          start(guided);
+          start(guided, p.slot);
+        },
+        'needs',
+      );
+      add(
+        guided ? 'Retry at full speed' : 'Guided retry',
+        () => {
+          clean = false;
+          start(!guided, p.slot);
         },
         'needs',
       );
       add('Controls', openSettings);
-      options();
+      rescue();
+      finish();
     } else if (screen === 'settings') {
       showTitle('Run controls');
       hint(
-        'WASD or arrows to move. Space to jump. P to pause. On touch, move the stick and tap Jump. Follow the white stripes. The rescue boat skips a run without affecting your answers.',
+        'WASD or arrows to move. Space to jump. P to pause. On touch, move the stick and tap Jump. Jump from the white stripes. Falls return you to the last checkpoint. Guided runs slow hazards to 60% and show your landing. Clear all five without a hit, retry or assist for gold.',
       );
       function toggle(label, state, set) {
         const b = action(
@@ -400,18 +381,16 @@ export function renderSession(ctx) {
     const locked = blocked();
     card.inert = !!locked;
     top.inert = !!locked;
-    for (const b of card.querySelectorAll('.needs')) b.disabled = ready !== offer;
+    for (const b of card.querySelectorAll('.needs')) b.disabled = !ready;
     message.textContent =
       warning ||
       (bridge.busy()
         ? 'Waiting for StudyVerse…'
-        : failed && offer
-          ? 'Course unavailable. Continue studying or take the rescue boat.'
-          : offer && ready !== offer
-            ? 'Preparing course…'
-            : '');
+        : !ready && !failed && (screen === 'welcome' || screen === 'pause')
+          ? 'Preparing course…'
+          : '');
     message.hidden = !message.textContent;
-    if (locked || !live() || !scene || ready !== offer) {
+    if (locked || !live() || !scene || !ready) {
       loop.stop();
       timings.resetClock();
       input.reset();
@@ -434,25 +413,26 @@ export function renderSession(ctx) {
   }
   function unavailable() {
     if (closed) return;
-    ready = 0;
+    ready = false;
     busy = false;
     failed = true;
-    if (live()) pause();
     sceneLife?.abort();
     scene = null;
+    if (live()) pause();
+    else if (screen === 'welcome' || screen === 'pause') render();
     sync();
   }
   function lost() {
     if (closed) return;
     unavailable();
-    if (recoveries++ < 1) prepare(wanted);
+    if (recoveries++ < 1) prepare();
   }
-  async function prepare(id) {
-    wanted = id;
-    if (busy || ready === id || closed) return;
-    ready = 0;
+  async function prepare() {
+    if (busy || ready || closed) return;
     busy = true;
     failed = false;
+    if (screen === 'welcome' || screen === 'pause') render();
+    sync();
     if (!scene) {
       sceneLife = new AbortController();
       const canvas = el('canvas');
@@ -466,16 +446,9 @@ export function renderSession(ctx) {
         scene = created;
         scene.scale(light ? 0.7 : 1);
       }
-      while (!token.aborted) {
-        const section = wanted;
-        await scene.prepare(section);
-        if (token.aborted) return;
-        if (section === wanted) {
-          ready = section;
-          break;
-        }
-      }
+      await scene.prepare(p);
       if (token.aborted) return;
+      ready = true;
       busy = false;
       invalidate();
       sync();
@@ -503,9 +476,7 @@ export function renderSession(ctx) {
         timings.sample(performance.now());
         seconds += r;
         if (seconds >= 0.45) {
-          p = runner(offer, guided);
-          go('fall');
-          invalidate();
+          start(guided, p.slot);
           return;
         }
       } else {
@@ -523,10 +494,15 @@ export function renderSession(ctx) {
           if (p.event) {
             play(p.event);
             if (p.event === 'hit') clean = false;
+            if (p.event === 'checkpoint') {
+              view.s = p.s;
+              lastWind = 0;
+              updateHud();
+            }
           }
           if (p.outcome === 'clear') {
             scene.draw(p, 0);
-            settle(false);
+            complete();
             return;
           }
           if (p.outcome === 'fall') {
@@ -540,7 +516,7 @@ export function renderSession(ctx) {
         }
         if (p.tick !== lastProgress && p.tick % 3 === 0) {
           lastProgress = p.tick;
-          fill.style.transform = 'scaleX(' + clamp((p.s - 2) / 20, 0, 1) + ')';
+          fill.style.transform = 'scaleX(' + progressOf(p) + ')';
         }
         if (p.section === 4) {
           const state = wind(p.s >= 12 ? 1 : 0, p.clock);
@@ -604,7 +580,7 @@ export function renderSession(ctx) {
   );
   const unsubscribe = ctx.subscribe(bridge.receive);
   if (!host) bridge.receive(ctx.getState());
-  prepare(wanted);
+  prepare();
   function dispose() {
     if (closed) return;
     closed = true;

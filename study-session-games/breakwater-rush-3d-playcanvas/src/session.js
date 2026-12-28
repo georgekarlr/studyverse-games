@@ -1,12 +1,4 @@
-// Only the host can move the study cursor. A run consumes a local offer.
-export function sectionFor(count, total, pass) {
-  if (pass !== 1 || count < 1 || count > total) return 0;
-  const start = Math.floor((count - 1) / 10) * 10,
-    len = Math.min(total - start, 10),
-    size = Math.min(len, 5);
-  for (let j = 0; j < size; j++) if (start + 1 + Math.floor((j * len) / size) === count) return j + 1;
-  return 0;
-}
+// Only StudyVerse can advance the study cursor.
 export function key(s) {
   return s.encounter.pass + '-' + s.index;
 }

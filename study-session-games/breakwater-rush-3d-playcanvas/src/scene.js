@@ -16,7 +16,8 @@ import {
   reportGraphicsDiagnostic,
 } from 'studyverse/sdk';
 import { assets } from './catalog.js';
-import { angle, clamp, ferry, wind, support, runner } from './simulation.js';
+import { span, distance, courseSize } from './course.js';
+import { angle, ferry, wind, support, hurdle } from './simulation.js';
 
 // All source art is bundled. The container handler reads contents without an HTTP loader.
 async function model(app, id, signal) {
@@ -120,7 +121,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     off,
     shared,
     actor,
-    course,
+    sections = [],
     pose,
     size,
     quality = 1,
@@ -128,7 +129,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     contacts = true,
     closed = false;
   let camX = 0,
-    current = 0,
+    layout = null,
     dirty = true,
     activeDraw = false;
   const lost = () => {
@@ -140,7 +141,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     device.off('devicelost', lost);
     observer?.dispose();
     off?.();
-    course?.dispose();
+    for (const section of sections) section.dispose();
     actor?.dispose();
     shared?.dispose();
     releaseDevice(app);
@@ -212,14 +213,8 @@ export async function createScene(canvas, signal, onLost, invalidate) {
       );
       dirty = false;
     }
-    function draw(p, dt, splash = -1, reduced = false, warm = false, mark = null) {
-      if (closed || !course || device.contextLost) return;
-      if (dirty) resize();
-      const x = p.x,
-        y = p.y,
-        s = p.s,
-        t = p.clock,
-        n = course.nodes;
+    function animateSection(n, t, reduced, warm) {
+      if (n.Hurdle) n.Hurdle.setLocalPosition(0, 0, 17.2 - hurdle(t));
       if (n.Spar) {
         n.Spar.setLocalPosition(-3.4, 0.48, -12);
         n.Spar.setLocalEulerAngles(0, (angle(t) * 180) / Math.PI, 0);
@@ -247,7 +242,32 @@ export async function createScene(canvas, signal, onLost, invalidate) {
           arrow.setLocalEulerAngles(0, ferry(i, t + 0.01) > ferry(i, t) ? 0 : 180, 0);
         }
       }
-      if (n.Beacon) n.Beacon.enabled = warm || p.outcome === 'clear';
+    }
+    function draw(p, dt, splash = -1, reduced = false, warm = false, mark = null) {
+      if (closed || sections.length !== courseSize || device.contextLost) return;
+      if (dirty) resize();
+      const x = p.x,
+        y = p.y,
+        s = distance(p),
+        t = p.clock,
+        order = p.route.order;
+      if (layout !== p.route) {
+        layout = p.route;
+        for (let i = 0; i < order.length; i++) {
+          const model = sections[order[i] - 1];
+          model.root.setPosition(0, 0, -span * i);
+          model.nodes.Finish.enabled = i === order.length - 1;
+        }
+      }
+      for (let i = 0; i < order.length; i++) {
+        const model = sections[order[i] - 1];
+        // Keep the previous apron in view while the camera crosses the seam.
+        const visible = warm || i >= p.slot || (i === p.slot - 1 && p.s < 9);
+        if (model.root.enabled !== visible) model.root.enabled = visible;
+        if (!visible) continue;
+        model.nodes.Beacon.enabled = warm || i < p.slot || p.outcome === 'clear';
+        animateSection(model.nodes, t, reduced, warm);
+      }
       const moving = Math.abs(p.vx) + Math.abs(p.v) > 0.15;
       pose(
         splash >= 0
@@ -269,7 +289,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
       else if (!p.tick) actor.root.setEulerAngles(0, 0, 0);
       if (mark) mark('animation');
       h.Ripple.setLocalPosition(reduced ? 0 : Math.sin(t * 1.8) * 0.52, 0, 0);
-      h.Shadow.enabled = contacts && y >= 0 && !!support(p.section, x, s, t);
+      h.Shadow.enabled = contacts && y >= 0 && !!support(p.section, x, p.s, t);
       h.Shadow.setLocalPosition(x, 0.063, -s);
       h.Guide.enabled = warm || (p.guided && y > 0);
       if (h.Guide.enabled) {
@@ -301,19 +321,19 @@ export async function createScene(canvas, signal, onLost, invalidate) {
         back = portrait ? 7.7 : 5.8;
       camX += (x - camX) * (dt > 0 ? 1 - Math.exp(-dt * 9) : 1);
       const lift = Math.max(0, y) * 0.25;
-      camera.setPosition(camX, (portrait ? 4.1 : 3.45) + lift, back - s);
+      camera.setPosition(camX, (portrait ? 4.4 : 3.8) + lift, back - s);
       camera.lookAt(camX * 0.62, 0.64 + lift, -s - 3.5);
       app.update(dt);
       app.render();
     }
-    async function prepare(id) {
-      if (closed || current === id) return;
-      const next = await model(app, 'section' + id, signal);
-      if (closed) return;
-      course?.dispose();
-      course = next;
-      current = id;
-      const p = runner(id);
+    async function prepare(p) {
+      // One resident set, composed at the dock. No asset reads during a race.
+      for (let id = 1; id <= courseSize; id++) {
+        if (closed) return;
+        const part = await model(app, 'section' + id, signal);
+        if (closed) return;
+        sections.push(part);
+      }
       draw(p, 0.016, 0.19, false, true);
       const warmed = prewarmShaders(app, app.scene);
       // The SDK waits for postrender when game-mode shader prewarming is on.

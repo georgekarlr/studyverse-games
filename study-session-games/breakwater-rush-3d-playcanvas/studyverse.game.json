@@ -2,7 +2,7 @@
   "game_type": "study_session",
   "name": "Breakwater Rush 3D",
   "bundle_name": null,
-  "description": "Run a harbor obstacle course between study questions.",
+  "description": "Clear five connected harbor obstacles to unlock each study question.",
   "framework": "vanilla",
   "entry_file": "src/main.js",
   "supported_types": [

@@ -45,15 +45,15 @@ export const assets = {
   },
   "harbor": {
     "path": "assets/harbor.glb",
-    "revision": 1,
+    "revision": 2,
     "section": 0,
     "tier": "full",
     "fallback": "harbor-lite",
     "dependencies": [],
     "required": false,
     "material": "Harbor",
-    "bytes": 231808,
-    "bufferBytes": 227184,
+    "bytes": 538944,
+    "bufferBytes": 534312,
     "nodes": [
       "Water",
       "Ripple",
@@ -73,36 +73,36 @@ export const assets = {
         [
           -130.0,
           -1.840000033378601,
-          -118.5
+          -184.5
         ],
         [
           130.0,
           -1.600000023841858,
-          66.5
+          60.5
         ]
       ],
       "Ripple": [
         [
-          -28.959020614624023,
+          -29.510522842407227,
           -1.590000033378601,
-          -44.68730545043945
+          -150.14913940429688
         ],
         [
-          29.095321655273438,
+          29.366737365722656,
           -1.5800000429153442,
-          6.006674289703369
+          5.96027135848999
         ]
       ],
       "Coast": [
         [
-          -60.543087005615234,
-          -6.449199676513672,
-          -68.05204010009766
+          -62.91763687133789,
+          -6.605688571929932,
+          -168.0260009765625
         ],
         [
-          57.01171112060547,
-          22.761489868164062,
-          10.89316463470459
+          55.072425842285156,
+          22.37151336669922,
+          12.14979362487793
         ]
       ],
       "Shadow": [
@@ -158,15 +158,15 @@ export const assets = {
   },
   "harbor-lite": {
     "path": "assets/harbor-lite.glb",
-    "revision": 1,
+    "revision": 2,
     "section": 0,
     "tier": "low",
     "fallback": null,
     "dependencies": [],
     "required": false,
     "material": "Harbor",
-    "bytes": 166332,
-    "bufferBytes": 161712,
+    "bytes": 383300,
+    "bufferBytes": 378672,
     "nodes": [
       "Water",
       "Ripple",
@@ -186,36 +186,36 @@ export const assets = {
         [
           -130.0,
           -1.840000033378601,
-          -118.5
+          -184.5
         ],
         [
           130.0,
           -1.600000023841858,
-          66.5
+          60.5
         ]
       ],
       "Ripple": [
         [
           -28.829870223999023,
           -1.590000033378601,
-          -44.46547317504883
+          -149.97711181640625
         ],
         [
           29.095321655273438,
           -1.5800000429153442,
-          5.749089241027832
+          5.96027135848999
         ]
       ],
       "Coast": [
         [
-          -64.0606918334961,
-          -6.010100841522217,
-          -70.00365447998047
+          -61.61076354980469,
+          -5.758821487426758,
+          -168.1761474609375
         ],
         [
-          62.33522033691406,
-          22.652681350708008,
-          11.464692115783691
+          63.400970458984375,
+          22.761489868164062,
+          11.055741310119629
         ]
       ],
       "Shadow": [
@@ -271,7 +271,7 @@ export const assets = {
   },
   "section1": {
     "path": "assets/section1.glb",
-    "revision": 1,
+    "revision": 2,
     "section": 1,
     "tier": "shared",
     "fallback": null,
@@ -280,10 +280,11 @@ export const assets = {
     ],
     "required": true,
     "material": "Harbor",
-    "bytes": 74908,
+    "bytes": 75528,
     "bufferBytes": 73364,
     "nodes": [
       "Course",
+      "Finish",
       "Beacon"
     ],
     "localPivot": [
@@ -300,8 +301,20 @@ export const assets = {
         ],
         [
           3.0174999237060547,
-          3.809999942779541,
+          3.440000057220459,
           0.017500000074505806
+        ]
+      ],
+      "Finish": [
+        [
+          -2.825000047683716,
+          3.369999885559082,
+          -21.15999984741211
+        ],
+        [
+          2.825000047683716,
+          3.809999942779541,
+          -20.795000076293945
         ]
       ],
       "Beacon": [
@@ -321,7 +334,7 @@ export const assets = {
   },
   "section2": {
     "path": "assets/section2.glb",
-    "revision": 1,
+    "revision": 2,
     "section": 2,
     "tier": "shared",
     "fallback": null,
@@ -330,10 +343,11 @@ export const assets = {
     ],
     "required": true,
     "material": "Harbor",
-    "bytes": 77708,
+    "bytes": 78332,
     "bufferBytes": 75564,
     "nodes": [
       "Course",
+      "Finish",
       "Beacon",
       "Spar"
     ],
@@ -351,8 +365,20 @@ export const assets = {
         ],
         [
           3.0174999237060547,
-          3.809999942779541,
+          3.440000057220459,
           0.017500000074505806
+        ]
+      ],
+      "Finish": [
+        [
+          -2.825000047683716,
+          3.369999885559082,
+          -21.15999984741211
+        ],
+        [
+          2.825000047683716,
+          3.809999942779541,
+          -20.795000076293945
         ]
       ],
       "Beacon": [
@@ -384,7 +410,7 @@ export const assets = {
   },
   "section3": {
     "path": "assets/section3.glb",
-    "revision": 1,
+    "revision": 2,
     "section": 3,
     "tier": "shared",
     "fallback": null,
@@ -393,10 +419,11 @@ export const assets = {
     ],
     "required": true,
     "material": "Harbor",
-    "bytes": 76048,
+    "bytes": 76676,
     "bufferBytes": 72032,
     "nodes": [
       "Course",
+      "Finish",
       "Beacon",
       "Ferry0",
       "Arrow0",
@@ -417,8 +444,20 @@ export const assets = {
         ],
         [
           3.5,
-          3.809999942779541,
+          3.440000057220459,
           0.017500000074505806
+        ]
+      ],
+      "Finish": [
+        [
+          -2.825000047683716,
+          3.369999885559082,
+          -21.15999984741211
+        ],
+        [
+          2.825000047683716,
+          3.809999942779541,
+          -20.795000076293945
         ]
       ],
       "Beacon": [
@@ -486,7 +525,7 @@ export const assets = {
   },
   "section4": {
     "path": "assets/section4.glb",
-    "revision": 1,
+    "revision": 2,
     "section": 4,
     "tier": "shared",
     "fallback": null,
@@ -495,10 +534,11 @@ export const assets = {
     ],
     "required": true,
     "material": "Harbor",
-    "bytes": 78624,
+    "bytes": 79248,
     "bufferBytes": 74580,
     "nodes": [
       "Course",
+      "Finish",
       "Beacon",
       "Wind0",
       "Flag0",
@@ -519,8 +559,20 @@ export const assets = {
         ],
         [
           3.0174999237060547,
-          3.809999942779541,
+          3.440000057220459,
           0.017500000074505806
+        ]
+      ],
+      "Finish": [
+        [
+          -2.825000047683716,
+          3.369999885559082,
+          -21.15999984741211
+        ],
+        [
+          2.825000047683716,
+          3.809999942779541,
+          -20.795000076293945
         ]
       ],
       "Beacon": [
@@ -588,7 +640,7 @@ export const assets = {
   },
   "section5": {
     "path": "assets/section5.glb",
-    "revision": 1,
+    "revision": 2,
     "section": 5,
     "tier": "shared",
     "fallback": null,
@@ -597,11 +649,13 @@ export const assets = {
     ],
     "required": true,
     "material": "Harbor",
-    "bytes": 70652,
-    "bufferBytes": 69108,
+    "bytes": 72308,
+    "bufferBytes": 69564,
     "nodes": [
       "Course",
-      "Beacon"
+      "Finish",
+      "Beacon",
+      "Hurdle"
     ],
     "localPivot": [
       0,
@@ -617,8 +671,20 @@ export const assets = {
         ],
         [
           3.0174999237060547,
-          3.809999942779541,
+          3.674999952316284,
           0.017500000074505806
+        ]
+      ],
+      "Finish": [
+        [
+          -2.825000047683716,
+          3.369999885559082,
+          -21.15999984741211
+        ],
+        [
+          2.825000047683716,
+          3.809999942779541,
+          -20.795000076293945
         ]
       ],
       "Beacon": [
@@ -631,6 +697,18 @@ export const assets = {
           3.049999952316284,
           4.670000076293945,
           -20.559999465942383
+        ]
+      ],
+      "Hurdle": [
+        [
+          -2.5,
+          0.0,
+          -17.329999923706055
+        ],
+        [
+          2.5,
+          0.5600000023841858,
+          -17.06999969482422
         ]
       ]
     },

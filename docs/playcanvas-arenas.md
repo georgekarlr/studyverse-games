@@ -21,7 +21,7 @@ Install each edition as a separate local game. Existing installations keep their
 
 ## How to play
 
-**Breakwater Rush 3D** — Jump across the harbor after answering questions. Take the rescue boat to skip a run. See the [installation, course and controls guide](breakwater-rush-3d.md).
+**Breakwater Rush 3D** — Clear five obstacles in one run to unlock a question. After feedback, start the next shuffled course. See the [installation, course and controls guide](breakwater-rush-3d.md).
 
 **Boss Arena** — Move with the stick, WASD or arrows. Use Attack, Space or F to strike. Watch the guardian's warnings, dodge its attacks and answer questions to progress. The camera menu offers Crystal follow, classic follow and other views. Use **Display → Frame stability by action** to inspect slow frames around skills, blink and summons.
 

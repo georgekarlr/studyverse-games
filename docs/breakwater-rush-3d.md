@@ -1,27 +1,24 @@
 # Breakwater Rush 3D
 
-Answer study questions between short runs across a harbor. Reach the striped finish gate on foot or take the rescue boat. Both routes keep your submitted answers and lead back to study.
+Cross five obstacles in a row to unlock a study question. Answer it and choose **Next run** to race a different route.
 
-![The courier jumping from the first white stripe toward the landing diamonds on Lantern Steps](breakwater-rush-3d.png)
+![The courier at the first of five obstacles with the rest of the course visible ahead](breakwater-rush-3d.png)
 
 ## Install in StudyVerse Offline
 
 1. While connected, open **Games → Study Session Games**. Create a separate local project and select **Import from GitHub**.
-2. Enter [georgekarlr/studyverse-games](https://github.com/georgekarlr/studyverse-games). During review, choose `feature/breakwater-rush-3d`. Once merged, choose `main`.
+2. Enter [georgekarlr/studyverse-games](https://github.com/georgekarlr/studyverse-games). Choose `main`. For an existing copy, use **Pull from GitHub**, check the source and model changes together and save the module.
 3. Import the entire [Breakwater Rush 3D folder](../study-session-games/breakwater-rush-3d-playcanvas), including its assets. Allow StudyVerse to prepare PlayCanvas and the local models.
-4. Run **Live Test** with at least five items to try the full course. Save and install the game. For offline use, verify that it opens after disconnecting.
+4. Run **Live Test** with two or more items to see the route change. Save and install the game. For offline use, verify that it opens after disconnecting.
 5. When configuring study, select **Breakwater Rush 3D**, **Completion** or **Mastery**, and **Check After Answering**.
 
-## Study at the dock
+## Run first, then answer
 
-Select **Study**. For a flashcard, choose **Reveal** and then **Reviewed**. Choose one or several options for choice questions. Type your short answer or fill each blank. For matching, choose a different partner for each row. For ordering, use the up and down arrows. Open the StudyVerse session menu for referenced images.
-
-Select **Submit answer** and read the feedback. StudyVerse controls the grade, review details and when you can finish. You can take a run even after a missed answer. During the first pass, each group of ten items offers runs after items 1, 3, 5, 7 and 9. Shorter groups spread up to five runs over the available items. Later Mastery passes go directly through study.
-
-- **Run section** starts a countdown. Choose **Go now** to skip the countdown.
-- **Guided run** slows obstacle motion and shows an estimated landing marker. After two falls this becomes the first choice.
-- **Take rescue boat** skips the section, even while it loads. Choose **Next question** on the dock.
-- **Finish & Review** is available as soon as StudyVerse allows it. You can finish during an offered run.
+1. Select **Start run** for the full-speed course or **Guided run** for the same route with hazards moving at 60% of the current speed and a predicted landing marker. The runner has the same jump arc in both modes. Select **Go now** to skip the countdown.
+2. Cross all five obstacles without stopping at a menu. The counter identifies the current obstacle. The yellow bar tracks your progress to the single checkered gate. If you fall, you automatically return to the start of your current obstacle with a short countdown.
+3. Finish the course to open one question. Select **Submit answer** and read StudyVerse’s feedback. For flashcards, use **Reveal** and then **Reviewed**. For matching, choose a different partner for each row. Use the up and down arrows to order items. Open the StudyVerse menu for referenced images.
+4. Choose **Next run** to start another five-obstacle course. You get a different order and timing, including on later Mastery attempts. The normal hazard clock cycles from 1.25× up to 1.45× in steps of 0.05×. Your running speed stays constant.
+5. Select **Finish & Review** when StudyVerse confirms that you are eligible. A completed final answer needs no extra run.
 
 ## Cross the harbor
 
@@ -33,21 +30,21 @@ Move with **WASD**, the **arrow keys** or the on-screen stick. Hold forward and 
 | Signal Boom | Watch the striped arm sweep across the deck. Jump as it approaches. |
 | Crosscurrent | Let each ferry carry you sideways. Line up with the next deck before jumping. |
 | Wind Locks | Watch the flags and text cues. Wait for calm air or steer against the gust. The second vent blows the other way. |
-| Beacon Leap | Run straight over the mint spring pad. It launches you automatically. Land, then jump the last striped hurdle. |
+| Beacon Leap | Run straight over the mint spring pad. It launches you automatically. Land, then jump the sliding striped hurdle. |
 
-A clean first run without assistance earns a gold pennant. After a splash, **Retry** restarts the section. Your course awards have no effect on grades. They last for the current game only. If StudyVerse restores a session, you return to the dock with the answers it retained.
+Clear all five in normal mode without getting hit, falling or retrying to earn a gold pennant. Your course awards have no effect on grades. They last for the current game only. If StudyVerse restores a session, you return to the dock with the answers it retained.
 
 ## Controls and recovery
 
-Press **P** or choose **Pause** to resume, retry, change controls or take the boat. Open **Controls** to swap the stick and jump button with **Left-handed**, reduce motion, enable sound cues or lower the 3D resolution. Use the StudyVerse menu for session controls and graphics presets. A local pause stops the runner. StudyVerse owns any study timer.
+Press **P** or select **Pause**. Choose **Resume** to continue in place, **Retry checkpoint** to restart the current obstacle, or **Guided retry** to turn on assistance. Use **Retry at full speed** to return to normal mode. Open **Controls** to swap the stick and jump button with **Left-handed**, reduce motion, enable sound cues or lower the 3D resolution. Use the StudyVerse menu for session controls and graphics presets. A local pause stops the runner. StudyVerse owns any study timer.
 
-If graphics are interrupted, wait for the course to reload and choose **Resume**. If it remains unavailable, use **Take rescue boat** and continue studying. Check graphics acceleration before trying another run.
+If graphics are interrupted, wait for the course to reload and choose **Resume**. If graphics remain unavailable, **Reload course** tries again. Only during a graphics failure, **Take rescue boat** opens the current question without a course award. Check graphics acceleration before trying another run.
 
 ## For maintainers
 
-The installable folder contains prebuilt local GLBs. The courier has seven clips. Each section has its own mesh set. A shared harbor has full and light versions. The renderer keeps the courier and scenery resident, swaps course assets at the dock and rehearses effects before a run. The fixed 60 Hz movement step is independent of the display rate. The StudyVerse SDK controls adaptive resolution and frame scheduling. The simulation stops on study screens.
+The installable folder contains prebuilt local GLBs. The courier has seven clips. Each section has its own mesh set. A shared harbor has full and light versions. The renderer loads all five obstacle models before play and repositions them between questions. It rehearses effects before play and hides completed sections behind the camera. Each course draws from 120 possible orders. The fixed 60 Hz movement step is independent of the display rate. The StudyVerse SDK controls adaptive resolution and frame scheduling. The simulation stops on study screens.
 
 - From the repository root, run `node --test tests/breakwater-rush.test.mjs` with Node 22.7+ to check model metadata, routes, hazard contact, ferry carry, retries and the study bridge.
 - To edit the original art, use [the offline builder](../tools/build-breakwater.py) with Python 3 and NumPy. Run `python tools/build-breakwater.py` from the repository root. Review the generated catalog and GLBs together, rerun tests and validate the import in StudyVerse.
 - After a run, open **Controls** to inspect the renderer, average FPS, frame interval percentiles, worst interval and frames over 50 ms. The rolling report holds up to 8,192 frame intervals and 256 immediate jumps. Jump timing ends at render submission. It excludes jumps buffered until a later tick and cannot measure when the pixels become visible.
-- Before release, repeat a 60-second route three times per device and backend. Include a cold launch, first jump, splash, at least 30 immediate jumps and a 15-minute sustained run. Compare the first and last three minutes. Check 20 course swaps, retries and mount/dispose cycles for resource growth. Test offline launch, graphics loss, recovery, one installed result and a Live Test without history. Keep device results separate from simulation replay results.
+- Before release, repeat a 60-second route three times per device and backend. Include a cold launch, first jump, splash, at least 30 immediate jumps and a 15-minute sustained run. Compare the first and last three minutes. Check 20 course changes, retries and mount/dispose cycles for resource growth. Test offline launch, graphics loss, recovery, one installed result and a Live Test without history. Keep device results separate from simulation replay results.
