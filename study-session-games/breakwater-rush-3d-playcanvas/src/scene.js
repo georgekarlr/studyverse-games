@@ -410,8 +410,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
       const lift = Math.max(0, y) * 0.25 - cushion;
       camera.setPosition(camX, (portrait ? 4.4 : 3.8) + lift, back - s);
       camera.lookAt(camX * 0.62, 0.64 + lift, -s - 3.5);
-      app.update(dt);
-      app.render();
+      if (!warm) app.render();
     }
     async function prepare(p) {
       // One resident set, composed at the dock. No asset reads during a race.
@@ -423,14 +422,15 @@ export async function createScene(canvas, signal, onLost, invalidate) {
         sections.push(part);
       }
       draw(p, 0.016, 0.19, false, true);
-      const warmed = prewarmShaders(app, app.scene);
-      // The SDK waits for postrender when game-mode shader prewarming is on.
-      draw(p, 0.016, 0.15, false, true);
-      await warmed;
+      // The engine drives compilation and updates. Gameplay subscribes to
+      // this same clock only after loading, with explicit draws while active.
+      app.start();
+      await prewarmShaders(app, app.scene);
       if (closed) return;
       draw(p, 0.016);
     }
     return {
+      app,
       draw,
       prepare,
       dispose,

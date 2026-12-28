@@ -400,7 +400,7 @@ export function renderSession(ctx) {
       timings.resetClock();
       input.reset();
       acc = 0;
-    } else loop.start();
+    } else loop.start(scene.app);
   }
   function invalidate() {
     if (closed || dirty) return;
