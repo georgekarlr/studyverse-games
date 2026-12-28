@@ -1,12 +1,29 @@
 import { span } from './course.js';
-import { steps } from './catalog.js';
-export const names = ['Lantern Steps', 'Signal Boom', 'Crosscurrent', 'Wind Locks', 'Beacon Leap'];
+import { raft, bridgeX, impact } from './challenges.js';
+import { geometry, steps } from './catalog.js';
+export const names = [
+  'Lantern Steps',
+  'Signal Boom',
+  'Crosscurrent',
+  'Wind Locks',
+  'Beacon Leap',
+  'Bell Swing',
+  'Barrel Run',
+  'Floodgates',
+  'Switchback',
+  'Surge Rafts',
+];
 export const tips = [
   'Run and jump from each white stripe.',
   'Vault the striped boom as it approaches.',
   'Ride the ferries. Jump from their white stripes.',
   'Wait for calm air or steer into the wind.',
   'Run across the mint spring. Jump the sliding hurdle.',
+  'Run past each buoy as it swings away.',
+  'Jump both rolling drums from the white stripes.',
+  'Run under each gate as it rises.',
+  'Follow the white arrows around both bends.',
+  'Ride the rafts forward. Jump from each white stripe.',
 ];
 export const dt = 1 / 60;
 export function runner(route, slot = 0) {
@@ -29,6 +46,7 @@ export function runner(route, slot = 0) {
     arrival: 0,
     hit: 0,
     stun: 0,
+    recoil: 0,
     kx: 0,
     ks: 0,
     boost: false,
@@ -84,12 +102,20 @@ export function support(n, x, s, t) {
   else if (n === 5) {
     if (planted(x, s, 2.2, 4, 8.4)) return 3;
     if (planted(x, s, 2.5, 12.4, 20)) return 4;
+  } else if (n === 6 || n === 8) return planted(x, s, 2.3, 4, 20) ? 3 : 0;
+  else if (n === 7) return planted(x, s, 2.2, 4, 20) ? 3 : 0;
+  else if (n === 9) return planted(x - bridgeX(s), s, geometry.bridgeWidth / 2, 4, 20) ? 3 : 0;
+  else if (n === 10) {
+    for (let i = 0; i < 2; i++) {
+      if (planted(x, s - raft(i, t), 2, -2.5, 2.5)) return 3 + i;
+    }
   }
   return 0;
 }
 function deckShift(n, deck, from, to) {
-  if (n !== 3 || deck < 3) return 0;
-  return ferry(deck - 3, to) - ferry(deck - 3, from);
+  if (deck < 3) return 0;
+  const path = n === 3 ? ferry : n === 10 ? raft : null;
+  return path ? path(deck - 3, to) - path(deck - 3, from) : 0;
 }
 function resolveDeck(p, x, s, y, t) {
   if (p.y > 1e-8 || p.vy > 0) return 0;
@@ -104,13 +130,16 @@ function resolveDeck(p, x, s, y, t) {
       contactTime = t + (p.clock - t) * f,
       deck = support(n, contactX, Math.min(contactS, span), contactTime);
     if (deck) {
-      // Only the part of the tick after contact belongs to this ferry.
+      // Only apply the moving deck’s travel after contact.
       // Preserve forward movement unless it would lose the landing immediately.
       const shift = deckShift(n, deck, contactTime, p.clock);
-      p.x += shift;
-      if (!support(n, p.x, endS, p.clock)) {
-        p.x = contactX + shift;
-        p.s = contactS;
+      const dx = n === 3 ? shift : 0,
+        ds = n === 10 ? shift : 0;
+      p.x += dx;
+      p.s += ds;
+      if (!support(n, p.x, Math.min(p.s, span), p.clock)) {
+        p.x = contactX + dx;
+        p.s = contactS + ds;
       }
       return deck;
     }
@@ -120,8 +149,9 @@ function resolveDeck(p, x, s, y, t) {
   if (y >= 0 || !surface) return surface;
   // Already below the deck. Stay outside its side in deck-local coordinates
   // even if the ferry itself moved into the runner. Gravity keeps acting.
-  p.x = x + deckShift(n, surface, t, p.clock);
-  p.s = s;
+  const shift = deckShift(n, surface, t, p.clock);
+  p.x = x + (n === 3 ? shift : 0);
+  p.s = s + (n === 10 ? shift : 0);
   p.vx = p.v = 0;
   return 0;
 }
@@ -169,8 +199,8 @@ export function step(p, ax, forward, jump) {
   if (p.stun > 0) {
     // Ease back to the runway during recovery. Consume a decreasing share of
     // the remaining distance, ending exactly on the retry line.
-    if (n === 5) p.s += ((15 - p.s) * 2) / (p.stun + 1);
-    p.stun--;
+    if (p.recoil) p.s += ((p.recoil - p.s) * 2) / (p.stun + 1);
+    if (!--p.stun) p.recoil = 0;
     p.buffer = 0;
   } else if (p.deck && p.land && !ax && !forward) {
     // Plant the feet on release during landing. Holding forward still runs
@@ -196,9 +226,10 @@ export function step(p, ax, forward, jump) {
     p.event = 'jump';
   }
   if (p.buffer > 0) p.buffer--;
-  p.x += deckShift(n, p.deck, t, p.clock) + (p.vx + (p.stun ? p.kx : 0)) * dt;
+  const carry = deckShift(n, p.deck, t, p.clock);
+  p.x += (n === 3 ? carry : 0) + (p.vx + (p.stun ? p.kx : 0)) * dt;
   p.s = clamp(
-    p.s + (p.v + (p.stun ? p.ks : 0)) * dt,
+    p.s + (n === 10 ? carry : 0) + (p.v + (p.stun ? p.ks : 0)) * dt,
     p.slot ? 0 : 0.4,
     p.slot + 1 < p.route.order.length ? span + 0.2 : span - 0.4,
   );
@@ -252,8 +283,19 @@ export function step(p, ax, forward, jump) {
     p.y = 0;
     p.v = p.vx = p.vy = p.kx = p.ks = p.buffer = 0;
     p.stun = 18;
+    p.recoil = 15;
     p.deck = 4;
     p.event = 'hit';
+  }
+  if (n >= 6 && n <= 8) {
+    const retry = impact(p);
+    if (retry) {
+      p.recoil = retry;
+      p.stun = 18;
+      p.v = p.vx = p.kx = p.ks = p.buffer = 0;
+      p.vy = Math.min(0, p.vy);
+      p.event = 'hit';
+    }
   }
   if (p.y <= -1.6) {
     p.outcome = 'fall';

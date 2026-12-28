@@ -189,7 +189,7 @@ class Model:
         for mesh in d['meshes']:
             pos=d['accessors'][mesh['primitives'][0]['attributes']['POSITION']]
             bounds[mesh['name']]=[pos['min'],pos['max']]
-        section=int(key[-1]) if key.startswith('section') else 0
+        section=int(key[len("section"):]) if key.startswith('section') else 0
         assert key not in catalog
         catalog[key]=dict(path='assets/'+key+'.glb',revision=3,section=section,
             tier={'harbor':'full','harbor-lite':'low'}.get(key,'shared'),
@@ -421,13 +421,131 @@ def deck(a,x,z,w,d,take=None,edge=sea):
     v=z+d*.29
     a.face(mint,(x-.22,.017,v),(x,.017,v+.23),(x+.22,.017,v),(x,.017,v-.23))
 
+# Shared dimensions are exported with the models so hazard positions, hit
+# tests and jump stripes agree in the game and in the offline replays.
+geometry = dict(arches=[8,16], pivot=4.6, cable=3.55, buoy=.82,
+                barrels=[8.5,15.5], radius=.37, jumpLead=2,
+                bends=[[4,0],[8,2],[16,-2],[20,0]], bridgeWidth=2.8,
+                rafts=[8.5,15.5], raftLead=.75)
+
+def arch(a,z,h,color):
+    b,c=a.block,a.drum
+    for side in (-1,1):
+        x=side*2.56
+        c(x,h/2-.36,z,.148,h+.9,navy)
+        for y in (.25,.54,.83):
+            c(x,y,z,.16,.14,color)
+        c(x,h,z,.22,.4,ink)
+        c(x,h+.26,z,.16,.16,white)
+        b(x,h-.48,z,.24,.56,.27,color)
+    a.pad(-2.65,2.65,h,z,.135,ink)
+    for j in range(-3,4):
+        a.pad(j*.68-.18,j*.68+.18,h,z,.144,color)
+
+def swing(a):
+    deck(a,0,-12,4.6,16,edge=gold)
+    for i,s in enumerate(geometry['arches']):
+        arch(a,-s,geometry['pivot'],gold)
+        for j in range(-5,6):
+            a.block(j*.4,.014,-s,.28,.025,.27,gold)
+        a.part('Bell'+str(i))
+        length,r=geometry['cable'],geometry['buoy']
+        a.drum(0,-length*.5,0,.045,length,ink)
+        a.drum(0,-length+.86,0,.19,.29,gold)
+        # Suspended, padded spherical buoy with a double reflective band.
+        for j in range(-6,6):
+            def ring(k):
+                t=k*m.pi/12
+                w=max(.01,r*m.cos(t))
+                return (-length+r*m.sin(t),w,w,0)
+            color=white if j in (-2,1) else coral if j not in (-6,5) else ink
+            a.loft(0,0,[ring(j),ring(j+1)],color,18)
+        a.part('Course')
+
+def rollers(a):
+    b=a.block
+    deck(a,0,-12,4.4,16,edge=blue)
+    for i,s in enumerate(geometry['barrels']):
+        for j in range(-4,5):
+            b(j*.41,.018,geometry['jumpLead']-s,.26,.025,.16,white)
+        for side in (-1,1):
+            x=side*2.27
+            b(x,.15,-s,.16,.3,2.32,navy)
+            for k in (-1,1):
+                b(x,.32,-s+k,.24,.46,.29,gold)
+        a.part('Roll'+str(i))
+        r=geometry['radius']
+        a.pad(-2.22,2.22,0,0,r,coral)
+        for j in (-2,-1,0,1,2):
+            a.pad(j*.88-.095,j*.88+.095,0,0,r+.006,white)
+        for k in range(4):
+            y,z=[(r,0),(-r,0),(0,r),(0,-r)][k]
+            b(0,y,z,4.44,.06,.06,ink)
+        for side in (-1,1):
+            a.pad(side*2.15-.09,side*2.15+.09,0,0,r+.03,gold)
+        a.part('Course')
+
+def gates(a):
+    b=a.block
+    deck(a,0,-12,4.6,16,edge=sea)
+    for i,s in enumerate(geometry['arches']):
+        arch(a,-s,5.6,sea)
+        for side in (-1,1):
+            b(side*2.44,2.7,-s,.17,5.4,.24,blue)
+            for h in range(1,6):
+                b(side*2.44,h,-s,.2,.06,.27,white)
+        for k in (-1,0,1):
+            b(0,.012,-s+.7+k*.17,4.28,.024,.08,gold)
+        a.part('Gate'+str(i))
+        b(0,.16,0,4.86,.32,.36,navy)
+        for j in range(-5,6):
+            b(j*.43,.16,0,.2,.33,.37,gold)
+        for j in range(-6,7):
+            b(j*.38,1.31,0,.067,2.22,.12,blue)
+        b(0,2.43,0,4.86,.2,.25,sea)
+        a.part('Course')
+
+def switchback(a):
+    # Shear only the newly baked boards and their contact patches.
+    knots=geometry['bends']
+    for (start,x0),(end,x1) in zip(knots,knots[1:]):
+        startIndices={name:len(arrays[0]) for name,arrays in a.parts.items()}
+        deck(a,0,-(start+end)/2,geometry['bridgeWidth'],end-start,edge=coral)
+        for j in range(1,end-start):
+            z=-start-j
+            a.face(white,(-.26,.022,z+.12),(.26,.022,z+.12),(0,.022,z-.18))
+        for name,(v,_,_,_) in a.parts.items():
+            for j in range(startIndices[name],len(v)):
+                x,y,z=v[j]
+                v[j]=(x+x0+(x1-x0)*(-z-start)/(end-start),y,z)
+    for s,x in knots[1:-1]:
+        for side in (-1,1):
+            a.drum(x+side*1.38,.35,-s,.092,1.1,ink)
+            a.drum(x+side*1.38,.92,-s,.128,.26,gold)
+
+def shuttles(a):
+    for j,x in enumerate((-2.36,2.36)):
+        a.block(x,-.73,-12,.13,.16,16,navy)
+        for s in range(5,20,2):
+            a.drum(x,-.65,-s,.12,.16,white)
+    for i in range(2):
+        a.surface('Raft'+str(i),timber(),lambda x,y,z:(x/4,(z+y)/2))
+        deck(a,0,0,4,5,2.5-geometry['raftLead'],gold)
+        for side in (-1,1):
+            a.block(side*2.12,-.36,0,.32,.58,4.88,sea)
+            for z in (-1.66,0,1.66):
+                a.block(side*2.12,-.36,z,.34,.62,.21,white)
+        for sign in (-1,1):
+            z=-.36*sign
+            a.face(navy,(-sign*.32,.024,z),(sign*.32,.024,z),(0,.024,z-sign*.44))
+
 def section(n):
     a=Model()
     b,c=a.block,a.drum
     def surface(name):
         a.surface(name,timber(),lambda x,y,z:(x/4,(z+y)/2))
     surface('Course')
-    deck(a,0,-2,6,4,[2.99,None,3.08,None,None][n-1])
+    deck(a,0,-2,6,4,{1:2.99,3:3.08,10:3.08}.get(n))
     deck(a,0,-22,6,4,edge=gold)
     for sign in [-1,1]:
         x=sign*2.67
@@ -508,15 +626,18 @@ def section(n):
         a.pad(-2.5,2.5,.275,-17.2,.27,coral)
         for i in range(-4,5):
             a.pad(i*.54-.095,i*.54+.095,.275,-17.2,.275,white)
+    extra={6:swing,7:rollers,8:gates,9:switchback,10:shuttles}
+    if n in extra:
+        extra[n](a)
     a.save('section'+str(n))
 
 steps=[[-.6,5.6,9.2,8.12],[.6,11,14.6,13.52],[0,16.4,18.4,17.84]]
 runner()
 harbor(True)
 harbor(False)
-for i in range(1,6):
+for i in range(1,11):
     section(i)
-assert set(catalog)=={'courier','harbor','harbor-lite',*('section'+str(i) for i in range(1,6))}
+assert set(catalog)=={'courier','harbor','harbor-lite',*('section'+str(i) for i in range(1,11))}
 assert catalog['courier']['clips']==['Idle','Run','Takeoff','Flight','Land','Stumble','Rescue']
 assert catalog['harbor']['nodes']==catalog['harbor-lite']['nodes']
 assert abs(catalog['section2']['bounds']['Spar'][1][0]-6.4)<.001
@@ -525,4 +646,5 @@ for item in catalog.values():
     if item['fallback']:
         assert catalog[item['fallback']]['fallback'] is None
 (ROOT/'src/catalog.js').write_text('// Generated by the offline art build.\nexport const assets = '+
-        json.dumps(catalog,indent=2)+';\nexport const steps = '+json.dumps(steps)+';\n')
+        json.dumps(catalog,indent=2)+';\nexport const steps = '+json.dumps(steps)+';\n'+
+        'export const geometry = '+json.dumps(geometry)+';\n')

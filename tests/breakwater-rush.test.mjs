@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   runner,
+  names,
+  tips,
   step,
   support,
   angle,
@@ -10,9 +12,18 @@ import {
   wind,
 } from '../study-session-games/breakwater-rush-3d-playcanvas/src/simulation.js';
 import { createBridge, key } from '../study-session-games/breakwater-rush-3d-playcanvas/src/session.js';
-import { assets, steps } from '../study-session-games/breakwater-rush-3d-playcanvas/src/catalog.js';
+import {
+  raft,
+  bridgeX,
+  gate,
+  swing,
+  barrel,
+} from '../study-session-games/breakwater-rush-3d-playcanvas/src/challenges.js';
+import { assets, steps, geometry } from '../study-session-games/breakwater-rush-3d-playcanvas/src/catalog.js';
 import {
   routeFor,
+  obstacleIds,
+  courseSize,
   distance,
   progressOf,
 } from '../study-session-games/breakwater-rush-3d-playcanvas/src/course.js';
@@ -94,7 +105,19 @@ test('all assets are local GLBs, with named nodes and one animated rig', () => {
 
 // Look for a clear window by waiting at each safe dock. Never change the runner
 // during a replay. Only the same stick, jump and idle inputs as a player are used.
-const marks = [[], [2.99, 8.12, 13.52, 17.84], [10], [3.08, 10.1, 17.1], [], [15.32]];
+const marks = [
+  [],
+  [2.99, 8.12, 13.52, 17.84],
+  [10],
+  [3.08, 10.1, 17.1],
+  [],
+  [15.32],
+  [],
+  geometry.barrels.map((s) => s - geometry.jumpLead),
+  [],
+  [],
+  [3.08],
+];
 function pilot(p) {
   const result = [];
   for (let slot = 0; slot < p.route.order.length; slot++) {
@@ -110,12 +133,21 @@ function pilot(p) {
       let m = 0,
         hit = false;
       for (let i = 0; i < 330 && q.slot === slot && !q.outcome; i++) {
-        const jump = q.s >= marksHere[m] && !!q.deck;
+        const stripe =
+          q.section === 10 && q.deck >= 3
+            ? raft(q.deck - 3, q.clock) + 2.5 - geometry.raftLead
+            : marksHere[m];
+        const jump = q.s >= stripe && !!q.deck;
         if (jump) m++;
+        const diff = bridgeX(q.s + 0.4) - q.x - q.vx * 0.06;
         const steer =
-          q.s >= 20 && q.deck === 2 && Math.abs(q.x + q.vx * 0.075) > 0.06
-            ? -Math.sign(q.x + q.vx * 0.075)
-            : 0;
+          q.section === 9 && q.s < 20
+            ? Math.abs(diff) > 0.08
+              ? Math.sign(diff)
+              : 0
+            : q.s >= 20 && q.deck === 2 && Math.abs(q.x + q.vx * 0.075) > 0.06
+              ? -Math.sign(q.x + q.vx * 0.075)
+              : 0;
         step(q, steer, 1, jump);
         actions.push(steer > 0 ? 3 : steer < 0 ? 4 : jump ? 2 : 1);
         if (q.event === 'hit') {
@@ -137,24 +169,133 @@ function pilot(p) {
 function solo(section) {
   return runner({ order: [section], speed: 1, phase: 0 });
 }
-test('every order has a timed route at full speed', () => {
-  const seen = new Set();
-  for (let i = 0; i < 120; i++) {
-    const route = routeFor(i);
-    assert.deepEqual([...route.order].sort(), [1, 2, 3, 4, 5]);
-    assert.notEqual(route.order[0], routeFor(i + 1).order[0]);
-    assert.ok(route.speed >= 1.25 && route.speed <= 1.45);
-    seen.add(route.order.join());
+function* combinations(ids, count, start = 0) {
+  if (!count) {
+    yield [];
+    return;
+  }
+  for (let i = start; i <= ids.length - count; i++) {
+    for (const tail of combinations(ids, count - 1, i + 1)) yield [ids[i], ...tail];
+  }
+}
+
+test('five different obstacles per run, a fresh set and opener even with repeating draws', () => {
+  assert.deepEqual(obstacleIds, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.equal(courseSize, 5);
+  for (const sample of [0, 0.25, 0.5, 0.999999]) {
+    let previous = null;
+    for (let round = 0; round < 30; round++) {
+      const route = routeFor(round, previous, () => sample);
+      assert.equal(route.order.length, 5);
+      assert.equal(new Set(route.order).size, 5);
+      assert.ok(route.order.every((id) => obstacleIds.includes(id)));
+      assert.ok(route.speed >= 1.25 && route.speed <= 1.45);
+      if (previous) {
+        assert.notEqual(route.order[0], previous.order[0]);
+        assert.ok(route.order.some((id) => !previous.order.includes(id)));
+      }
+      previous = route;
+    }
+  }
+});
+test('every five-obstacle set has a timed route at full speed', () => {
+  let count = 0;
+  for (const order of combinations(obstacleIds, courseSize)) {
+    const route = { ...routeFor(count, null, () => 0), order };
     const p = runner(route);
     pilot(p);
     assert.equal(p.slot, 4);
     assert.equal(p.outcome, 'clear');
     assert.equal(progressOf(p), 1);
+    count++;
   }
-  assert.equal(seen.size, 120);
+  assert.equal(count, 252);
+});
+test('a repeat draw replaces an obstacle even if the order changed', () => {
+  const previous = { order: [1, 2, 3, 4, 5] };
+  // Draw 2, 3, 4, 5, 1. The last draw must come from the unused half.
+  const draws = [0, 0, 0, 0, 0.999, 0];
+  const next = routeFor(1, previous, () => draws.shift());
+  assert.deepEqual(next.order, [2, 3, 4, 5, 6]);
+  assert.deepEqual(previous.order, [1, 2, 3, 4, 5]);
+});
+test('the asset pool matches the obstacle names, hints and motion nodes', () => {
+  assert.equal(names.length, obstacleIds.length);
+  assert.equal(tips.length, obstacleIds.length);
+  for (const id of obstacleIds) assert.equal(assets['section' + id].section, id);
+  for (const [id, prefix] of [
+    [6, 'Bell'],
+    [7, 'Roll'],
+    [8, 'Gate'],
+    [10, 'Raft'],
+  ]) {
+    for (const i of [0, 1]) assert.ok(assets['section' + id].nodes.includes(prefix + i));
+  }
+});
+test('pendulums, barrels and gates each have safe windows and recoverable hits', () => {
+  function approach(section, s, phase, y = 0) {
+    const p = Object.assign(runner({ order: [section], speed: 1.45, phase }), {
+      s,
+      deck: y ? 0 : 3,
+      coyote: 0,
+      y,
+    });
+    step(p, 0, 0, false);
+    return p;
+  }
+  assert.ok(swing(0, 1) > 0.8);
+  assert.ok(gate(0, 2) > 3);
+  assert.equal(approach(6, 8, 1).event, '');
+  assert.equal(approach(7, barrel(0, 0), 0, 1).event, '');
+  assert.equal(approach(8, 8, 2).event, '');
+  for (const p of [approach(6, 8, 0), approach(7, barrel(0, 0), 0), approach(8, 8, 0)]) {
+    assert.equal(p.event, 'hit');
+    const target = p.recoil;
+    assert.ok(target < p.s);
+    for (let j = 0; j < 18; j++) step(p, 0, 1, false);
+    assert.equal(p.stun, 0);
+    assert.equal(p.s, target);
+    assert.equal(p.deck, 3);
+    assert.equal(p.outcome, '');
+  }
+});
+test('switchback follows the marked bends and a straight sprint misses the bridge', () => {
+  for (const [s, x] of geometry.bends) assert.equal(bridgeX(s), x);
+  for (const s of [8, 16]) {
+    assert.equal(support(9, 0, s, 0), 0);
+    assert.equal(support(9, bridgeX(s), s, 0), 3);
+  }
+  const p = solo(9);
+  for (let i = 0; i < 180; i++) step(p, 0, 1, false);
+  assert.equal(p.outcome, 'fall');
+});
+test('both Surge Rafts support toe landings, reverse underfoot and detach on jump', () => {
+  for (const i of [0, 1]) {
+    const p = Object.assign(runner({ order: [10], speed: 1.45, phase: 0 }), {
+      deck: 0,
+      coyote: 0,
+      s: raft(i, 0) - 2.63,
+      y: 0.03,
+      vy: -6,
+    });
+    step(p, 0, 0, false);
+    assert.equal(p.deck, 3 + i);
+    assert.equal(p.event, 'land');
+    const offset = p.s - raft(i, p.clock);
+    for (let j = 0; j < 200; j++) {
+      step(p, 0, 0, false);
+      assert.equal(p.deck, 3 + i);
+      assert.ok(Math.abs(p.s - raft(i, p.clock) - offset) < 1e-8);
+    }
+    const takeoff = p.s;
+    step(p, 0, 0, true);
+    assert.equal(p.event, 'jump');
+    for (let j = 0; j < 10; j++) step(p, 0, 0, false);
+    assert.equal(p.s, takeoff);
+  }
 });
 test('one uninterrupted course reaches four checkpoints before the only finish', () => {
-  const route = routeFor(2, 13);
+  const route = { ...routeFor(2), order: [9, 3, 7, 10, 6] };
   const reference = runner(route);
   const actions = pilot(reference);
   for (const hz of [30, 60, 90, 120]) {
@@ -189,7 +330,7 @@ test('one uninterrupted course reaches four checkpoints before the only finish',
 });
 test('the sliding hurdle and the finish bar are independent meshes', () => {
   assert.ok(assets.section5.nodes.includes('Hurdle'));
-  for (let i = 1; i <= 5; i++) assert.ok(assets['section' + i].nodes.includes('Finish'));
+  for (const i of obstacleIds) assert.ok(assets['section' + i].nodes.includes('Finish'));
 });
 test('retries retain full obstacle speed at every checkpoint', () => {
   for (let round = 0; round < 5; round++) {
@@ -395,7 +536,7 @@ test('stepping off a ferry still falls and missing the spring landing cannot ent
   }
 });
 test('a running edge jump can ride both ferries through reversals and reach the dock', () => {
-  const p = runner(routeFor(0, 48));
+  const p = runner({ ...routeFor(0), order: [3, 7, 4, 9, 1] });
   assert.equal(p.section, 3);
   for (let j = 0; j < 25; j++) step(p, 0, 0, false);
   for (const [stripe, target, wait] of [

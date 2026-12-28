@@ -17,7 +17,7 @@ Cross five obstacles in a row to unlock a study question. Answer it and choose *
 1. The countdown starts automatically once the course is ready. Move when the countdown ends.
 2. Cross all five obstacles without stopping at a menu. The counter identifies the current obstacle. The yellow bar tracks your progress to the single checkered gate. If you fall, you automatically return to the start of your current obstacle with a short countdown.
 3. Finish the course to open one question. Select **Submit answer** and read StudyVerse’s feedback. For flashcards, use **Reveal** and then **Reviewed**. For matching, choose a different partner for each row. Use the up and down arrows to order items. Open the StudyVerse menu for referenced images.
-4. Choose **Next run** to start another five-obstacle course. You get a different order and timing, including on later Mastery attempts. The hazard clock cycles from 1.25× up to 1.45× in steps of 0.05×. Your running speed stays constant.
+4. Choose **Next run** to start another five-obstacle course. Each run draws five different obstacles from a pool of ten. The next run always starts with a different obstacle and includes at least one obstacle from outside the last five. This also applies to later Mastery attempts. Falls and retries keep your lineup. The hazard clock cycles from 1.25× up to 1.45× in steps of 0.05×. Your running speed stays constant.
 5. Select **Finish & Review** when StudyVerse confirms that you are eligible. A completed final answer needs no extra run.
 
 ## Cross the harbor
@@ -33,6 +33,15 @@ On any platform, release movement as you land to stop near an edge. Hold forward
 | Crosscurrent | Release movement to ride the ferry as it changes direction. Line up with the next deck and take a running jump from the white stripe. The ferry stops carrying you as soon as you jump. |
 | Wind Locks | Watch the flags and text cues. Wait for calm air or steer against the gust. The second vent blows the other way. |
 | Beacon Leap | Run straight over the mint spring pad. It launches you automatically. Land, then jump the sliding striped hurdle. If it knocks you back, wait for your footing and try the jump again. |
+| Bell Swing | Watch the two hanging buoys. Run past each one on the side it just swung away from. |
+| Barrel Run | Take a running jump at each white stripe to clear the rolling drums. |
+| Floodgates | Stay on the deck. Run under each gate as it lifts high enough to clear your helmet. |
+| Switchback | Follow the white arrows right, then left, then back to the center. Running straight takes you off the bridge. |
+| Surge Rafts | These rafts slide forward and backward. Ride each one and take a running jump from the white stripe as the gap narrows. |
+
+A hit from a buoy, drum or gate knocks you back along the deck. Recover your footing and try the crossing again.
+
+![A runner approaching the two swinging buoys on Bell Swing](breakwater-bell-swing.png)
 
 Clear all five without getting hit, falling or retrying to earn a gold pennant. Your course awards have no effect on grades. They last for the current game only. If StudyVerse restores a session, you return to the dock with the answers it retained.
 
@@ -44,7 +53,7 @@ If graphics are interrupted, wait for the course to reload and choose **Resume**
 
 ## For maintainers
 
-The installable folder contains prebuilt local GLBs. The courier has seven animation clips. Stride speed follows movement speed. Turning and landing animations leave the jump window and steering response unchanged. Each section has its own mesh set. Both harbor versions use embedded color maps and baked lighting. The light version uses smaller water and sky textures, fewer shoreline details and a single water layer. The renderer loads all five obstacle models before play and repositions them between questions. It rehearses effects before play and hides completed sections behind the camera. Each course draws from 120 possible orders. The fixed 60 Hz movement step is independent of the display rate. The StudyVerse SDK controls adaptive resolution and frame scheduling. The simulation stops on study screens.
+The installable folder contains prebuilt local GLBs. The courier has seven animation clips. Stride speed follows movement speed. Turning and landing animations leave the jump window and steering response unchanged. Each section has its own mesh set. Both harbor versions use embedded color maps and baked lighting. The light version uses smaller water and sky textures, fewer shoreline details and a single water layer. The renderer loads all ten obstacle models before play and activates only the five selected for each run. It rehearses effects before play and hides completed sections behind the camera. There are 252 possible sets of five and 30,240 ordered courses. The fixed 60 Hz movement step is independent of the display rate. The StudyVerse SDK controls adaptive resolution and frame scheduling. The simulation stops on study screens.
 
 - From the repository root, run `node --test tests/breakwater-rush.test.mjs` with Node 22.7+ to check model metadata, routes, hazard contact, ferry carry, retries and the study bridge.
 - To edit the original art, use [the offline builder](../tools/build-breakwater.py) with Python 3, NumPy and Pillow. Run `python tools/build-breakwater.py` from the repository root. Review the generated catalog and GLBs together, rerun tests and validate the import in StudyVerse.

@@ -1,15 +1,23 @@
+import { assets } from './catalog.js';
 // Every slot shares a dry dock at either end. Keep the runner in local
 // coordinates for collision and project to world space only for drawing.
 export const span = 24;
 export const courseSize = 5;
-export function routeFor(round, seed = 0) {
-  // 37 is coprime to 120. Visit every permutation before repeating.
-  let rank = (seed + round * 37) % 120;
-  const remaining = [1, 2, 3, 4, 5],
+export const obstacleIds = Object.values(assets)
+  .map((asset) => asset.section)
+  .filter((id) => id > 0);
+export function routeFor(round, previous = null, random = Math.random) {
+  const pool = obstacleIds.slice(),
     order = [];
-  for (const stride of [24, 6, 2, 1, 1]) {
-    order.push(remaining.splice(Math.floor(rank / stride), 1)[0]);
-    rank %= stride;
+  // Draw without replacement. Keep the previous opener out of the first draw.
+  if (previous) pool.splice(pool.indexOf(previous.order[0]), 1);
+  for (let slot = 0; slot < courseSize; slot++) {
+    order.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
+    if (previous && !slot) pool.push(previous.order[0]);
+  }
+  // Even a different permutation of the same five needs a fresh obstacle.
+  if (previous && order.every((id) => previous.order.includes(id))) {
+    order[courseSize - 1] = pool[Math.floor(random() * pool.length)];
   }
   return { order, speed: 1.25 + (round % 5) * 0.05, phase: (round * 0.73) % 4.8 };
 }

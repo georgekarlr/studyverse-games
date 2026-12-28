@@ -43,8 +43,7 @@ export function renderSession(ctx) {
     quiet = true,
     reduced = matchMedia('(prefers-reduced-motion: reduce)').matches,
     light = false;
-  const seed = Math.floor(Math.random() * 120);
-  let p = runner(routeFor(round, seed)),
+  let p = runner(routeFor(round)),
     scene = null,
     ready = false,
     sceneLife,
@@ -136,7 +135,7 @@ export function renderSession(ctx) {
       falls = 0;
       clean = true;
       round = prev ? round + 1 : s.answeredCount;
-      p = runner(routeFor(round, seed));
+      if (prev || round) p = runner(routeFor(round, prev ? p.route : null));
       if (ready && !blocked()) start(0);
       else go('loading');
       return;

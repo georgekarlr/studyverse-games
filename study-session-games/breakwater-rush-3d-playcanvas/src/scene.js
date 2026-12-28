@@ -15,8 +15,9 @@ import {
   registerGraphicsEffects,
   reportGraphicsDiagnostic,
 } from 'studyverse/sdk';
-import { assets } from './catalog.js';
-import { span, distance, courseSize } from './course.js';
+import { barrel, gate, raft, swing } from './challenges.js';
+import { assets, geometry } from './catalog.js';
+import { span, distance, obstacleIds } from './course.js';
 import { angle, ferry, wind, support, hurdle } from './simulation.js';
 
 // All source art is bundled. The container handler reads contents without an HTTP loader.
@@ -251,7 +252,38 @@ export async function createScene(canvas, signal, onLost, invalidate) {
       );
       dirty = false;
     }
-    function animateSection(n, t, reduced, warm) {
+    function animateSection(n, t, reduced, warm, localS) {
+      if (n.Bell0 || n.Gate0 || n.Roll0 || n.Raft0) {
+        for (let i = 0; i < 2; i++) {
+          const arch = geometry.arches[i];
+          if (n.Bell0) {
+            const bell = i ? n.Bell1 : n.Bell0;
+            bell.setLocalPosition(0, geometry.pivot, -arch);
+            bell.setLocalEulerAngles(0, 0, (swing(i, t) * 180) / Math.PI);
+            bell.enabled = warm || localS < arch + 1.2;
+          } else if (n.Gate0) {
+            const grille = i ? n.Gate1 : n.Gate0;
+            grille.setLocalPosition(0, gate(i, t), -arch);
+            grille.enabled = warm || localS < arch + 0.6;
+          } else if (n.Roll0) {
+            const roller = i ? n.Roll1 : n.Roll0;
+            const center = barrel(i, t);
+            roller.setLocalPosition(0, geometry.radius, -center);
+            roller.setLocalEulerAngles(
+              (-(center - geometry.barrels[i]) * 180) / (Math.PI * geometry.radius),
+              0,
+              0,
+            );
+          } else {
+            const z = -raft(i, t);
+            const boat = i ? n.Raft1 : n.Raft0;
+            const shadow = i ? n.ShadowRaft1 : n.ShadowRaft0;
+            boat.setLocalPosition(0, 0, z);
+            shadow.setLocalPosition(0, 0, z);
+            shadow.enabled = contacts;
+          }
+        }
+      }
       if (n.Hurdle) n.Hurdle.setLocalPosition(0, 0, 17.2 - hurdle(t));
       if (n.Spar) {
         n.Spar.setLocalPosition(-3.4, 0.48, -12);
@@ -286,7 +318,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
       }
     }
     function draw(p, dt, splash = -1, reduced = false, warm = false, mark = null) {
-      if (closed || sections.length !== courseSize || device.contextLost) return;
+      if (closed || sections.length !== obstacleIds.length || device.contextLost) return;
       if (dirty) resize();
       const x = p.x,
         y = p.y,
@@ -295,6 +327,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
         order = p.route.order;
       if (layout !== p.route) {
         layout = p.route;
+        for (const part of sections) part.root.enabled = false;
         for (let i = 0; i < order.length; i++) {
           const model = sections[order[i] - 1];
           model.root.setPosition(0, 0, -span * i);
@@ -313,7 +346,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
           model.nodes.ShadowFerry1.enabled = contacts;
         }
         model.nodes.Beacon.enabled = warm || i < p.slot || p.outcome === 'clear';
-        animateSection(model.nodes, t, reduced, warm);
+        animateSection(model.nodes, t, reduced, warm, s - span * i);
       }
       const speed = Math.hypot(p.vx, p.v);
       const moving = speed > 0.15;
@@ -380,10 +413,11 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     }
     async function prepare(p) {
       // One resident set, composed at the dock. No asset reads during a race.
-      for (let id = 1; id <= courseSize; id++) {
+      for (const id of obstacleIds) {
         if (closed) return;
         const part = await model(app, 'section' + id, signal);
         if (closed) return;
+        part.root.enabled = false;
         sections.push(part);
       }
       draw(p, 0.016, 0.19, false, true);
