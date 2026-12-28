@@ -493,7 +493,7 @@ export function renderSession(ctx) {
       mark('physics');
       // Interpolate between fixed ticks on fast displays. Show jump and impact immediately.
       let framePose = p;
-      if (screen === 'run' && p.tick > 0 && !p.stun && !p.event) {
+      if (screen === 'run' && p.tick > 0 && !p.event) {
         const alpha = acc / dt;
         Object.assign(pose, p);
         pose.x = view.x + (p.x - view.x) * alpha;

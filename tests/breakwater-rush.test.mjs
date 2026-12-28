@@ -39,6 +39,30 @@ test('all assets are local GLBs, with named nodes and one animated rig', () => {
       entry.clips,
     );
     assert.equal(doc.materials[0].name, entry.material);
+    // All color maps must travel inside the model, including low-tier scenery.
+    if (id !== 'courier') assert.ok(doc.images.length > 0);
+    for (const image of doc.images || []) {
+      assert.equal(image.uri, undefined);
+      assert.equal(image.mimeType, 'image/jpeg');
+      const view = doc.bufferViews[image.bufferView];
+      const offset = 28 + bytes.readUInt32LE(12) + view.byteOffset;
+      assert.equal(bytes.readUInt16BE(offset), 0xffd8);
+      assert.equal(bytes.readUInt16BE(offset + view.byteLength - 2), 0xffd9);
+    }
+    for (const mesh of doc.meshes) {
+      const { attributes, material } = mesh.primitives[0];
+      const map = doc.materials[material].pbrMetallicRoughness?.baseColorTexture;
+      if (!map) continue;
+      assert.ok(doc.images[doc.textures[map.index].source]);
+      assert.equal(doc.accessors[attributes.TEXCOORD_0].count, doc.accessors[attributes.POSITION].count);
+    }
+    for (const clip of doc.animations || []) {
+      const hip = clip.channels.find((c) => c.target.path === 'translation');
+      assert.equal(doc.nodes[hip.target.node].name, 'Pelvis');
+      for (const { input, output } of clip.samplers) {
+        assert.equal(doc.accessors[input].count, doc.accessors[output].count);
+      }
+    }
     for (const node of doc.nodes.filter((n) => n.mesh !== undefined)) {
       const pos = doc.accessors[doc.meshes[node.mesh].primitives[0].attributes.POSITION];
       assert.deepEqual([pos.min, pos.max], entry.bounds[node.name]);
@@ -63,8 +87,7 @@ test('all assets are local GLBs, with named nodes and one animated rig', () => {
     if (id === 'section2') {
       const mesh = doc.meshes[doc.nodes.find((n) => n.name === 'Spar').mesh];
       const tip = doc.accessors[mesh.primitives[0].attributes.POSITION].max[0];
-      for (let i = 0; i < 8; i++)
-        assert.ok(Math.abs(tip - 6.4) * Math.abs(Math.cos(angle(i * 0.6))) < 0.02);
+      for (let i = 0; i < 8; i++) assert.ok(Math.abs(tip - 6.4) * Math.abs(Math.cos(angle(i * 0.6))) < 0.02);
     }
   }
 });
@@ -221,8 +244,18 @@ test('spring launches once and a missed hurdle is recoverable on the apron', () 
     if (p.event === 'launch') count++;
   }
   assert.equal(count, 1);
+  assert.ok(p.s > 16 && p.s < 18);
+  assert.equal(p.stun, 18);
+  let previous = Infinity;
+  while (p.stun) {
+    const before = p.s;
+    step(p, 0, 1, true);
+    const recoil = before - p.s;
+    assert.ok(recoil > 0 && recoil < previous);
+    assert.equal(p.deck, 4);
+    previous = recoil;
+  }
   assert.equal(p.s, 15);
-  while (p.stun) step(p, 0, 0, false);
   for (let i = 0; i < 120; i++) step(p, 0, 1, i === 5);
   assert.equal(p.outcome, 'clear');
 });

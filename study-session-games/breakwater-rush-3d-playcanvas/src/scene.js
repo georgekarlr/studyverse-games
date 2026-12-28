@@ -49,6 +49,17 @@ async function model(app, id, signal) {
       m.emissive.set(1, 1, 1);
       m.emissiveVertexColor = true;
       m.diffuseVertexColor = false;
+      // Baked sunlight and sRGB albedo. No lights, reflection probes or shadow passes.
+      if (m.diffuseMap) {
+        m.emissiveMap = m.diffuseMap;
+        m.diffuseMap = null;
+      }
+      m.useFog = m.name !== 'Sky';
+      if (m.name === 'Shadow') {
+        m.opacityVertexColor = true;
+        m.opacityVertexColorChannel = 'a';
+      }
+      if (m.name === 'Shadow' || m.name === 'Ripple') m.depthWrite = false;
       m.update();
     }
     const root = resource.instantiateRenderEntity({ castShadows: false, receiveShadows: false });
@@ -88,12 +99,33 @@ function particles(parent, item, count) {
 function animate(actor) {
   actor.root.addComponent('anim', { activate: true });
   const anim = actor.root.anim;
-  for (const clip of actor.resource.animations) anim.assignAnimation(clip.resource.name, clip.resource);
+  for (const clip of actor.resource.animations) {
+    const { name } = clip.resource;
+    const loop = name !== 'Land' && name !== 'Takeoff' && name !== 'Flight';
+    anim.assignAnimation(name, clip.resource, undefined, 1, loop);
+  }
   let current = '';
-  return (name) => {
+  return (name, speed) => {
+    anim.speed = name === 'Run' ? Math.max(0.45, speed / 5.4) : 1;
     if (name === current) return;
-    anim.baseLayer.transition(name, 0.075);
+    anim.baseLayer.transition(name, name === 'Land' || name === 'Takeoff' ? 0.04 : 0.075);
     current = name;
+  };
+}
+// Turn the visual rig along the shortest arc. The controller immediately uses
+// the requested world direction, including when braking or reversing in air.
+function steer(root) {
+  let yaw = 0,
+    bank = 0;
+  return (p, moving, dt, reduced) => {
+    if (!p.tick) yaw = bank = 0;
+    const target = moving ? -Math.atan2(p.vx, p.v) : yaw;
+    const delta = Math.atan2(Math.sin(target - yaw), Math.cos(target - yaw));
+    const amount = dt > 0 ? 1 - Math.exp(-dt * 21) : 1;
+    yaw += delta * amount;
+    const lean = reduced || !p.deck ? 0 : 9 * Math.sin(delta);
+    bank += (lean - bank) * amount;
+    root.setEulerAngles(0, (yaw * 180) / Math.PI, bank);
   };
 }
 export async function createScene(canvas, signal, onLost, invalidate) {
@@ -150,6 +182,10 @@ export async function createScene(canvas, signal, onLost, invalidate) {
   try {
     app = new Application(canvas, { graphicsDevice: device });
     app.autoRender = false;
+    app.scene.fog.type = 'linear';
+    app.scene.fog.start = 12;
+    app.scene.fog.end = 174;
+    app.scene.fog.color.set(0.69, 0.825, 0.89);
     device.on('devicelost', lost);
     const camera = new Entity('Chase', app);
     camera.addComponent('camera', {
@@ -198,8 +234,8 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     const h = shared.nodes,
       drops = particles(shared.root, h.Drop, low ? 10 : 24),
       trail = particles(shared.root, h.Trail, low ? 4 : 12);
-    // Existing offline harbor models include an unused landing marker.
-    h.Guide.enabled = false;
+    const steerRunner = steer(actor.root);
+    h.Ripple.enabled = !low;
     function resize() {
       const w = Math.max(1, size?.backingWidth || canvas.clientWidth),
         h = Math.max(1, size?.backingHeight || canvas.clientHeight);
@@ -222,8 +258,12 @@ export async function createScene(canvas, signal, onLost, invalidate) {
         n.Spar.setLocalEulerAngles(0, (angle(t) * 180) / Math.PI, 0);
       }
       if (n.Ferry0) {
-        n.Ferry0.setLocalPosition(ferry(0, t), 0, -8.5);
-        n.Ferry1.setLocalPosition(ferry(1, t), 0, -15.5);
+        const left = ferry(0, t),
+          right = ferry(1, t);
+        n.Ferry0.setLocalPosition(left, 0, -8.5);
+        n.Ferry1.setLocalPosition(right, 0, -15.5);
+        n.ShadowFerry0.setLocalPosition(left, 0, -8.5);
+        n.ShadowFerry1.setLocalPosition(right, 0, -15.5);
       }
       if (n.Wind0) {
         for (let i = 0; i < 2; i++) {
@@ -267,10 +307,16 @@ export async function createScene(canvas, signal, onLost, invalidate) {
         const visible = warm || i >= p.slot || (i === p.slot - 1 && p.s < 9);
         if (model.root.enabled !== visible) model.root.enabled = visible;
         if (!visible) continue;
+        model.nodes.ShadowCourse.enabled = contacts;
+        if (model.nodes.ShadowFerry0) {
+          model.nodes.ShadowFerry0.enabled = contacts;
+          model.nodes.ShadowFerry1.enabled = contacts;
+        }
         model.nodes.Beacon.enabled = warm || i < p.slot || p.outcome === 'clear';
         animateSection(model.nodes, t, reduced, warm);
       }
-      const moving = Math.abs(p.vx) + Math.abs(p.v) > 0.15;
+      const speed = Math.hypot(p.vx, p.v);
+      const moving = speed > 0.15;
       pose(
         splash >= 0
           ? 'Rescue'
@@ -285,14 +331,22 @@ export async function createScene(canvas, signal, onLost, invalidate) {
                 : moving
                   ? 'Run'
                   : 'Idle',
+        speed,
       );
       actor.root.setPosition(x, y, -s);
-      if (moving) actor.root.setEulerAngles(0, (-Math.atan2(p.vx, p.v) * 180) / Math.PI, 0);
-      else if (!p.tick) actor.root.setEulerAngles(0, 0, 0);
+      steerRunner(p, moving, dt, reduced);
       if (mark) mark('animation');
-      h.Ripple.setLocalPosition(reduced ? 0 : Math.sin(t * 1.8) * 0.52, 0, 0);
+      // Move the prebuilt planes, keeping both wave scales seamless on wrap.
+      const seaTime = reduced ? 0 : t;
+      h.Water.setLocalPosition((seaTime * 0.32) % 11, 0, 0);
+      if (!low) h.Ripple.setLocalPosition(0, 0, -((seaTime * 0.42) % 7));
+      h.Boats.setLocalPosition(0, 0.08 * Math.sin(seaTime * 1.65), 0);
+      h.Sky.setLocalPosition(0, 0, -s);
+      h.ShadowShore.enabled = contacts && !low;
       h.Shadow.enabled = contacts && y >= 0 && !!support(p.section, x, p.s, t);
-      h.Shadow.setLocalPosition(x, 0.063, -s);
+      h.Shadow.setLocalPosition(x + 0.06, 0.063, -s - 0.07);
+      const spread = 1 + Math.max(0, y) * 0.19;
+      h.Shadow.setLocalScale(spread, 1, spread);
       if (splash >= 0 || activeDraw) {
         for (let i = 0; i < drops.length; i++) {
           const drop = drops[i],
@@ -317,7 +371,8 @@ export async function createScene(canvas, signal, onLost, invalidate) {
       const portrait = device.width < device.height,
         back = portrait ? 7.7 : 5.8;
       camX += (x - camX) * (dt > 0 ? 1 - Math.exp(-dt * 9) : 1);
-      const lift = Math.max(0, y) * 0.25;
+      const cushion = reduced ? 0 : 0.065 * Math.sin((Math.PI * p.land) / 9);
+      const lift = Math.max(0, y) * 0.25 - cushion;
       camera.setPosition(camX, (portrait ? 4.4 : 3.8) + lift, back - s);
       camera.lookAt(camX * 0.62, 0.64 + lift, -s - 3.5);
       app.update(dt);

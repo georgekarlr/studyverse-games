@@ -30,21 +30,21 @@ Move with **WASD**, the **arrow keys** or the on-screen stick. Hold forward and 
 | Signal Boom | Watch the striped arm sweep across the deck. Jump as it approaches. |
 | Crosscurrent | Let each ferry carry you sideways. Line up with the next deck before jumping. |
 | Wind Locks | Watch the flags and text cues. Wait for calm air or steer against the gust. The second vent blows the other way. |
-| Beacon Leap | Run straight over the mint spring pad. It launches you automatically. Land, then jump the sliding striped hurdle. |
+| Beacon Leap | Run straight over the mint spring pad. It launches you automatically. Land, then jump the sliding striped hurdle. If it knocks you back, wait for your footing and try the jump again. |
 
 Clear all five without getting hit, falling or retrying to earn a gold pennant. Your course awards have no effect on grades. They last for the current game only. If StudyVerse restores a session, you return to the dock with the answers it retained.
 
 ## Controls and recovery
 
-Press **P** or select **Pause**. Choose **Resume** to continue in place or **Retry checkpoint** to restart the current obstacle. Open **Controls** to swap the stick and jump button with **Left-handed**, reduce motion, enable sound cues or lower the 3D resolution. Use the StudyVerse menu for session controls and graphics presets. A local pause stops the runner. StudyVerse owns any study timer.
+Press **P** or select **Pause**. Choose **Resume** to continue in place or **Retry checkpoint** to restart the current obstacle. Open **Controls** to swap the stick and jump button with **Left-handed**, reduce motion, enable sound cues or lower the 3D resolution. With **Reduce motion** on, boats and water stay still and the camera stays steady on landing. The obstacles keep their timing. Use the StudyVerse menu for session controls and graphics presets. A local pause stops the runner. StudyVerse owns any study timer.
 
 If graphics are interrupted, wait for the course to reload and choose **Resume**. If graphics remain unavailable, check graphics acceleration and the imported assets, then select **Reload course**. The question stays locked until you finish the course.
 
 ## For maintainers
 
-The installable folder contains prebuilt local GLBs. The courier has seven clips. Each section has its own mesh set. A shared harbor has full and light versions. The renderer loads all five obstacle models before play and repositions them between questions. It rehearses effects before play and hides completed sections behind the camera. Each course draws from 120 possible orders. The fixed 60 Hz movement step is independent of the display rate. The StudyVerse SDK controls adaptive resolution and frame scheduling. The simulation stops on study screens.
+The installable folder contains prebuilt local GLBs. The courier has seven animation clips. Stride speed follows movement speed. Turning and landing animations leave the jump window and steering response unchanged. Each section has its own mesh set. Both harbor versions use embedded color maps and baked lighting. The light version uses smaller water and sky textures, fewer shoreline details and a single water layer. The renderer loads all five obstacle models before play and repositions them between questions. It rehearses effects before play and hides completed sections behind the camera. Each course draws from 120 possible orders. The fixed 60 Hz movement step is independent of the display rate. The StudyVerse SDK controls adaptive resolution and frame scheduling. The simulation stops on study screens.
 
 - From the repository root, run `node --test tests/breakwater-rush.test.mjs` with Node 22.7+ to check model metadata, routes, hazard contact, ferry carry, retries and the study bridge.
-- To edit the original art, use [the offline builder](../tools/build-breakwater.py) with Python 3 and NumPy. Run `python tools/build-breakwater.py` from the repository root. Review the generated catalog and GLBs together, rerun tests and validate the import in StudyVerse.
+- To edit the original art, use [the offline builder](../tools/build-breakwater.py) with Python 3, NumPy and Pillow. Run `python tools/build-breakwater.py` from the repository root. Review the generated catalog and GLBs together, rerun tests and validate the import in StudyVerse.
 - After a run, open **Controls** to inspect the renderer, average FPS, frame interval percentiles, worst interval and frames over 50 ms. The rolling report holds up to 8,192 frame intervals and 256 immediate jumps. Jump timing ends at render submission. It excludes jumps buffered until a later tick and cannot measure when the pixels become visible.
 - Before release, repeat a 60-second route three times per device and backend. Include a cold launch, first jump, splash, at least 30 immediate jumps and a 15-minute sustained run. Compare the first and last three minutes. Check 20 course changes, retries and mount/dispose cycles for resource growth. Test offline launch, graphics loss, recovery, one installed result and a Live Test without history. Keep device results separate from simulation replay results.

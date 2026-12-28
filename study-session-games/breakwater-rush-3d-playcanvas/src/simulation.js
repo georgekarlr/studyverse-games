@@ -112,6 +112,9 @@ export function step(p, ax, forward, jump) {
   const scale = 5.4 / Math.max(1, Math.hypot(ax, forward));
   if (jump) p.buffer = 7;
   if (p.stun > 0) {
+    // Ease back to the runway during recovery. Consume a decreasing share of
+    // the remaining distance, ending exactly on the retry line.
+    if (n === 5) p.s += (15 - p.s) * 2 / (p.stun + 1);
     p.stun--;
     p.buffer = 0;
   } else if (!p.boost) {
@@ -180,12 +183,12 @@ export function step(p, ax, forward, jump) {
   if (n === 2) spar(p, x, s, y, t);
   if (
     n === 5 &&
+    !p.stun &&
     s < hurdle(t) - 0.445 &&
     p.s >= hurdle(p.clock) - 0.445 &&
     p.y < 0.55 &&
     Math.abs(p.x) <= 2.5
   ) {
-    p.s = 15;
     p.y = 0;
     p.v = p.vx = p.vy = p.kx = p.ks = p.buffer = 0;
     p.stun = 18;
