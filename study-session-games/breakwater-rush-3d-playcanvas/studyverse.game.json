@@ -1,0 +1,26 @@
+{
+  "game_type": "study_session",
+  "name": "Breakwater Rush 3D",
+  "bundle_name": null,
+  "description": "Run a harbor obstacle course between study questions.",
+  "framework": "vanilla",
+  "entry_file": "src/main.js",
+  "supported_types": [
+    "flashcard",
+    "multiple_choice",
+    "multiple_select",
+    "fill_blank",
+    "short_answer",
+    "matching",
+    "ordering"
+  ],
+  "session_requirements": {
+    "progressionPolicy": "continuous_only",
+    "allowedEncounterModes": [
+      "completion",
+      "mastery"
+    ],
+    "defaultEncounterMode": "completion",
+    "requiredCheckMode": "after_answering"
+  }
+}

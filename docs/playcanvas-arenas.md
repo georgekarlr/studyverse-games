@@ -1,4 +1,4 @@
-# PlayCanvas arenas in StudyVerse Offline
+# PlayCanvas games in StudyVerse Offline
 
 Install each edition as a separate local game. Existing installations keep their own graphics and saves. These copies use PlayCanvas and JavaScript with local models, animation and artwork. They require no game WebAssembly modules.
 
@@ -7,6 +7,7 @@ Install each edition as a separate local game. Existing installations keep their
 | Game and import folder | StudyVerse category | Session setup |
 | --- | --- | --- |
 | [Boss Arena 3D – PlayCanvas](../study-session-games/boss-arena-3d-playcanvas) | Study Session Games | Completion or Mastery with Check After Answering |
+| [Breakwater Rush 3D](../study-session-games/breakwater-rush-3d-playcanvas) | Study Session Games | Completion or Mastery with Check After Answering |
 | [Crystal Arena 3D – PlayCanvas](../standard-study-games/crystal-arena-3d-playcanvas) | Standard Study Games | Multiple Select |
 | [Crystal Arena 3D Session – PlayCanvas](../study-session-games/crystal-arena-3d-playcanvas) | Study Session Games | Standard, Completion or Mastery |
 | [Crystal Boss Arena 3D – PlayCanvas](../study-session-games/crystal-boss-arena-3d-playcanvas) | Study Session Games | Completion or Mastery with Check After Answering |
@@ -14,11 +15,13 @@ Install each edition as a separate local game. Existing installations keep their
 ## Install and play
 
 1. While connected, open **Games** in StudyVerse Offline and select the category in the table.
-2. Create a new local project and choose **Import from GitHub**. Enter [StudyVerse Games](https://github.com/georgekarlr/studyverse-games) and select **main**.
+2. Create a new local project and choose **Import from GitHub**. Enter [StudyVerse Games](https://github.com/georgekarlr/studyverse-games) and select **main**. For a preview branch, follow the game-specific guide below.
 3. Select the complete folder linked above. The two Crystal Arena folders share the same final name, so check the parent category. Save as a separate game and let StudyVerse prepare the PlayCanvas package and offline assets.
-4. Choose the title ending in **PlayCanvas** when configuring study. Start with automatic graphics.
+4. Choose **Breakwater Rush 3D** or the corresponding arena title ending in **PlayCanvas** when configuring study. Start with automatic graphics.
 
-## In the arena
+## How to play
+
+**Breakwater Rush 3D** — Jump across the harbor after answering questions. Take the rescue boat to skip a run. See the [installation, course and controls guide](breakwater-rush-3d.md).
 
 **Boss Arena** — Move with the stick, WASD or arrows. Use Attack, Space or F to strike. Watch the guardian's warnings, dodge its attacks and answer questions to progress. The camera menu offers Crystal follow, classic follow and other views. Use **Display → Frame stability by action** to inspect slow frames around skills, blink and summons.
 
