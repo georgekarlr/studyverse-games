@@ -11,6 +11,6 @@ StudyVerse Offline supplies PlayCanvas 2.25.0 for all game scenes and effects. C
 
 ## Development
 
-Run `node --test tests/*.test.mjs` from the repository root with Node.js 22. The tests cover the catalog, gameplay and packaged assets. Use Live Test in StudyVerse Offline to check rendering and device performance.
+Use Node.js 22. Run `npm ci --ignore-scripts` and then `npm test` from the repository root. The development dependency supplies the same version of PlayCanvas as StudyVerse Offline for tests. Import only the game folder into the editor. The tests cover the catalog, gameplay and packaged assets. Use Live Test in StudyVerse Offline to check rendering and device performance.
 
 The [previous catalog](https://github.com/georgekarlr/studyverse-games/tree/ee2ccae319c214cd6a185bda3d8e0ebe62d10311) preserves the retired editions, their design notes and the original Boss Arena browser benchmark. Use that revision in a separate checkout for the legacy WebAssembly tools and the full Boss Arena model generator. They depend on sources from those editions. The PlayCanvas games already include their runtime assets.

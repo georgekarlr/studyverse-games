@@ -16,7 +16,7 @@ export async function openStage(canvas,signal,availability){
   const low=getPerformanceProfile().tier==='low';
   const device=await createGraphicsDevice(canvas,{
     deviceTypes:low?[DEVICETYPE_WEBGL2]:[DEVICETYPE_WEBGPU,DEVICETYPE_WEBGL2],
-    antialias:false,alpha:false
+    antialias:false,alpha:false,stencil:false
   });
   if(signal.aborted||![DEVICETYPE_WEBGPU,DEVICETYPE_WEBGL2].includes(device.deviceType)){
     device.destroy();throw Error('Scene graphics unavailable.');
@@ -50,7 +50,7 @@ export async function openStage(canvas,signal,availability){
     app=new Application(canvas,{graphicsDevice:device});
     app.autoRender=false;
     const camera=new Entity('Scene camera',app);
-    camera.addComponent('camera',{clearColor:new Color(.06,.095,.15),fov:60,nearClip:.1,farClip:14000});
+    camera.addComponent('camera',{reverseZ:device.deviceType===DEVICETYPE_WEBGPU,clearColor:new Color(.06,.095,.15),fov:60,nearClip:.1,farClip:14000});
     // These games project a Z-up world. Keep the camera transform neutral
     // and use the same world-to-clip matrix as the accessible DOM labels.
     let matrix=new Float32Array(16),background;

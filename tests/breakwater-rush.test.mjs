@@ -6,6 +6,8 @@ import {
 } from '../study-session-games/breakwater-rush-3d-playcanvas/src/expansion.js';
 import { warningTicks } from '../study-session-games/breakwater-rush-3d-playcanvas/src/attack.js';
 import { test } from 'node:test';
+import { GraphNode, Mesh, MeshInstance, NullGraphicsDevice, StandardMaterial } from 'playcanvas';
+import { createEffectBatch } from '../study-session-games/breakwater-rush-3d-playcanvas/src/effect-batch.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
@@ -50,6 +52,15 @@ test('all assets are local GLBs, with named nodes and one animated rig', () => {
       doc.nodes.filter((n) => n.mesh !== undefined).map((n) => n.name),
       entry.nodes,
     );
+    if (id === 'harbor' || id === 'harbor-lite') {
+      for (const name of ['Drop', 'Trail']) {
+        const node = doc.nodes.find(part => part.name === name);
+        assert.deepEqual(Object.keys(node).sort(), ['mesh', 'name']);
+        const parts = doc.meshes[node.mesh].primitives;
+        assert.equal(parts.length, 1);
+        assert.equal(doc.materials[parts[0].material].alphaMode ?? 'OPAQUE', 'OPAQUE');
+      }
+    }
     assert.equal(doc.buffers[0].uri, undefined);
     assert.equal(doc.buffers[0].byteLength, entry.bufferBytes);
     assert.deepEqual(
@@ -811,4 +822,33 @@ test('paused time is excluded from the bounded interval report', async () => {
   timings.sample(90016);
   assert.match(timings.summary(), /2 frames/);
   assert.match(timings.summary(), /Worst +16.0 ms/);
+});
+
+test('PlayCanvas effect instances reuse one buffer and hide stale particles', () => {
+  const device = new NullGraphicsDevice();
+  const material = new StandardMaterial();
+  const mesh = new MeshInstance(new Mesh(device), material, new GraphNode());
+  const before = device.buffers.size;
+  const batch = createEffectBatch(device, { render: { meshInstances: [mesh] } }, 24);
+  try {
+    assert.equal(mesh.visible, false);
+    for (let i = 0; i < batch.capacity; i++) batch.add(i, 1, -2);
+    batch.flush();
+    assert.equal(mesh.visible, true);
+    assert.equal(mesh.instancingCount, 24);
+    assert.equal(device.buffers.size, before + 1);
+    batch.add(2, 3, 4);
+    batch.flush();
+    assert.equal(mesh.instancingCount, 1);
+    assert.equal(device.buffers.size, before + 1);
+    batch.flush();
+    assert.equal(mesh.visible, false);
+    assert.equal(mesh.instancingCount, 0);
+  } finally {
+    batch.dispose();
+    assert.equal(device.buffers.size, before);
+    mesh.destroy();
+    material.destroy();
+    device.destroy();
+  }
 });

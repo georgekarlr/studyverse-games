@@ -1,15 +1,20 @@
 import {createArenaBackend} from './arena-backend.js';
-import {createArenaCamera,projectLabel} from './camera.js';
+import {Vec3} from 'playcanvas';
+import {createArenaCamera} from './camera.js';
 import {createGraphicsQuality} from './graphics-quality.js';
 
 // Labels, hit targets and study flow remain specific to this game mode.
 export async function createGpuScene({canvas,labels,layout,assets,signal,onAvailability,camera,quality}){
  const nodes=new Map(),seen=new Set();
+ const screen=new Vec3();
  const coreLabelKey=Symbol('core-label'),startLabelKey=Symbol('start-label'),towerLabelKey=Symbol('tower-label');
  function updateLabels(view,visuals,camera,w,h){
   seen.clear();
   function label(id,text,point,tone){
-   const p=projectLabel(camera.vp,point.x,point.y,point.z,w,h);if(!p)return;seen.add(id);let n=nodes.get(id);
+   // Render resolution can change independently of the accessible overlay.
+   const p=camera.worldToScreen(point,screen,w,h);
+   if(!(p.z>0 && p.x>=-.025*w && p.x<=1.025*w && p.y>=-.025*h && p.y<=1.025*h))return;
+   seen.add(id);let n=nodes.get(id);
    if(!n){n=document.createElement('span');n.className='ca-world-label';n.textContent=text;labels.append(n);nodes.set(id,n);}if(n.textContent!==text)n.textContent=text;
    const transform='translate('+Math.round(p.x)+'px,'+Math.round(p.y)+'px) translate(-50%,-50%)';if(n.style.transform!==transform)n.style.transform=transform;
    if(n.dataset.tone!==tone)n.dataset.tone=tone;if(n.hidden)n.hidden=false;

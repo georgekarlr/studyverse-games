@@ -44,7 +44,7 @@ export async function createArenaBackend({canvas,layout,assets,signal,camera,qua
       const renderStart=performance.now();
       stage.render(frame.eye,frame.target,view.elapsed);
       const end=performance.now();
-      labels.update(view,visuals,frame,size.cssWidth,size.cssHeight);
+      labels.update(view,visuals,stage.camera,size.cssWidth,size.cssHeight);
       const active=view.phase==='playing'&&!view.paused&&!document.hidden;
       const report={...size,tier:config.name,kind:stage.kind,cpuMs:end-renderStart,gpuMs:null,
         backlogMs:view.presentation?.backlogMs??0,discardedMs:view.presentation?.discardedMs??0};

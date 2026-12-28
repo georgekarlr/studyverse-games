@@ -1,30 +1,31 @@
-// Reject whole groups before pose sampling. PlayCanvas also culls the
-// resulting meshes against the active camera before rendering.
+import {BoundingBox,BoundingSphere,Frustum,Mat4,Vec3} from 'playcanvas';
+
+// Cull before pose sampling, using the camera that will render this frame.
+// The camera component's last rendered frustum is stale while the player moves.
 export function createVisibility(){
-  const planes=new Float32Array(24);
-  function update(m){
-    for(let i=0;i<6;i++){
-      const axis=i>>1,sign=i%2?-1:1,k=i*4;
-      for(let j=0;j<4;j++)planes[k+j]=m[4*j+3]+sign*m[4*j+axis];
-      const length=Math.hypot(planes[k],planes[k+1],planes[k+2])||1;
-      for(let j=0;j<4;j++)planes[k+j]/=length;
-    }
+  const frustum=new Frustum(),sphere=new BoundingSphere();
+  const view=new Mat4(),clip=new Mat4();
+  const bounds=new WeakMap(),min=new Vec3(),max=new Vec3();
+  function update(camera){
+    view.copy(camera.getWorldTransform()).invert();
+    clip.mul2(camera.camera.projectionMatrix,view);
+    frustum.setFromMat4(clip);
   }
   function visibleSphere(x,y,z,r){
-    for(let i=0;i<24;i+=4){
-      if(x*planes[i]+y*planes[i+1]+z*planes[i+2]+planes[i+3]<-r)return false;
-    }
-    return true;
+    sphere.center.set(x,y,z);
+    sphere.radius=r;
+    return frustum.containsSphere(sphere)!==0;
   }
   function visibleBox(box){
     if(!box)return true;
-    const {min,max}=box;
-    for(let i=0;i<24;i+=4){
-      let d=planes[i+3];
-      for(let j=0;j<3;j++)d+=planes[i+j]*(planes[i+j]<0?min[j]:max[j]);
-      if(d<0)return false;
+    // Scenery groups have immutable, authored world-space bounds.
+    let aabb=bounds.get(box);
+    if(!aabb){
+      aabb=new BoundingBox();
+      aabb.setMinMax(min.set(...box.min),max.set(...box.max));
+      bounds.set(box,aabb);
     }
-    return true;
+    return frustum.containsAabb(aabb);
   }
   function visibleActor(m,r){
     return visibleSphere(m[12],m[13],m[14],r*Math.max(Math.hypot(m[0],m[1],m[2]),

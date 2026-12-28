@@ -38,6 +38,6 @@ All eight projects on `main` use PlayCanvas. Import one complete game folder at 
 
 ## Graphics and recovery
 
-Graphics use WebGPU or WebGL 2 depending on the device. For slower devices try 30 FPS, lower resolution and shadows off. Anti-aliasing increases the number of rendered pixels up to each game's limit. Study text stays at screen resolution. Materials and lighting can look different from the original editions.
+These editions use PlayCanvas 2.25.0. Update StudyVerse Offline before importing the game. WebGPU cameras use reversed depth to keep distant surfaces distinct. WebGL 2 uses standard depth. The game selects the graphics path automatically. For slower devices try 30 FPS, lower resolution and shadows off. Anti-aliasing increases the number of rendered pixels up to each game's limit. Study text stays at screen resolution. Materials and lighting can look different from the original editions.
 
 Boss Arena and both Crystal Arena games show CPU submission and frame timing in their graphics or display panels. GPU timing is unavailable in these editions. On a graphics interruption, allow the game to recover. If the recovery message persists, reopen the game with graphics acceleration enabled.

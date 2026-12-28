@@ -16,7 +16,7 @@ export async function openStage(canvas,signal,availability){
   const low=getPerformanceProfile().tier==='low';
   const device=await createGraphicsDevice(canvas,{
     deviceTypes:low?[DEVICETYPE_WEBGL2]:[DEVICETYPE_WEBGPU,DEVICETYPE_WEBGL2],
-    antialias:false,alpha:false
+    antialias:false,alpha:false,stencil:false
   });
   if(signal.aborted||![DEVICETYPE_WEBGPU,DEVICETYPE_WEBGL2].includes(device.deviceType)){
     device.destroy();throw Error('Arena graphics unavailable.');
@@ -50,7 +50,7 @@ export async function openStage(canvas,signal,availability){
     app=new Application(canvas,{graphicsDevice:device});
     app.autoRender=false;
     const camera=new Entity('Arena camera',app);
-    camera.addComponent('camera',{clearColor:new Color(.06,.095,.15),fov:60,nearClip:.1,farClip:512});
+    camera.addComponent('camera',{reverseZ:device.deviceType===DEVICETYPE_WEBGPU,clearColor:new Color(.06,.095,.15),fov:60,nearClip:.1,farClip:512});
     app.root.addChild(camera);
     const sun=new Entity('Arena light',app);
     sun.addComponent('light',{type:'directional',color:new Color(1,.96,.89),intensity:1.12,
@@ -88,6 +88,6 @@ export async function openStage(canvas,signal,availability){
       app.update(last===null?0:Math.min(.05,Math.max(0,elapsed-last)));
       last=elapsed;app.render();
     }
-    return {app,kind:device.deviceType,prepare,render,dispose};
+    return {app,camera:camera.camera,kind:device.deviceType,prepare,render,dispose};
   }catch(error){dispose();throw error;}
 }

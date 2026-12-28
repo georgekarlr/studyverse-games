@@ -9,6 +9,7 @@ import {createFrameTelemetry} from '../study-session-games/boss-arena-3d-playcan
 import {joystickResponse} from '../study-session-games/boss-arena-3d-playcanvas/src/arena-input-response.js';
 import {cameraRelativeMovement} from '../study-session-games/boss-arena-3d-playcanvas/src/arena-camera.js';
 import {beginMatrixFrame,endMatrixFrame,transform,multiply} from '../study-session-games/boss-arena-3d-playcanvas/src/math3d.js';
+import {GraphNode,Mat4} from 'playcanvas';
 import {createVisibility} from '../study-session-games/boss-arena-3d-playcanvas/src/arena-visibility.js';
 import {createEncounter} from '../study-session-games/boss-arena-3d-playcanvas/src/encounter-state.js';
 import {getVisualBudget,renderSize} from '../study-session-games/boss-arena-3d-playcanvas/src/arena-art.js';
@@ -42,7 +43,20 @@ test('render interpolation never mutates actors and snaps blink',()=>{const p={x
 test('joystick dead zone, full input and camera-relative normalization',()=>{near(joystickResponse(2,0,100,100).x,0);near(joystickResponse(34,0,100,100).x,1);near(joystickResponse(17,0,100,100).x,(.5-.09)/.91);const d=joystickResponse(40,40,100,100);near(Math.hypot(d.x,d.z),1);const m=cameraRelativeMovement(1,0,Math.PI/2);near(m.x,0);near(m.z,-1);});
 test('maximum ordinary walking speed preserved',()=>{const player={x:0,z:0,heading:0},boss={x:0,z:-8,heading:0},m=createArenaMotion({player,boss,onHit:()=>true,onDamage:()=>true,guardianReady:()=>false});for(let i=0;i<60;i++)m.step(1/60,{x:1,z:0});const x=player.x;for(let i=0;i<30;i++)m.step(1/60,{x:1,z:0});near(player.x-x,2.5);});
 test('matrix pool reuse and affine multiplication',()=>{beginMatrixFrame();let a;try{a=transform(1,2,3);const b=transform(4,5,6),m=multiply(a,b);assert.deepEqual(Array.from(m.slice(12)),[5,7,9,1]);}finally{endMatrixFrame();}beginMatrixFrame();try{assert.equal(transform(3,4,5),a);}finally{endMatrixFrame();}});
-test('conservative sphere visibility',()=>{const f=createVisibility();f.update(transform(0,0,0));assert.equal(f.visibleSphere(0,0,0,.1),true);assert.equal(f.visibleSphere(2,0,0,.1),false);assert.equal(f.visibleSphere(1.1,0,0,.2),true);});
+test('PlayCanvas sphere and box tests keep partially visible actors and scenery',()=>{
+ const f=createVisibility(),camera=new GraphNode();
+ camera.camera={projectionMatrix:new Mat4()};
+ f.update(camera);
+ assert.equal(f.visibleSphere(0,0,0,.1),true);
+ assert.equal(f.visibleSphere(2,0,0,.1),false);
+ assert.equal(f.visibleSphere(1.1,0,0,.2),true);
+ assert.equal(f.visibleActor(transform(1.4,0,0,1,3,1),.2),true);
+ const bounds={min:[.9,0,0],max:[2,1,1]};
+ assert.equal(f.visibleBox(bounds),true);
+ camera.setPosition(-2,0,0);
+ f.update(camera);
+ assert.equal(f.visibleBox(bounds),false);
+});
 test('telemetry captures spike and discarded time',()=>{const t=createFrameTelemetry();for(let i=0;i<19;i++)t.record(16.7,3,0);t.record(200,12,100);const v=t.view();assert.equal(v.max,200);assert.equal(v.dropped,100);assert.equal(v.worstCpu,12);assert.equal(v.frames,20);});
 test('fixed geometry honors platform resolution scale',()=>{const e=createEncounter();assert.equal(e.setQuality,undefined);assert.deepEqual(getVisualBudget(),{detail:1,particles:8,scale:.75,pixels:1200000,materialStrength:0,lighting:1});assert.equal(getVisualBudget('Medium'),getVisualBudget('Ultra'));assert.deepEqual(renderSize(800,600,1,'High'),{w:600,h:450});assert.deepEqual(renderSize(1000,800,1,'Medium',.65),{w:650,h:520});});
 test('packed clips and HUD are reproducible',async()=>{assert.equal(await readFile(new URL('src/arena-animation-data.js',game),'utf8'),generatedAnimation());assert.equal(await readFile(new URL('assets/celestial-hud.svg',game),'utf8'),hudSvg());});
@@ -57,7 +71,23 @@ test('game has no audio source, audio runtime or sound settings',async()=>{const
 test('gait interpolation follows actor movement and wraps phase',()=>{const p={x:0,z:0,heading:0},b={x:0,z:2,heading:0},clock=createArenaPresentationClock(p,b);clock.snap(0,{moving:.2,bossMoving:.4,heroGaitPhase:.98,gaitPhase:.2});clock.begin();p.x=.1;clock.end(1/60,{moving:.8,bossMoving:.6,heroGaitPhase:.02,gaitPhase:.3});const v=clock.sample(.5);near(v.player.x,.05);near(v.moving,.5);near(Math.min(v.heroGaitPhase,1-v.heroGaitPhase),0);near(v.gaitPhase,.25);});
 
 test('baked rigid transforms regenerate exactly',async()=>{assert.equal(await readFile(new URL('src/arena-rigid-local-data.js',game),'utf8'),generatedRigidLocal());const {RIGID_LOCAL_ROWS}=await import('../study-session-games/boss-arena-3d-playcanvas/src/arena-rigid-local-data.js');assert.equal(RIGID_LOCAL_ROWS.length,124);assert.ok(RIGID_LOCAL_ROWS.every(m=>m.length===16&&m.every(Number.isFinite)&&m[15]===1));assert.deepEqual(RIGID_LOCAL_ROWS[50],[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);});
-test('cached camera matrix matches known reference projection',async()=>{const {viewProjection}=await import('../study-session-games/boss-arena-3d-playcanvas/src/math3d.js');const v=viewProjection([0,0,5],[0,0,0],1);near(v[0],Math.sqrt(3));near(v[5],Math.sqrt(3));near(v[11],-1);near(v[15],5);});
+test('Current PlayCanvas camera projection controls visibility before the render pass',()=>{
+ const camera=new GraphNode(),f=createVisibility();
+ camera.camera={projectionMatrix:new Mat4().setPerspective(60,1,.1,512)};
+ camera.setPosition(0,0,5);
+ f.update(camera);
+ const edge=5/Math.sqrt(3);
+ assert.ok(f.visibleSphere(edge-.1,0,0,.01));
+ assert.ok(!f.visibleSphere(edge+.1,0,0,.01));
+ assert.ok(!f.visibleSphere(0,0,6,.01));
+ camera.camera.projectionMatrix.setPerspective(60,2,.1,512);
+ f.update(camera);
+ assert.ok(f.visibleSphere(edge+.1,0,0,.01));
+ camera.lookAt(5,0,5);
+ f.update(camera);
+ assert.ok(f.visibleSphere(5,0,5,.01));
+ assert.ok(!f.visibleSphere(0,0,0,.01));
+});
 
 test('settings transaction batches edits and prepares exactly once before resuming',async()=>{
  const {createSettingsTransition}=await import('../study-session-games/boss-arena-3d-playcanvas/src/arena-settings-transition.js'),s=createSettingsTransition(),calls=[];

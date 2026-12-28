@@ -31,11 +31,3 @@ export function transform(x,y,z,sx=1,sy=1,sz=1,ry=0,rx=0,rz=0){
   out[4]=(-cy*u+s*t*cz)*sy;out[5]=cx*cz*sy;out[6]=(s*u+cy*t*cz)*sy;out[7]=0;
   out[8]=s*cx*sz;out[9]=-t*sz;out[10]=cy*cx*sz;out[11]=0;out[12]=x;out[13]=y;out[14]=z;out[15]=1;return out;
 }
-// Allocation-free view/projection calculation within the frame pool.
-export function viewProjection(eye,target,aspect){
- const ex=eye[0],ey=eye[1],ez=eye[2],dx=ex-target[0],dy=ey-target[1],dz=ez-target[2],n=Math.hypot(dx,dy,dz)||1,zx=dx/n,zy=dy/n,zz=dz/n;
- const h=Math.hypot(zz,zx)||1,xx=zz/h,xz=-zx/h,yx=zy*xz,yy=zz*xx-zx*xz,yz=-zy*xx;
- const v=take();v[0]=xx;v[1]=yx;v[2]=zx;v[3]=0;v[4]=0;v[5]=yy;v[6]=zy;v[7]=0;v[8]=xz;v[9]=yz;v[10]=zz;v[11]=0;v[12]=-(xx*ex+xz*ez);v[13]=-(yx*ex+yy*ey+yz*ez);v[14]=-(zx*ex+zy*ey+zz*ez);v[15]=1;
- // Preserve far-side depth precision on devices with 16-bit depth buffers.
- const p=take();p.fill(0);const f=1/Math.tan(Math.PI/6),near=.4,far=100;p[0]=f/aspect;p[5]=f;p[10]=(far+near)/(near-far);p[11]=-1;p[14]=2*far*near/(near-far);return multiply(p,v);
-}

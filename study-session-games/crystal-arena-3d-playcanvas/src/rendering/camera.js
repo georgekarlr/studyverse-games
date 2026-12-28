@@ -1,4 +1,3 @@
-import {viewProjection} from './math3d.js';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export function createArenaCamera(){
  let mode='follow',zoom=100,reduced=Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),last=null,anchor=null,respawnSerial=-1;
@@ -11,11 +10,7 @@ export function createArenaCamera(){
   respawnSerial=p.respawnSerial;
   const distance=(follow?Math.max(8.6,r*.83)*(portrait?1.24:1):r*Math.max(2.35,2.20/aspect))*zoom/100;
   const target=[anchor.x,follow?.6:0,anchor.z],eye=[anchor.x,distance*(top?1.12:follow?.80:.88),anchor.z+distance*(top?.07:follow?.70:.62)];
-  return {eye,target,vp:viewProjection(eye,target,aspect),reduced};
+  return {eye,target,reduced};
  }
  return {set,view:()=>({mode,zoom,reduced}),frame};
-}
-export function projectLabel(vp,x,y,z,width,height){
- const a=vp[0]*x+vp[4]*y+vp[8]*z+vp[12],b=vp[1]*x+vp[5]*y+vp[9]*z+vp[13],w=vp[3]*x+vp[7]*y+vp[11]*z+vp[15];
- if(w<=0)return null;const nx=a/w,ny=b/w;if(Math.abs(nx)>1.05||Math.abs(ny)>1.05)return null;return {x:(nx+1)*width*.5,y:(1-ny)*height*.5};
 }

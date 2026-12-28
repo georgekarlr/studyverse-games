@@ -12,7 +12,7 @@ import {createPoseScheduler} from './pose-scheduler.js';
 async function openDevice(low,signal){
   async function request(types){
     const element=document.createElement('canvas');
-    const device=await createGraphicsDevice(element,{deviceTypes:types,antialias:false,alpha:false});
+    const device=await createGraphicsDevice(element,{deviceTypes:types,antialias:false,alpha:false,stencil:false});
     if(signal.aborted){device.destroy();fail('cancelled');}
     if(device.deviceType!==DEVICETYPE_WEBGL2&&device.deviceType!==DEVICETYPE_WEBGPU){
       device.destroy();fail('device');

@@ -1,3 +1,4 @@
+import { createEffectBatch } from './effect-batch.js';
 import { drawAttack } from './attack.js';
 import { animateExtra } from './expansion.js';
 import {
@@ -9,6 +10,7 @@ import {
   DEVICETYPE_WEBGL2,
   DEVICETYPE_WEBGPU,
   RESOLUTION_FIXED,
+  OFFSCREENUPDATE_STATE,
 } from 'playcanvas';
 import {
   getPerformanceProfile,
@@ -89,18 +91,9 @@ async function model(app, id, signal) {
     throw e;
   }
 }
-function particles(parent, item, count) {
-  const group = [item];
-  item.enabled = false;
-  for (let j = 1; j < count; j++) {
-    const copy = item.clone();
-    parent.addChild(copy);
-    group.push(copy);
-  }
-  return group;
-}
 function animate(actor) {
-  actor.root.addComponent('anim', { activate: true });
+  // Keep the clip clock running when hidden. Visible player poses still update every frame.
+  actor.root.addComponent('anim', { activate: true, offscreenUpdate: OFFSCREENUPDATE_STATE });
   const anim = actor.root.anim;
   for (const clip of actor.resource.animations) {
     const { name } = clip.resource;
@@ -136,6 +129,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
   const device = await createGraphicsDevice(canvas, {
     deviceTypes: low ? [DEVICETYPE_WEBGL2] : [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2],
     antialias: false,
+    stencil: false,
     alpha: false,
   });
   // The game owns this canvas. Release its WebGL slot on unmount even when
@@ -155,6 +149,8 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     observer,
     off,
     shared,
+    drops,
+    trail,
     actor,
     sections = [],
     pose,
@@ -165,8 +161,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     closed = false;
   let camX = 0,
     layout = null,
-    dirty = true,
-    activeDraw = false;
+    dirty = true;
   const lost = () => {
     if (!closed) onLost();
   };
@@ -177,6 +172,8 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     observer?.dispose();
     off?.();
     for (const section of sections) section.dispose();
+    drops?.dispose();
+    trail?.dispose();
     actor?.dispose();
     shared?.dispose();
     releaseDevice(app);
@@ -193,6 +190,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     const camera = new Entity('Chase', app);
     camera.addComponent('camera', {
       clearColor: new Color(0.48, 0.825, 0.978),
+      reverseZ: device.deviceType === DEVICETYPE_WEBGPU,
       nearClip: 0.08,
       farClip: 160,
       fov: 56,
@@ -234,9 +232,9 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     }
     actor = await model(app, 'courier', signal);
     pose = animate(actor);
-    const h = shared.nodes,
-      drops = particles(shared.root, h.Drop, low ? 10 : 24),
-      trail = particles(shared.root, h.Trail, low ? 4 : 12);
+    const h = shared.nodes;
+    drops = createEffectBatch(device, h.Drop, low ? 10 : 24);
+    trail = createEffectBatch(device, h.Trail, low ? 4 : 12);
     h.Wingman = h.Drone.clone();
     shared.root.addChild(h.Wingman);
     const steerRunner = steer(actor.root);
@@ -386,26 +384,24 @@ export async function createScene(canvas, signal, onLost, invalidate) {
       h.Shadow.setLocalPosition(x + 0.06, 0.063, -s - 0.07);
       const spread = 1 + Math.max(0, y) * 0.19;
       h.Shadow.setLocalScale(spread, 1, spread);
-      if (splash >= 0 || activeDraw) {
-        for (let i = 0; i < drops.length; i++) {
-          const drop = drops[i],
-            q = splash / 0.45;
-          drop.enabled = splash >= 0 && !reduced && q < 1;
-          if (drop.enabled)
-            drop.setPosition(
-              x + Math.sin(i * 2.4) * q * 1.55,
-              -1.4 + q * (1 - q) * (4 + (i % 5)),
-              -s + Math.cos(i * 2.4) * q * 1.55,
-            );
+      if (!reduced && splash >= 0 && splash < 0.45) {
+        const q = splash / 0.45;
+        for (let i = 0; i < drops.capacity; i++) {
+          drops.add(
+            x + Math.sin(i * 2.4) * q * 1.55,
+            -1.4 + q * (1 - q) * (4 + (i % 5)),
+            -s + Math.cos(i * 2.4) * q * 1.55,
+          );
         }
-        activeDraw = splash >= 0;
       }
-      for (let i = 0; i < trail.length; i++) {
-        const node = trail[i];
-        node.enabled = warm || (!reduced && p.boost && p.y > 0.4 && i < p.y * 6);
-        if (node.enabled)
-          node.setPosition(x + Math.sin(i * 2.4) * 0.17, Math.max(0.12, y - i * 0.11), -s + 0.13 * i);
+      drops.flush();
+      if (warm || (!reduced && p.boost && y > 0.4)) {
+        const count = warm ? trail.capacity : Math.min(trail.capacity, Math.ceil(y * 6));
+        for (let i = 0; i < count; i++) {
+          trail.add(x + Math.sin(i * 2.4) * 0.17, Math.max(0.12, y - i * 0.11), -s + 0.13 * i);
+        }
       }
+      trail.flush();
       if (mark) mark('effects');
       const portrait = device.width < device.height,
         back = portrait ? 7.7 : 5.8;

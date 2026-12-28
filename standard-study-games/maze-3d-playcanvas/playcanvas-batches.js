@@ -1,23 +1,21 @@
-import {Entity,Mesh,MeshInstance} from 'playcanvas';
+import {BoundingSphere,Entity,Frustum,Mat4,Mesh,MeshInstance} from 'playcanvas';
 import {createMaterials} from './playcanvas-materials.js';
 
-// Extract clip planes once per camera change, before expanding visible pieces.
+// Test the source bounds before expanding visible geometry. The same custom
+// Z-up projection drives the scene, the size-based LOD and the HTML labels.
 function clipVolume(){
-  const planes=new Float32Array(24);
-  let pixels,vp;
+  const frustum=new Frustum(),matrix=new Mat4(),sphere=new BoundingSphere();
+  let pixels;
   function set(m,height){
-    vp=m;pixels=height*Math.hypot(m[1],m[5],m[9]);
-    for(let i=0;i<6;i++){
-      const j=i>>1,s=(i&1)?-1:1,b=i*4;
-      for(let k=0;k<4;k++)planes[b+k]=m[4*k+3]+s*m[4*k+j];
-      const length=Math.hypot(planes[b],planes[b+1],planes[b+2])||1;
-      for(let k=0;k<4;k++)planes[b+k]/=length;
-    }
+    matrix.set(m);
+    frustum.setFromMat4(matrix);
+    pixels=height*Math.hypot(m[1],m[5],m[9]);
   }
   function diameter(x,y,z,r){
-    for(let i=0;i<24;i+=4){
-      if(planes[i]*x+planes[i+1]*y+planes[i+2]*z+planes[i+3]<-r)return -1;
-    }
+    sphere.center.set(x,y,z);
+    sphere.radius=r;
+    if(!frustum.containsSphere(sphere))return -1;
+    const vp=matrix.data;
     return pixels*r/Math.max(.001,vp[3]*x+vp[7]*y+vp[11]*z+vp[15]);
   }
   return {set,diameter};

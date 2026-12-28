@@ -1,5 +1,5 @@
 import * as platform from 'studyverse/sdk';
-import {multiply,multiplyFixed,transform,viewProjection,beginMatrixFrame,endMatrixFrame,warmMatrixPool,matrixFrameGrowth} from './math3d.js';
+import {multiply,multiplyFixed,transform,beginMatrixFrame,endMatrixFrame,warmMatrixPool,matrixFrameGrowth} from './math3d.js';
 import {sceneryObstructsView} from './arena-motion.js';
 import {createCameraAnchor} from './arena-ux.js';
 import {cameraPlacement,createCameraFraming} from './arena-camera.js';
@@ -39,7 +39,7 @@ export async function createScene(canvas,assets,onLost,onContext,signal){
     add(...args){composite.draw(...args);}
   };
   const lod=createActorLod(),activeKeys=new Set();let actorLod='base',actorBudget=null;
-  let eye=[0,4,9],vp,lastTime=0;const motion=Object.fromEntries(Object.entries(assets.composites||{}).filter(([,a])=>a.motion).map(([k,a])=>[k,a.motion]));
+  let eye=[0,4,9],lastTime=0;const motion=Object.fromEntries(Object.entries(assets.composites||{}).filter(([,a])=>a.motion).map(([k,a])=>[k,a.motion]));
   const animationAssets=Object.keys(motion).length,animationBytes=Object.values(assets.composites).reduce((n,a)=>n+(a.motion?.byteLength||0)+(a.body?.byteLength||0),0);
   const cameraAnchor=createCameraAnchor(),bodyPlayback=createBodyPlayback(),framing=createCameraFraming();const quality='Medium',budget=getVisualBudget(),lowActorBudget={...budget,detail:0};
   function draw(shape,base,color,glow=0,metal=.2,ground=0){const level=actorLod,name=instances.resolve(shape,level);if(!frustum.visibleActor(base,RADII[name]||2)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground);}
@@ -133,7 +133,9 @@ export async function createScene(canvas,assets,onLost,onContext,signal){
     lastTime=t;
     framing.prepare(visualDt,world.reducedMotion,camera.mode);
     const placement=cameraPlacement(camera,anchor,boss,size.width<size.height,framing,w/h);eye=placement.eye;const target=placement.target;
-    vp=viewProjection(eye,[target.x,1.55,target.z],w/h);frustum.update(vp);
+    stage.camera.setPosition(...eye);
+    stage.camera.lookAt(target.x,1.55,target.z);
+    frustum.update(stage.camera);
     const visibilityStarted=performance.now();
     // Only Guardian focus checks scenery against the guardian directly.
     const sameVisibility=visibilityKey.matches(eye[0],eye[1],eye[2],target.x,target.z,
@@ -192,7 +194,7 @@ export async function createScene(canvas,assets,onLost,onContext,signal){
     const counters=composite.finish();
     assemblyMs=performance.now()-assemblyStarted;
     const start=performance.now();
-    stage.render(eye,[target.x,1.55,target.z],world.t);
+    stage.render(world.t);
     report={...counters,kind:stage.kind,width:w,height:h,animationMs,visibilityMs,assemblyMs,
       submissionMs:performance.now()-start,culled,shieldShells:shield.shells.length,
       animationAssets,animationBytes,matrixGrowth:matrixFrameGrowth()};
