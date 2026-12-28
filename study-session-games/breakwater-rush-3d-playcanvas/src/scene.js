@@ -198,6 +198,8 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     const h = shared.nodes,
       drops = particles(shared.root, h.Drop, low ? 10 : 24),
       trail = particles(shared.root, h.Trail, low ? 4 : 12);
+    // Existing offline harbor models include an unused landing marker.
+    h.Guide.enabled = false;
     function resize() {
       const w = Math.max(1, size?.backingWidth || canvas.clientWidth),
         h = Math.max(1, size?.backingHeight || canvas.clientHeight);
@@ -291,11 +293,6 @@ export async function createScene(canvas, signal, onLost, invalidate) {
       h.Ripple.setLocalPosition(reduced ? 0 : Math.sin(t * 1.8) * 0.52, 0, 0);
       h.Shadow.enabled = contacts && y >= 0 && !!support(p.section, x, p.s, t);
       h.Shadow.setLocalPosition(x, 0.063, -s);
-      h.Guide.enabled = warm || (p.guided && y > 0);
-      if (h.Guide.enabled) {
-        const time = (p.vy + Math.sqrt(Math.max(0, p.vy * p.vy + 40 * y))) / 20;
-        h.Guide.setLocalPosition(x + time * p.vx, 0.09, -s - time * p.v);
-      }
       if (splash >= 0 || activeDraw) {
         for (let i = 0; i < drops.length; i++) {
           const drop = drops[i],

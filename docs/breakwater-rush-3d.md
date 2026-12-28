@@ -14,10 +14,10 @@ Cross five obstacles in a row to unlock a study question. Answer it and choose *
 
 ## Run first, then answer
 
-1. Select **Start run** for the full-speed course or **Guided run** for the same route with hazards moving at 60% of the current speed and a predicted landing marker. The runner has the same jump arc in both modes. Select **Go now** to skip the countdown.
+1. The countdown starts automatically once the course is ready. Move when the countdown ends.
 2. Cross all five obstacles without stopping at a menu. The counter identifies the current obstacle. The yellow bar tracks your progress to the single checkered gate. If you fall, you automatically return to the start of your current obstacle with a short countdown.
 3. Finish the course to open one question. Select **Submit answer** and read StudyVerse’s feedback. For flashcards, use **Reveal** and then **Reviewed**. For matching, choose a different partner for each row. Use the up and down arrows to order items. Open the StudyVerse menu for referenced images.
-4. Choose **Next run** to start another five-obstacle course. You get a different order and timing, including on later Mastery attempts. The normal hazard clock cycles from 1.25× up to 1.45× in steps of 0.05×. Your running speed stays constant.
+4. Choose **Next run** to start another five-obstacle course. You get a different order and timing, including on later Mastery attempts. The hazard clock cycles from 1.25× up to 1.45× in steps of 0.05×. Your running speed stays constant.
 5. Select **Finish & Review** when StudyVerse confirms that you are eligible. A completed final answer needs no extra run.
 
 ## Cross the harbor
@@ -32,13 +32,13 @@ Move with **WASD**, the **arrow keys** or the on-screen stick. Hold forward and 
 | Wind Locks | Watch the flags and text cues. Wait for calm air or steer against the gust. The second vent blows the other way. |
 | Beacon Leap | Run straight over the mint spring pad. It launches you automatically. Land, then jump the sliding striped hurdle. |
 
-Clear all five in normal mode without getting hit, falling or retrying to earn a gold pennant. Your course awards have no effect on grades. They last for the current game only. If StudyVerse restores a session, you return to the dock with the answers it retained.
+Clear all five without getting hit, falling or retrying to earn a gold pennant. Your course awards have no effect on grades. They last for the current game only. If StudyVerse restores a session, you return to the dock with the answers it retained.
 
 ## Controls and recovery
 
-Press **P** or select **Pause**. Choose **Resume** to continue in place, **Retry checkpoint** to restart the current obstacle, or **Guided retry** to turn on assistance. Use **Retry at full speed** to return to normal mode. Open **Controls** to swap the stick and jump button with **Left-handed**, reduce motion, enable sound cues or lower the 3D resolution. Use the StudyVerse menu for session controls and graphics presets. A local pause stops the runner. StudyVerse owns any study timer.
+Press **P** or select **Pause**. Choose **Resume** to continue in place or **Retry checkpoint** to restart the current obstacle. Open **Controls** to swap the stick and jump button with **Left-handed**, reduce motion, enable sound cues or lower the 3D resolution. Use the StudyVerse menu for session controls and graphics presets. A local pause stops the runner. StudyVerse owns any study timer.
 
-If graphics are interrupted, wait for the course to reload and choose **Resume**. If graphics remain unavailable, **Reload course** tries again. Only during a graphics failure, **Take rescue boat** opens the current question without a course award. Check graphics acceleration before trying another run.
+If graphics are interrupted, wait for the course to reload and choose **Resume**. If graphics remain unavailable, check graphics acceleration and the imported assets, then select **Reload course**. The question stays locked until you finish the course.
 
 ## For maintainers
 

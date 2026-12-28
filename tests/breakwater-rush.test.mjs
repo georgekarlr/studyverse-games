@@ -107,14 +107,14 @@ function pilot(p) {
         break;
       }
     }
-    if (!found) throw Error(JSON.stringify([p.section, p.slot, p.s, p.x, p.clock, p.route, p.guided]));
+    if (!found) throw Error(JSON.stringify([p.section, p.slot, p.s, p.x, p.clock, p.route]));
   }
   return result;
 }
 function solo(section) {
   return runner({ order: [section], speed: 1, phase: 0 });
 }
-test('every order has a timed route at normal and guided speeds', () => {
+test('every order has a timed route at full speed', () => {
   const seen = new Set();
   for (let i = 0; i < 120; i++) {
     const route = routeFor(i);
@@ -122,13 +122,11 @@ test('every order has a timed route at normal and guided speeds', () => {
     assert.notEqual(route.order[0], routeFor(i + 1).order[0]);
     assert.ok(route.speed >= 1.25 && route.speed <= 1.45);
     seen.add(route.order.join());
-    for (const guided of [false, true]) {
-      const p = runner(route, guided);
-      pilot(p);
-      assert.equal(p.slot, 4);
-      assert.equal(p.outcome, 'clear');
-      assert.equal(progressOf(p), 1);
-    }
+    const p = runner(route);
+    pilot(p);
+    assert.equal(p.slot, 4);
+    assert.equal(p.outcome, 'clear');
+    assert.equal(progressOf(p), 1);
   }
   assert.equal(seen.size, 120);
 });
@@ -153,7 +151,7 @@ test('one uninterrupted course reaches four checkpoints before the only finish',
           assert.ok(Math.abs(distance(p) - before) < 0.1);
           assert.ok(p.v > 0);
           assert.equal(p.section, route.order[checkpoints]);
-          const retry = runner(p.route, true, p.slot);
+          const retry = runner(p.route, p.slot);
           assert.equal(retry.section, p.section);
           assert.equal(retry.slot, p.slot);
           assert.equal(retry.s, 2);
@@ -170,16 +168,15 @@ test('the sliding hurdle and the finish bar are independent meshes', () => {
   assert.ok(assets.section5.nodes.includes('Hurdle'));
   for (let i = 1; i <= 5; i++) assert.ok(assets['section' + i].nodes.includes('Finish'));
 });
-test('guidance slows the hazard clock and leaves the jump arc unchanged', () => {
-  const route = routeFor(0);
-  const a = runner(route),
-    b = runner(route, true);
-  for (let i = 0; i < 32; i++) {
-    step(a, 0, 1, i === 15);
-    step(b, 0, 1, i === 15);
-    assert.equal(a.s, b.s);
-    assert.equal(a.y, b.y);
-    assert.ok(Math.abs(a.clock * 0.6 - b.clock) < 1e-8);
+test('retries retain full obstacle speed at every checkpoint', () => {
+  for (let round = 0; round < 5; round++) {
+    const route = routeFor(round);
+    for (let slot = 0; slot < 5; slot++) {
+      const p = runner(route, slot);
+      for (let i = 0; i < 60; i++) step(p, 0, 0, false);
+      assert.equal(p.slot, slot);
+      assert.ok(Math.abs(p.clock - route.phase - route.speed) < 1e-8);
+    }
   }
 });
 test('a splash freezes the simulation and retry starts on a dry dock', () => {

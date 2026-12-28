@@ -9,13 +9,12 @@ export const tips = [
   'Run across the mint spring. Jump the sliding hurdle.',
 ];
 export const dt = 1 / 60;
-export function runner(route, guided = false, slot = 0) {
+export function runner(route, slot = 0) {
   const section = route.order[slot];
   return {
     route,
     slot,
     section,
-    guided,
     x: 0,
     s: 2,
     y: 0,
@@ -105,7 +104,7 @@ export function step(p, ax, forward, jump) {
     s = p.s,
     y = p.y,
     t = p.clock,
-    rate = p.route.speed * (p.guided ? 0.6 : 1);
+    rate = p.route.speed;
   p.event = '';
   p.clock = p.route.phase + ++p.tick * dt * rate;
   if (p.land > 0) p.land--;

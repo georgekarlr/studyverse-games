@@ -92,10 +92,6 @@
   background: #071e357a;
   padding: clamp(10px, 3cqh, 36px) max(14px, 4cqw);
 }
-.br[data-phase='welcome'] .veil {
-  justify-content: flex-start;
-  background: linear-gradient(90deg, #031c38ba, transparent 70%);
-}
 .br .card {
   width: min(100%, 490px);
   max-height: 100%;
@@ -110,12 +106,6 @@
   overflow-wrap: anywhere;
   outline: none !important;
 }
-.br .welcome {
-  width: min(40cqw, 420px);
-  background: linear-gradient(140deg, #112e49fa, #041b32f7);
-  padding: clamp(18px, 3cqw, 36px);
-  border-top: 4px solid var(--foam);
-}
 .br .tag {
   letter-spacing: 0.145em;
   font-weight: 850;
@@ -124,12 +114,6 @@
   text-transform: uppercase;
   margin-bottom: 12px;
 }
-.br .section {
-  border-top: 1px solid #ffffff21;
-  margin-top: 17px;
-  padding-top: 17px;
-}
-.br h1,
 .br h2 {
   line-height: 1.13;
   letter-spacing: -0.035em;
@@ -138,45 +122,13 @@
   font-weight: 900;
   white-space: pre-wrap;
 }
-.br h1 {
-  font:
-    italic 1000 clamp(28px, 4.95cqw, 55px) / 0.99 system-ui,
-    sans-serif;
-  letter-spacing: -0.066em;
-  margin: 18px 0;
-}
-.br h1 span {
-  display: block;
-  color: var(--sun);
-}
 .br .copy {
   margin: 10px 0;
   color: #d2e6f0;
   white-space: pre-wrap;
 }
-.br .route {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin: 16px 0;
-}
-.br .route span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 5px 7px;
-  font-size: 11px;
-  font-weight: 800;
-  border-radius: 7px;
-  background: #19435e;
-  color: #c6deed;
-}
 .br .badge {
   color: var(--sun);
-}
-.br .route span:first-child {
-  background: var(--foam);
-  color: var(--ink);
 }
 .br .actions {
   display: flex;
@@ -400,26 +352,6 @@
   background: #ffdb7d;
 }
 @container (max-width:700px) {
-  .br[data-phase='welcome'] .veil {
-    align-items: end;
-    justify-content: center;
-    background: linear-gradient(transparent 25%, #04253ba8);
-  }
-  .br .welcome {
-    width: 100%;
-    max-width: 420px;
-  }
-  .br h1 {
-    font-size: clamp(26px, 7.7cqw, 40px);
-    margin: 10px 0;
-  }
-  .br h1 span {
-    display: inline;
-    margin-left: 0.22em;
-  }
-  .br .route {
-    display: none;
-  }
   .br .tag {
     font-size: 11px;
   }
@@ -443,21 +375,6 @@
   }
 }
 @container (max-height:450px) {
-  .br .welcome {
-    width: min(64%, 410px);
-    padding: 15px;
-  }
-  .br .route {
-    display: none;
-  }
-  .br h1 {
-    font-size: 30px;
-    margin: 10px 0;
-  }
-  .br h1 span {
-    display: inline;
-    margin-left: 0.2em;
-  }
   .br .copy {
     font-size: 14px;
   }

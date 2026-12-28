@@ -27,28 +27,19 @@ export function renderSession(ctx) {
     message = el('div', 'notice'),
     tip = el('p', 'tip'),
     count = el('div', 'count');
-  const skip = button(
-      'Go now',
-      () => {
-        if (screen === 'count' && !blocked()) go('run');
-      },
-      'pause',
-    ),
-    pauseBtn = button('Pause', pause, 'pause'),
+  const pauseBtn = button('Pause', pause, 'pause'),
     finishBtn = button('Finish & Review', () => issue('finish'), 'finish');
   const sound = createSound(),
     timings = createTimings();
   let host,
-    screen = 'welcome',
-    back = 'welcome',
+    screen = 'loading',
+    back = 'loading',
     form,
-    restored = false,
     round = 0,
     falls = 0,
     gold = 0,
     clean = true;
-  let guided = false,
-    left = false,
+  let left = false,
     quiet = true,
     reduced = matchMedia('(prefers-reduced-motion: reduce)').matches,
     light = false;
@@ -80,7 +71,7 @@ export function renderSession(ctx) {
   const input = controls(root, signal, () => screen === 'run' && !blocked(), pause);
   const header = el('div', 'info');
   header.append(course, progress);
-  top.append(header, skip, finishBtn, pauseBtn);
+  top.append(header, finishBtn, pauseBtn);
   bar.append(fill);
   card.tabIndex = -1;
   card.setAttribute('role', 'dialog');
@@ -141,14 +132,13 @@ export function renderSession(ctx) {
       return;
     }
     if (changed) {
-      restored = !prev && s.answeredCount > 0;
       form = null;
       falls = 0;
       clean = true;
       round = prev ? round + 1 : s.answeredCount;
-      p = runner(routeFor(round, seed), guided);
-      if (!prev || !ready || pausedHost) go('welcome');
-      else start(guided, 0);
+      p = runner(routeFor(round, seed));
+      if (ready && !blocked()) start(0);
+      else go('loading');
       return;
     }
     if (pausedHost && live()) pause();
@@ -169,27 +159,23 @@ export function renderSession(ctx) {
     seconds = 0.85;
     go('count');
   }
-  function start(assist, slot) {
+  function start(slot) {
     if (!ready || blocked()) return;
-    guided = assist;
-    if (assist) clean = false;
-    p = runner(p.route, guided, slot);
+    p = runner(p.route, slot);
     seconds = slot || falls ? 0.75 : 1.5;
     lastWind = 0;
     lastTip = '';
     lastProgress = -1;
     go('count');
-    if (pausedHost || document.hidden) pause();
   }
   function complete() {
-    if (clean && !guided) gold++;
+    if (clean) gold++;
     play('clear');
     go('question');
   }
   function updateHud() {
     course.textContent = p.slot + 1 + ' / 5   ·   ' + names[p.section - 1];
-    progress.textContent =
-      'Run ' + (round + 1) + (p.guided ? '   ·   Guided' : '   ·   ' + p.route.speed.toFixed(2) + '×');
+    progress.textContent = 'Run ' + (round + 1) + '   ·   ' + p.route.speed.toFixed(2) + '×';
     fill.style.transform = 'scaleX(' + progressOf(p) + ')';
   }
   function openSettings() {
@@ -213,7 +199,7 @@ export function renderSession(ctx) {
     top.hidden = !active;
     tip.hidden = screen !== 'run';
     count.hidden = screen !== 'count';
-    skip.hidden = screen !== 'count';
+
     input.zone.hidden = screen !== 'run';
     bar.hidden = !active;
     finishBtn.hidden = !e.eligible;
@@ -229,12 +215,8 @@ export function renderSession(ctx) {
     }
     card.replaceChildren();
     card.scrollTop = 0;
-    card.className =
-      'card' + (screen === 'welcome' ? ' welcome' : '') + (screen === 'question' ? ' form' : '');
-    const tag = el('div', 'tag', screen === 'welcome' ? 'STUDYVERSE   /   HARBOR SERIES' : info);
-    card.append(tag);
-    if (restored && screen === 'welcome')
-      hint('StudyVerse restored your session. Start a new course for this item.');
+    card.className = screen === 'question' ? 'card form' : 'card';
+    card.append(el('div', 'tag', screen === 'loading' ? 'Breakwater Rush 3D' : info));
     const actions = el('div', 'actions');
     function add(label, fn, style = '') {
       actions.append(action(label, fn, style));
@@ -242,11 +224,9 @@ export function renderSession(ctx) {
     function finish() {
       if (e.eligible) add('Finish & Review', () => issue('finish'), 'finish');
     }
-    function rescue() {
-      if (!failed) return;
-      hint('Graphics unavailable. The rescue boat opens this question without a course award.');
-      add('Take rescue boat', () => go('question'));
-      add('Reload course', () => prepare());
+    function recovery() {
+      hint('Course unavailable. Check graphics acceleration and the game assets, then try again.');
+      add('Reload course', prepare, 'primary');
     }
     function hint(text) {
       card.append(el('p', 'copy', text));
@@ -256,26 +236,16 @@ export function renderSession(ctx) {
       else if (e.canAdvance) add('Next run →', () => issue('next'), 'primary');
       else hint('Use Finish & Review in the StudyVerse menu.');
     }
-    if (screen === 'welcome') {
-      const heading = el('h1', '', 'Breakwater');
-      heading.append(el('span', '', 'Rush 3D'));
-      card.append(heading);
-      hint('Clear five obstacles to unlock one question. Each dock saves your progress.');
-      const route = el('div', 'route');
-      for (const id of p.route.order) route.append(el('span', '', names[id - 1].split(' ')[0]));
-      card.append(route);
-      add('Start run', () => start(false, 0), 'primary needs');
-      add('Guided run', () => start(true, 0), 'needs');
-      rescue();
-      add('Controls', openSettings);
+    if (screen === 'loading') {
+      if (failed) recovery();
+      else {
+        showTitle('Preparing course…');
+        hint('Clear five obstacles to unlock a question. Each dock is a checkpoint.');
+      }
     } else if (screen === 'question') {
       if (p.outcome === 'clear')
         card.append(
-          el(
-            'div',
-            'tag badge',
-            clean && !guided ? '5 / 5   ·   Gold pennant!' : '5 / 5   ·   Course clear!',
-          ),
+          el('div', 'tag badge', clean ? '5 / 5   ·   Gold pennant!' : '5 / 5   ·   Course clear!'),
         );
       if (!form) form = studyForm(host.item, (a) => issue('submit', a));
       card.append(form);
@@ -297,25 +267,17 @@ export function renderSession(ctx) {
         'Retry checkpoint',
         () => {
           clean = false;
-          start(guided, p.slot);
-        },
-        'needs',
-      );
-      add(
-        guided ? 'Retry at full speed' : 'Guided retry',
-        () => {
-          clean = false;
-          start(!guided, p.slot);
+          start(p.slot);
         },
         'needs',
       );
       add('Controls', openSettings);
-      rescue();
+      if (failed) recovery();
       finish();
     } else if (screen === 'settings') {
       showTitle('Run controls');
       hint(
-        'WASD or arrows to move. Space to jump. P to pause. On touch, move the stick and tap Jump. Jump from the white stripes. Falls return you to the last checkpoint. Guided runs slow hazards to 60% and show your landing. Clear all five without a hit, retry or assist for gold.',
+        'WASD or arrows to move. Space to jump. P to pause. On touch, move the stick and tap Jump. Jump from the white stripes. Falls return you to the last checkpoint. Clear all five without a hit, fall or retry for gold.',
       );
       function toggle(label, state, set) {
         const b = action(
@@ -364,14 +326,7 @@ export function renderSession(ctx) {
       showTitle('Session closed');
       hint('Continue in StudyVerse.');
     }
-    if (
-      screen !== 'question' &&
-      screen !== 'welcome' &&
-      screen !== 'terminal' &&
-      screen !== 'pause' &&
-      screen !== 'settings'
-    )
-      add('Controls', openSettings, 'plain');
+    if (screen === 'feedback') add('Controls', openSettings, 'plain');
     card.append(actions);
     card.setAttribute('aria-label', card.querySelector('h1,h2')?.textContent || 'Study');
     card.focus({ preventScroll: true });
@@ -379,6 +334,12 @@ export function renderSession(ctx) {
   function sync() {
     if (closed || !host) return;
     const locked = blocked();
+    // First launch and resumed loads share the same gate. A late asset
+    // callback must never auto-resume a paused run or cover restored feedback.
+    if (screen === 'loading' && ready && !locked) {
+      start(0);
+      return;
+    }
     card.inert = !!locked;
     top.inert = !!locked;
     for (const b of card.querySelectorAll('.needs')) b.disabled = !ready;
@@ -386,7 +347,7 @@ export function renderSession(ctx) {
       warning ||
       (bridge.busy()
         ? 'Waiting for StudyVerse…'
-        : !ready && !failed && (screen === 'welcome' || screen === 'pause')
+        : !ready && !failed && screen === 'pause'
           ? 'Preparing course…'
           : '');
     message.hidden = !message.textContent;
@@ -419,7 +380,7 @@ export function renderSession(ctx) {
     sceneLife?.abort();
     scene = null;
     if (live()) pause();
-    else if (screen === 'welcome' || screen === 'pause') render();
+    else if (screen === 'loading' || screen === 'pause') render();
     sync();
   }
   function lost() {
@@ -431,7 +392,7 @@ export function renderSession(ctx) {
     if (busy || ready || closed) return;
     busy = true;
     failed = false;
-    if (screen === 'welcome' || screen === 'pause') render();
+    if (screen === 'loading' || screen === 'pause') render();
     sync();
     if (!scene) {
       sceneLife = new AbortController();
@@ -476,7 +437,7 @@ export function renderSession(ctx) {
         timings.sample(performance.now());
         seconds += r;
         if (seconds >= 0.45) {
-          start(guided, p.slot);
+          start(p.slot);
           return;
         }
       } else {
