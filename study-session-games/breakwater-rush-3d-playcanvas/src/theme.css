@@ -1,8 +1,8 @@
 .br {
-  position: relative;
+  /* The session host leaves its mount at auto height. Fill the iframe directly. */
+  position: fixed;
+  inset: 0;
   isolation: isolate;
-  width: 100%;
-  height: 100%;
   overflow: hidden;
   container-type: size;
   background: linear-gradient(#72cfff, #13aab8);
@@ -468,6 +468,7 @@
     font-size: 14px;
   }
   .br .tip {
+    top: auto;
     bottom: 6px;
     max-width: 46%;
     padding: 6px;
