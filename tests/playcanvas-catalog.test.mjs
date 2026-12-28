@@ -20,8 +20,13 @@ for (const [folder, type] of Object.entries(categories)) {
       assert.equal(manifest.game_type, type, game);
       assert.ok(readFileSync(join(game, manifest.entry_file), 'utf8').trim(), game);
       const files = readdirSync(game, { recursive: true });
-      assert.ok(files.some(path => path.endsWith('.js') &&
-        /\bfrom\s*['"]playcanvas['"]/.test(readFileSync(join(game, path), 'utf8'))), game);
+      const scripts = files.filter(path => path.endsWith('.js'))
+        .map(path => readFileSync(join(game, path), 'utf8')).join('\n');
+      assert.match(scripts, /\bfrom\s*['"]playcanvas['"]/, game);
+      assert.match(scripts, /\bnew\s+(?:pc\.)?Application\s*\(/, game);
+      assert.match(scripts, /\bapp\.(?:render|start)\s*\(/, game);
+      assert.doesNotMatch(scripts, /\.getContext\s*\(\s*['"](?:2d|webgl2?|experimental-webgl|webgpu)['"]/, game);
+      assert.doesNotMatch(scripts, /\.(?:drawArrays|drawElements)(?:Instanced)?\s*\(/, game);
     }
   });
 }

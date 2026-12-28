@@ -7,6 +7,8 @@ In StudyVerse Offline, choose the category, select **Import from GitHub** and us
 - [Standard Study Games](standard-study-games) includes Car Parking, Cargo Crane, Maze Quest and Crystal Arena.
 - [Study Session Games](study-session-games) includes Boss Arena, Breakwater Rush, Crystal Arena and Crystal Boss Arena.
 
+StudyVerse Offline supplies PlayCanvas 2.25.0 for all game scenes and effects. Controls, menus and study questions use accessible HTML. After updating StudyVerse, check **Settings → Offline game packages** while connected and run Live Test before disconnecting.
+
 ## Development
 
 Run `node --test tests/*.test.mjs` from the repository root with Node.js 22. The tests cover the catalog, gameplay and packaged assets. Use Live Test in StudyVerse Offline to check rendering and device performance.

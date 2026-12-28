@@ -32,7 +32,7 @@ export async function createScene(canvas,assets,onLost,onContext,signal){
   try{
   const frustum=createVisibility(),shieldPlan=createShieldPlan(frustum.visibleSphere);
   warmMatrixPool();
-  let culled=0;
+  let culled=0,animationMs=0;
   const metrics={cull(n=1){culled+=n;}};
   const instances={
     resolve(shape,level){const name=level+'_'+shape;return assets.base[name]?name:shape;},
