@@ -22,13 +22,15 @@ Cross five obstacles in a row to unlock a study question. Answer it and choose *
 
 ## Cross the harbor
 
-Move with **WASD**, the **arrow keys** or the on-screen stick. Hold forward and press **Space** or tap **Jump** at a white stripe. Aim for the mint diamonds. Release and press again for the next jump. Keep going until you reach the gate.
+Move with **WASD**, the **arrow keys** or the on-screen stick. Hold forward and press **Space** or tap **Jump** at a white stripe. Aim for the mint diamonds. Release and press again for the next jump.
+
+On any platform, release movement as you land to stop near an edge. Hold forward to keep running. Wind and obstacle hits can still push you off.
 
 | Section | How to clear it |
 | --- | --- |
-| Lantern Steps | Jump across three staggered pontoons and leap once more to reach the dock. If you land near an edge, release movement as you touch down to stop on the board. |
+| Lantern Steps | Jump across three staggered pontoons and leap once more to reach the dock. |
 | Signal Boom | Watch the striped arm sweep across the deck. Jump as it approaches. |
-| Crosscurrent | Let each ferry carry you sideways. Line up with the next deck before jumping. |
+| Crosscurrent | Release movement to ride the ferry as it changes direction. Line up with the next deck and take a running jump from the white stripe. The ferry stops carrying you as soon as you jump. |
 | Wind Locks | Watch the flags and text cues. Wait for calm air or steer against the gust. The second vent blows the other way. |
 | Beacon Leap | Run straight over the mint spring pad. It launches you automatically. Land, then jump the sliding striped hurdle. If it knocks you back, wait for your footing and try the jump again. |
 

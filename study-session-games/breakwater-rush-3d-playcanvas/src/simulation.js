@@ -54,32 +54,75 @@ export function wind(i, t) {
 // The two shoes span about 36 cm. Test the footprint against the closest
 // point of each top face, so diagonal corners don't get extra reach.
 const footRadius = 0.18;
+// Keep exact edge contacts stable as fractional ferry motion accumulates.
+const footRadiusSquared = footRadius * footRadius + 1e-10;
 function planted(x, s, halfWidth, start, end) {
   const dx = Math.max(0, Math.abs(x) - halfWidth);
   const ds = Math.max(0, start - s, s - end);
-  return dx * dx + ds * ds <= footRadius * footRadius;
+  return dx * dx + ds * ds <= footRadiusSquared;
 }
-function lanternSupport(x, s) {
+export function support(n, x, s, t) {
   if (planted(x, s, 3, 0, 4)) return 1;
   if (planted(x, s, 3, 20, span)) return 2;
-  for (let i = 0; i < steps.length; i++) {
-    const a = steps[i];
-    if (planted(x - a[0], s, 2.2, a[1], a[2])) return 3 + i;
+  if (n === 1) {
+    for (let i = 0; i < steps.length; i++) {
+      const a = steps[i];
+      if (planted(x - a[0], s, 2.2, a[1], a[2])) return 3 + i;
+    }
+  } else if (n === 2) return planted(x, s, 2.2, 4, 20) ? 3 : 0;
+  else if (n === 3) {
+    for (let i = 0; i < 2; i++) {
+      const start = 6 + i * 7;
+      if (
+        s >= start - footRadius &&
+        s <= start + 5 + footRadius &&
+        planted(x - ferry(i, t), s, 1.6, start, start + 5)
+      )
+        return 3 + i;
+    }
+  } else if (n === 4) return planted(x, s, 1.8, 4, 20) ? 3 : 0;
+  else if (n === 5) {
+    if (planted(x, s, 2.2, 4, 8.4)) return 3;
+    if (planted(x, s, 2.5, 12.4, 20)) return 4;
   }
   return 0;
 }
-export function support(n, x, s, t) {
-  if (n === 1) return lanternSupport(x, s);
-  const side = Math.abs(x);
-  if (s >= 0 && s <= 4 && side <= 3) return 1;
-  if (s >= 20 && s <= 24 && side <= 3) return 2;
-  if (s < 4 || s > 20) return 0;
-  if (n === 2) return side <= 2.2 ? 3 : 0;
-  else if (n === 3) {
-    for (let i = 0; i < 2; i++)
-      if (s >= 6 + i * 7 && s <= 11 + i * 7 && Math.abs(x - ferry(i, t)) <= 1.6) return 3 + i;
-  } else if (n === 4) return side <= 1.8 ? 3 : 0;
-  else if (n === 5) return s <= 8.4 && side <= 2.2 ? 3 : s >= 12.4 && side <= 2.5 ? 4 : 0;
+function deckShift(n, deck, from, to) {
+  if (n !== 3 || deck < 3) return 0;
+  return ferry(deck - 3, to) - ferry(deck - 3, from);
+}
+function resolveDeck(p, x, s, y, t) {
+  if (p.y > 1e-8 || p.vy > 0) return 0;
+  // The exit continues into the next start dock across the checkpoint seam.
+  const n = p.section,
+    endS = Math.min(p.s, span);
+  if (y > 0 && p.y <= 0) {
+    // Sample both runner and deck at the same point in the descent.
+    const f = y / (y - p.y),
+      contactX = x + (p.x - x) * f,
+      contactS = s + (p.s - s) * f,
+      contactTime = t + (p.clock - t) * f,
+      deck = support(n, contactX, Math.min(contactS, span), contactTime);
+    if (deck) {
+      // Only the part of the tick after contact belongs to this ferry.
+      // Preserve forward movement unless it would lose the landing immediately.
+      const shift = deckShift(n, deck, contactTime, p.clock);
+      p.x += shift;
+      if (!support(n, p.x, endS, p.clock)) {
+        p.x = contactX + shift;
+        p.s = contactS;
+      }
+      return deck;
+    }
+  }
+  // Also catch a toe arriving at the edge during this landing tick.
+  const surface = support(n, p.x, endS, p.clock);
+  if (y >= 0 || !surface) return surface;
+  // Already below the deck. Stay outside its side in deck-local coordinates
+  // even if the ferry itself moved into the runner. Gravity keeps acting.
+  p.x = x + deckShift(n, surface, t, p.clock);
+  p.s = s;
+  p.vx = p.v = 0;
   return 0;
 }
 export function clamp(x, lo, hi) {
@@ -121,16 +164,15 @@ export function step(p, ax, forward, jump) {
   p.event = '';
   p.clock = p.route.phase + ++p.tick * dt * rate;
   if (p.land > 0) p.land--;
-  if (p.deck >= 3 && n === 3) p.x += ferry(p.deck - 3, p.clock) - ferry(p.deck - 3, t);
   const scale = 5.4 / Math.max(1, Math.hypot(ax, forward));
   if (jump) p.buffer = 7;
   if (p.stun > 0) {
     // Ease back to the runway during recovery. Consume a decreasing share of
     // the remaining distance, ending exactly on the retry line.
-    if (n === 5) p.s += (15 - p.s) * 2 / (p.stun + 1);
+    if (n === 5) p.s += ((15 - p.s) * 2) / (p.stun + 1);
     p.stun--;
     p.buffer = 0;
-  } else if (n === 1 && p.deck && p.land && !ax && !forward) {
+  } else if (p.deck && p.land && !ax && !forward) {
     // Plant the feet on release during landing. Holding forward still runs
     // straight through, and a buffered jump keeps its takeoff momentum.
     if (!p.buffer) p.v = p.vx = 0;
@@ -154,7 +196,7 @@ export function step(p, ax, forward, jump) {
     p.event = 'jump';
   }
   if (p.buffer > 0) p.buffer--;
-  p.x += (p.vx + (p.stun ? p.kx : 0)) * dt;
+  p.x += deckShift(n, p.deck, t, p.clock) + (p.vx + (p.stun ? p.kx : 0)) * dt;
   p.s = clamp(
     p.s + (p.v + (p.stun ? p.ks : 0)) * dt,
     p.slot ? 0 : 0.4,
@@ -164,7 +206,7 @@ export function step(p, ax, forward, jump) {
     const i = p.s >= 12 ? 1 : 0;
     if (Math.abs(p.s - 8 - 6 * i) <= 1 && wind(i, p.clock) === 2) p.x += (i ? -1 : 1) * 5.2 * dt * rate;
   }
-  if (n === 5 && p.deck === 3 && !p.launched && s < 7.5 && p.s >= 7.5 && Math.abs(p.x) <= 2.2) {
+  if (n === 5 && p.deck === 3 && !p.launched && s < 7.5 && p.s >= 7.5 && Math.abs(p.x) <= 2.2 + footRadius) {
     p.v = 5.4;
     p.vx = 0;
     p.vy = 10;
@@ -176,27 +218,8 @@ export function step(p, ax, forward, jump) {
   }
   p.y += p.vy * dt - 10 * dt * dt;
   p.vy -= 20 * dt;
-  let surface = support(n, p.x, Math.min(p.s, span), p.clock);
-  if (n === 1 && !surface && y > 0 && p.y <= 0) {
-    // Sample the descent at deck height as well as the end of this tick.
-    // A fast diagonal jump can clear a corner between those two positions.
-    const f = y / (y - p.y),
-      contactX = x + (p.x - x) * f,
-      contactS = s + (p.s - s) * f;
-    surface = lanternSupport(contactX, contactS);
-    if (surface) {
-      p.x = contactX;
-      p.s = contactS;
-    }
-  }
-  if (n === 1 && y < 0 && surface) {
-    // A missed jump hits the side of the pontoon. Keep falling in the gap
-    // without moving inside the solid deck or snapping back onto its top.
-    p.x = x;
-    p.s = s;
-    p.vx = p.v = 0;
-  }
-  if (y >= 0 && p.y <= 1e-8 && p.vy <= 0 && surface) {
+  const surface = resolveDeck(p, x, s, y, t);
+  if (surface) {
     if (!p.deck) {
       p.land = 9;
       p.event = 'land';
@@ -223,7 +246,8 @@ export function step(p, ax, forward, jump) {
     s < hurdle(t) - 0.445 &&
     p.s >= hurdle(p.clock) - 0.445 &&
     p.y < 0.55 &&
-    Math.abs(p.x) <= 2.5
+    p.y >= 0 &&
+    Math.abs(p.x) <= 2.5 + footRadius
   ) {
     p.y = 0;
     p.v = p.vx = p.vy = p.kx = p.ks = p.buffer = 0;

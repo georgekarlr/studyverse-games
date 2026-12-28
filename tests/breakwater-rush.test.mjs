@@ -293,6 +293,147 @@ test('releasing forward on a late landing stops on the short last pontoon', () =
   for (let i = 0; i < 60; i++) step(p, 0, 1, false);
   assert.equal(p.outcome, 'fall');
 });
+test('every dock and fixed obstacle supports edge landings and stops drift on release', () => {
+  const decks = [
+    [2, 3, 6, 2.2],
+    [4, 3, 11, 1.8],
+    [5, 3, 6, 2.2],
+    [5, 4, 14, 2.5],
+  ];
+  for (let n = 1; n <= 5; n++) decks.push([n, 1, 2, 3], [n, 2, 21, 3]);
+  for (const [n, deck, s, width] of decks) {
+    for (const side of [-1, 1]) {
+      const p = Object.assign(solo(n), {
+        deck: 0,
+        coyote: 0,
+        s,
+        x: side * (width + 0.12),
+        vx: side * 2,
+        y: 0.03,
+        vy: -6,
+      });
+      step(p, 0, 0, false);
+      assert.equal(p.event, 'land');
+      assert.equal(p.deck, deck);
+      const x = p.x;
+      for (let i = 0; i < 30; i++) step(p, 0, 0, false);
+      assert.equal(p.x, x);
+      assert.equal(p.deck, deck);
+      assert.equal(support(n, side * (width + 0.25), s, p.clock), 0);
+    }
+  }
+});
+test('both ferries catch the foot at impact and carry it through reversals until takeoff', () => {
+  for (const i of [0, 1]) {
+    for (const direction of [-1, 1]) {
+      // Start near the fastest point, moving away from the foot. At the end
+      // of the tick the ferry has cleared the original landing position.
+      const phase = (i ? 2.8 : 0.95) + (direction === (i ? -1 : 1) ? 0 : 2.4);
+      const p = Object.assign(runner({ order: [3], speed: 1.45, phase }), {
+        deck: 0,
+        coyote: 0,
+        s: 8.5 + 7 * i,
+        x: -direction * 1.74,
+        y: 0.02,
+        vy: -6,
+        v: 4,
+      });
+      const initial = p.x;
+      step(p, 0, 0, false);
+      assert.equal(support(3, initial, p.s, p.clock), 0);
+      assert.equal(p.event, 'land');
+      assert.equal(p.deck, i + 3);
+      const offset = p.x - ferry(i, p.clock),
+        landed = p.s;
+      assert.ok(Math.abs(Math.abs(offset) - 1.751) < 0.001);
+      for (let j = 0; j < 210; j++) {
+        step(p, 0, 0, false);
+        assert.equal(p.deck, i + 3);
+        assert.equal(p.s, landed);
+        assert.ok(Math.abs(p.x - ferry(i, p.clock) - offset) < 1e-8);
+      }
+      const takeoff = p.x;
+      step(p, 0, 0, true);
+      assert.equal(p.event, 'jump');
+      for (let j = 0; j < 15; j++) step(p, 0, 0, false);
+      assert.equal(p.x, takeoff);
+    }
+  }
+});
+test('falling below deck height blocks clipping even when the ferry moves into the runner', () => {
+  for (const i of [0, 1]) {
+    const phase = i ? 2.8 : 0.95;
+    const p = Object.assign(runner({ order: [3], speed: 1.45, phase }), {
+      deck: 0,
+      coyote: 0,
+      s: 8.5 + 7 * i,
+      x: (i ? -1 : 1) * 1.8,
+      y: -0.02,
+      vy: -3,
+    });
+    for (let j = 0; j < 30 && !p.outcome; j++) {
+      step(p, 0, 0, false);
+      assert.equal(support(3, p.x, p.s, p.clock), 0);
+      assert.equal(p.deck, 0);
+      assert.ok(p.y < 0);
+    }
+    assert.equal(p.outcome, 'fall');
+  }
+});
+test('stepping off a ferry still falls and missing the spring landing cannot enter the runway', () => {
+  for (const [n, deck, s] of [
+    [3, 3, 10.9],
+    [3, 4, 17.9],
+    [5, 3, 8.3],
+  ]) {
+    const p = Object.assign(solo(n), { deck, s, x: n === 3 ? ferry(deck - 3, 0) : 0, v: 5.4 });
+    for (let j = 0; j < 50 && !p.outcome; j++) {
+      step(p, 0, 1, false);
+      if (p.y < 0) assert.equal(support(n, p.x, p.s, p.clock), 0);
+    }
+    assert.equal(p.outcome, 'fall');
+  }
+});
+test('a running edge jump can ride both ferries through reversals and reach the dock', () => {
+  const p = runner(routeFor(0, 48));
+  assert.equal(p.section, 3);
+  for (let j = 0; j < 25; j++) step(p, 0, 0, false);
+  for (const [stripe, target, wait] of [
+    [3.08, 3, 20],
+    [10.1, 4, 37],
+    [17.1, 2, 0],
+  ]) {
+    for (let j = 0; j < 80 && p.s < stripe; j++) step(p, 0, 1, false);
+    step(p, 0, 1, true);
+    assert.equal(p.event, 'jump');
+    for (let j = 0; j < 60 && !p.deck; j++) step(p, 0, 1, false);
+    assert.equal(p.deck, target);
+    assert.equal(p.event, 'land');
+    if (!wait) break;
+    const i = target - 3;
+    const offset = p.x - ferry(i, p.clock);
+    if (i === 0) assert.ok(Math.abs(offset) > 1.6);
+    const direction = () => Math.sign(ferry(i, p.clock + 0.001) - ferry(i, p.clock));
+    const before = direction();
+    for (let j = 0; j < wait; j++) step(p, 0, 0, false);
+    assert.equal(direction(), -before);
+    assert.equal(p.deck, target);
+    assert.ok(Math.abs(p.x - ferry(i, p.clock) - offset) < 1e-8);
+  }
+  for (let j = 0; j < 60 && !p.slot; j++) step(p, 0, 1, false);
+  assert.equal(p.slot, 1);
+  assert.equal(p.event, 'checkpoint');
+});
+test('the spring and hurdle still work with one foot over the side', () => {
+  const p = Object.assign(solo(5), { s: 7.49, v: 5.4, deck: 3, x: 2.3 });
+  step(p, 0, 1, false);
+  assert.equal(p.event, 'launch');
+  for (let j = 0; j < 80 && !p.deck; j++) step(p, 0, 1, false);
+  assert.equal(p.deck, 4);
+  p.x = 2.6;
+  for (let j = 0; j < 80 && !p.stun; j++) step(p, 0, 1, false);
+  assert.equal(p.event, 'hit');
+});
 test('idle ferry support follows the deck until jump, with no mid-air carry', () => {
   const p = Object.assign(solo(3), { s: 8, x: ferry(0, 0), deck: 3 });
   for (let i = 0; i < 288; i++) {
