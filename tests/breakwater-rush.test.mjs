@@ -10,7 +10,7 @@ import {
   wind,
 } from '../study-session-games/breakwater-rush-3d-playcanvas/src/simulation.js';
 import { createBridge, key } from '../study-session-games/breakwater-rush-3d-playcanvas/src/session.js';
-import { assets } from '../study-session-games/breakwater-rush-3d-playcanvas/src/catalog.js';
+import { assets, steps } from '../study-session-games/breakwater-rush-3d-playcanvas/src/catalog.js';
 import {
   routeFor,
   distance,
@@ -210,6 +210,88 @@ test('a splash freezes the simulation and retry starts on a dry dock', () => {
   step(p, 0, 1, true);
   assert.equal(p.tick, tick);
   assert.equal(solo(1).s, 2);
+});
+// Two approach ticks put the runner's toes over the first board at touchdown,
+// while the center is still 9 cm short at the end of the physics step.
+function firstJump(approach) {
+  const p = solo(1);
+  for (let i = 0; i < approach; i++) step(p, 0, 1, false);
+  for (let i = 0; i < 45; i++) step(p, 0, 1, i === 0);
+  return p;
+}
+test('a toe landing from a running jump stays on the first pontoon', () => {
+  const p = firstJump(2);
+  assert.equal(p.event, 'land');
+  assert.equal(p.deck, 3);
+  assert.equal(p.y, 0);
+  assert.ok(p.s < steps[0][1]);
+  for (let i = 0; i < 60; i++) step(p, 0, 0, false);
+  assert.equal(p.deck, 3);
+  step(p, 0, 1, true);
+  assert.equal(p.event, 'jump');
+});
+test('a short jump falls in the gap instead of passing through the pontoon', () => {
+  const p = firstJump(1);
+  assert.ok(p.y < 0);
+  for (let i = 0; i < 30 && !p.outcome; i++) {
+    step(p, 0, 1, false);
+    assert.equal(p.deck, 0);
+    assert.equal(support(1, p.x, p.s, p.clock), 0);
+  }
+  assert.equal(p.outcome, 'fall');
+  assert.ok(p.s < steps[0][1]);
+});
+test('both sides of every staggered deck and the exit accept a partly planted foot', () => {
+  for (const [x, start, end, width, deck] of [
+    ...steps.map(([x, start, end], i) => [x, start, end, 2.2, i + 3]),
+    [0, 20, 24, 3, 2],
+  ]) {
+    for (const side of [-1, 1]) {
+      const p = Object.assign(solo(1), {
+        deck: 0,
+        coyote: 0,
+        x: x + side * (width + 0.1),
+        s: (start + end) / 2,
+        y: 0.03,
+        vy: -6,
+      });
+      step(p, 0, 0, false);
+      assert.equal(p.deck, deck);
+      assert.equal(p.event, 'land');
+      assert.equal(support(1, x + side * (width + 0.25), p.s, 0), 0);
+    }
+    assert.equal(support(1, x, start - 0.13, 0), deck);
+    assert.equal(support(1, x + width + 0.15, start - 0.15, 0), 0);
+  }
+});
+test('a glancing touchdown uses the contact position before the next tick clears the edge', () => {
+  const p = Object.assign(solo(1), {
+    deck: 0,
+    coyote: 0,
+    s: 8,
+    x: 1.74,
+    vx: 5.4,
+    y: 0.02,
+    vy: -6,
+  });
+  step(p, 0, 0, false);
+  assert.equal(p.event, 'land');
+  assert.equal(p.deck, 3);
+  assert.equal(support(1, p.x, p.s, p.clock), p.deck);
+  for (let i = 0; i < 30; i++) step(p, 0, 0, false);
+  assert.equal(p.deck, 3);
+});
+test('releasing forward on a late landing stops on the short last pontoon', () => {
+  const p = Object.assign(solo(1), { s: 14.15, deck: 4, v: 5.4 });
+  for (let i = 0; i < 45; i++) step(p, 0, 1, i === 0);
+  assert.equal(p.event, 'land');
+  assert.equal(p.deck, 5);
+  const landing = p.s;
+  for (let i = 0; i < 60; i++) step(p, 0, 0, false);
+  assert.equal(p.s, landing);
+  assert.equal(p.deck, 5);
+  for (let i = 0; i < 60; i++) step(p, 0, 1, false);
+  assert.equal(p.outcome, 'fall');
 });
 test('idle ferry support follows the deck until jump, with no mid-air carry', () => {
   const p = Object.assign(solo(3), { s: 8, x: ferry(0, 0), deck: 3 });

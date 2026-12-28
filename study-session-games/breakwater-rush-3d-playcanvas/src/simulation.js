@@ -51,17 +51,30 @@ export function wind(i, t) {
   const phase = (t + 1.8 * i) % 3.6;
   return phase < 1.8 ? 0 : phase < 2.4 ? 1 : 2;
 }
+// The two shoes span about 36 cm. Test the footprint against the closest
+// point of each top face, so diagonal corners don't get extra reach.
+const footRadius = 0.18;
+function planted(x, s, halfWidth, start, end) {
+  const dx = Math.max(0, Math.abs(x) - halfWidth);
+  const ds = Math.max(0, start - s, s - end);
+  return dx * dx + ds * ds <= footRadius * footRadius;
+}
+function lanternSupport(x, s) {
+  if (planted(x, s, 3, 0, 4)) return 1;
+  if (planted(x, s, 3, 20, span)) return 2;
+  for (let i = 0; i < steps.length; i++) {
+    const a = steps[i];
+    if (planted(x - a[0], s, 2.2, a[1], a[2])) return 3 + i;
+  }
+  return 0;
+}
 export function support(n, x, s, t) {
+  if (n === 1) return lanternSupport(x, s);
   const side = Math.abs(x);
   if (s >= 0 && s <= 4 && side <= 3) return 1;
   if (s >= 20 && s <= 24 && side <= 3) return 2;
   if (s < 4 || s > 20) return 0;
-  if (n === 1) {
-    for (let i = 0; i < steps.length; i++) {
-      const a = steps[i];
-      if (s >= a[1] && s <= a[2] && Math.abs(x - a[0]) <= 2.2) return 3 + i;
-    }
-  } else if (n === 2) return side <= 2.2 ? 3 : 0;
+  if (n === 2) return side <= 2.2 ? 3 : 0;
   else if (n === 3) {
     for (let i = 0; i < 2; i++)
       if (s >= 6 + i * 7 && s <= 11 + i * 7 && Math.abs(x - ferry(i, t)) <= 1.6) return 3 + i;
@@ -117,6 +130,10 @@ export function step(p, ax, forward, jump) {
     if (n === 5) p.s += (15 - p.s) * 2 / (p.stun + 1);
     p.stun--;
     p.buffer = 0;
+  } else if (n === 1 && p.deck && p.land && !ax && !forward) {
+    // Plant the feet on release during landing. Holding forward still runs
+    // straight through, and a buffered jump keeps its takeoff momentum.
+    if (!p.buffer) p.v = p.vx = 0;
   } else if (!p.boost) {
     const a = (p.deck ? (ax || forward ? 36 : 45) : 12) * dt;
     if (p.deck || ax || forward) {
@@ -159,7 +176,26 @@ export function step(p, ax, forward, jump) {
   }
   p.y += p.vy * dt - 10 * dt * dt;
   p.vy -= 20 * dt;
-  const surface = support(n, p.x, Math.min(p.s, span), p.clock);
+  let surface = support(n, p.x, Math.min(p.s, span), p.clock);
+  if (n === 1 && !surface && y > 0 && p.y <= 0) {
+    // Sample the descent at deck height as well as the end of this tick.
+    // A fast diagonal jump can clear a corner between those two positions.
+    const f = y / (y - p.y),
+      contactX = x + (p.x - x) * f,
+      contactS = s + (p.s - s) * f;
+    surface = lanternSupport(contactX, contactS);
+    if (surface) {
+      p.x = contactX;
+      p.s = contactS;
+    }
+  }
+  if (n === 1 && y < 0 && surface) {
+    // A missed jump hits the side of the pontoon. Keep falling in the gap
+    // without moving inside the solid deck or snapping back onto its top.
+    p.x = x;
+    p.s = s;
+    p.vx = p.v = 0;
+  }
   if (y >= 0 && p.y <= 1e-8 && p.vy <= 0 && surface) {
     if (!p.deck) {
       p.land = 9;

@@ -26,7 +26,7 @@ Move with **WASD**, the **arrow keys** or the on-screen stick. Hold forward and 
 
 | Section | How to clear it |
 | --- | --- |
-| Lantern Steps | Jump across three staggered pontoons and leap once more to reach the dock. |
+| Lantern Steps | Jump across three staggered pontoons and leap once more to reach the dock. If you land near an edge, release movement as you touch down to stop on the board. |
 | Signal Boom | Watch the striped arm sweep across the deck. Jump as it approaches. |
 | Crosscurrent | Let each ferry carry you sideways. Line up with the next deck before jumping. |
 | Wind Locks | Watch the flags and text cues. Wait for calm air or steer against the gust. The second vent blows the other way. |
