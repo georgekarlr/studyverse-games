@@ -11,8 +11,7 @@ import {createArenaAnnouncements,createFinishHandoff,createArenaCue} from './are
 import {createArenaSkills,createSkillBar,DIFFICULTIES,HERO_SKILLS} from './arena-skills.js';
 import {createEncounter,QUESTION_CHARGE_REQUIRED} from './encounter-state.js';
 import {createControls} from './controls.js';
-import {display as gameDisplay} from './platform-display.js';
-import {createScene} from './scene.js';
+import {openArena,createScene} from './scene.js';
 import {loadArenaAssets} from './arena-asset-store.js';
 import {createStudyFlow} from './study-flow.js';
 import {clearStudyPresentation} from './questions.js';
@@ -45,8 +44,8 @@ export function renderSession(ctx){
   const loadingNotice=element('div','ba-load-notice'),loadingText=element('p','','Preparing Boss Arena 3D – PlayCanvas…'),loadingMeter=element('progress','');loadingMeter.max=15;loadingMeter.value=0;loadingMeter.setAttribute('aria-label','Arena resources loaded');loadingNotice.setAttribute('role','status');loadingNotice.append(loadingText,loadingMeter,button('Exit session',()=>exit()));root.append(loadingNotice);
   const onVisibility=()=>{settingsTransition.invalidatePreparation();prev=0;simulation.reset();framePacing.reset();lastHud=-Infinity;lastRenderedAt=lastPresentationAt=null;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;wasActive=false;if(document.hidden){input?.release();motion.stopMovement();}presentation.snap(t,motion.gaitView());};lifetime.listen(document,'visibilitychange',onVisibility);
   const encounter=createEncounter(),player={x:0,z:3.8,heading:Math.PI},boss={x:0,z:-1.8,heading:0};
-  const presentation=createArenaPresentationClock(player,boss),telemetry=createFrameTelemetry();let lastDiagnostics=-Infinity;
-  let scene=null,input=null,frame=0,latest=null,t=0,prev=0,lastHud=-Infinity,lastHudState='',lastRenderCost=0,lastRenderedAt=null,pendingDiscard=0,pendingSimulation=0,pendingHud=0,pendingGap=0,pendingDebt=0,lastPresentationAt=null,wasActive=false;
+  const presentation=createArenaPresentationClock(player,boss),telemetry=createFrameTelemetry();
+  let scene=null,input=null,latest=null,t=0,prev=0,lastHud=-Infinity,lastHudState='',lastRenderCost=0,lastRenderedAt=null,pendingDiscard=0,pendingSimulation=0,pendingHud=0,pendingGap=0,pendingDebt=0,lastPresentationAt=null,wasActive=false;
   let paused=false,failed=false,graphicsLost=false,victoryTime=0,lastAnnouncedPhase=0,lastActiveDifficulty=DEFAULT_ARENA_DIFFICULTY;
   const finishHandoff=createFinishHandoff({getState:()=>latest,send:revision=>ctx.requestFinish(revision)});
   const defeatHandoff=createFinishHandoff({getState:()=>latest,send:revision=>typeof ctx.requestDefeatReview==='function'&&ctx.requestDefeatReview(revision),requiresEligibility:false,allowPaused:true});
@@ -148,13 +147,13 @@ export function renderSession(ctx){
     gameplay.append(renderSessionOverview(latest,encounter.view(),skills.view()));
     display.append(element('p','ba-ux-muted','Medium scene detail · up to 1.2 million pixels. Adjust FPS, resolution, shadows and edge smoothing in the StudyVerse game menu.'));
     display.append(element('p','ba-ux-muted','3D detail is fixed. The interface, controls, icons and text retain native screen resolution. Detailed HUD is enabled by default and can be changed independently.'));
-    const timing=telemetry.view();if(timing){display.append(element('p','ba-ux-muted',`Recent active frames (${timing.frames} samples): ${timing.fps.toFixed(1)} FPS · p95 ${timing.p95.toFixed(1)} ms · worst ${timing.max.toFixed(1)} ms · ${timing.longFrames} frames ≥50 ms.`),element('p','ba-ux-muted',`Worst renderer CPU ${timing.worstCpu.toFixed(1)} ms · simulation ${timing.worstSimulation.toFixed(1)} ms · HUD ${timing.worstHud.toFixed(1)} ms · callback gap ${timing.worstCallback.toFixed(1)} ms · simulation backlog ${timing.maxDebt.toFixed(1)} ms · discarded ${timing.dropped.toFixed(1)} ms.`),element('p','ba-ux-muted',`Worst scenery visibility ${timing.worstVisibility.toFixed(1)} ms · character/effect assembly ${timing.worstAssembly.toFixed(1)} ms · batch upload and draw submission ${timing.worstSubmission.toFixed(1)} ms.`));}
-    const actionStats=telemetry.actions();if(actionStats.length){const details=element('details'),summary=element('summary','','Frame stability by action');details.append(summary,element('p','ba-ux-muted','Action groups overlap. Each row shows session samples since the last display change; intervals include browser scheduling, not just graphics. Worst values may come from different frames.'));for(const a of actionStats)details.append(element('p','ba-ux-muted',a.label+' · '+a.frames+' frames · '+a.longFrames+' long · worst '+a.worst.toFixed(1)+' ms · CPU '+a.cpu.toFixed(1)+' · assembly '+a.assembly.toFixed(1)+' · submit '+a.submission.toFixed(1)+' · simulation '+a.simulation.toFixed(1)+' · backlog '+a.debt.toFixed(1)+' ms · max '+a.draws+' draws · '+(a.uploads/1024).toFixed(1)+' KiB upload · '+a.growth+' buffer/scratch growth'));display.append(details);}
+    const timing=telemetry.view();if(timing){display.append(element('p','ba-ux-muted',`Recent active frames (${timing.frames} samples): ${timing.fps.toFixed(1)} FPS · p95 ${timing.p95.toFixed(1)} ms · worst ${timing.max.toFixed(1)} ms · ${timing.longFrames} frames ≥50 ms.`),element('p','ba-ux-muted',`Worst renderer CPU ${timing.worstCpu.toFixed(1)} ms · simulation ${timing.worstSimulation.toFixed(1)} ms · HUD ${timing.worstHud.toFixed(1)} ms · callback gap ${timing.worstCallback.toFixed(1)} ms · simulation backlog ${timing.maxDebt.toFixed(1)} ms · discarded ${timing.dropped.toFixed(1)} ms.`),element('p','ba-ux-muted',`Worst scenery visibility ${timing.worstVisibility.toFixed(1)} ms · character/effect assembly ${timing.worstAssembly.toFixed(1)} ms · engine render CPU ${timing.worstSubmission.toFixed(1)} ms.`));}
+    const actionStats=telemetry.actions();if(actionStats.length){const details=element('details'),summary=element('summary','','Frame stability by action');details.append(summary,element('p','ba-ux-muted','Action groups overlap. Each row shows session samples since the last display change; intervals include browser scheduling, not just graphics. Worst values may come from different frames.'));for(const a of actionStats)details.append(element('p','ba-ux-muted',a.label+' · '+a.frames+' frames · '+a.longFrames+' long · worst '+a.worst.toFixed(1)+' ms · CPU '+a.cpu.toFixed(1)+' · assembly '+a.assembly.toFixed(1)+' · engine render CPU '+a.submission.toFixed(1)+' · simulation '+a.simulation.toFixed(1)+' · backlog '+a.debt.toFixed(1)+' ms · max '+a.draws+' draws · '+(a.uploads/1024).toFixed(1)+' KiB upload · '+a.growth+' buffer/scratch growth'));display.append(details);}
     const perf=scene?.performance();
-    if(perf)display.append(element('p','ba-ux-muted',`PlayCanvas · ${perf.kind} · ${perf.width} × ${perf.height} · ${perf.draws} scene objects · ${perf.culled} culled · ${perf.submissionMs.toFixed(1)} ms CPU submission`));
+    if(perf)display.append(element('p','ba-ux-muted',`PlayCanvas · ${perf.kind} · ${perf.width} × ${perf.height} · ${perf.draws} scene objects · ${perf.culled} culled · ${perf.submissionMs.toFixed(1)} ms engine render CPU`));
     if(perf)display.append(element('p','ba-ux-muted',`Shield visuals: ${perf.shieldShells??0} transparent shells · required shared shield.`));
     if(perf)display.append(element('p','ba-ux-muted','Integrated animation libraries: '+(perf.animationAssets??0)+' ready · '+Math.round((perf.animationBytes??0)/1024)+' KiB resident animation data. Complete actor-local palettes are baked offline.'));
-    if(lastSettingsPrepareMs!==null)display.append(element('p','ba-ux-muted',`Last settings preparation: ${lastSettingsPrepareMs.toFixed(1)} ms CPU submission (excluded from active frame statistics).`));
+    if(lastSettingsPrepareMs!==null)display.append(element('p','ba-ux-muted',`Last settings preparation: ${lastSettingsPrepareMs.toFixed(1)} ms scene preparation (excluded from active frame statistics).`));
     function toggle(name,value,change,container){const row=element('label','ba-ux-toggle'),text=element('span','',name),control=element('input');control.type='checkbox';control.checked=value;control.addEventListener('change',()=>change(control.checked));row.append(text,control);container.append(row);return control;}
     const difficultyGroup=element('section','ba-difficulty-setting'),difficultyField=element('label','ba-ux-field','Difficulty'),difficulty=element('select'),difficultyHint=element('p','ba-ux-muted');difficulty.setAttribute('aria-label','Difficulty');for(const name of Object.keys(DIFFICULTIES)){const option=element('option','',name+(name===DEFAULT_ARENA_DIFFICULTY?' (default)':''));option.value=name;difficulty.append(option);}difficulty.value=draft.difficulty;const describeDifficulty=()=>{difficultyHint.textContent=DIFFICULTY_DESCRIPTIONS[difficulty.value];};describeDifficulty();function stageDifficulty(value){if(!Object.hasOwn(DIFFICULTIES,value))return;const current=settingsTransition.view();settingsTransition.edit({difficulty:value,lastActiveDifficulty:value==='Relaxed'?current.lastActiveDifficulty:value});}difficulty.onchange=()=>{stageDifficulty(difficulty.value);relaxedControl.checked=difficulty.value==='Relaxed';describeDifficulty();};difficultyField.append(difficulty);difficultyGroup.append(difficultyField,difficultyHint);gameplay.append(difficultyGroup);
     const relaxedControl=toggle('Relaxed mode',draft.difficulty==='Relaxed',value=>{const next=value?'Relaxed':settingsTransition.view().lastActiveDifficulty;stageDifficulty(next);difficulty.value=next;describeDifficulty();},gameplay);
@@ -199,11 +198,11 @@ export function renderSession(ctx){
   // event handlers still use independent views, including during callbacks.
   const frameWorld={};
   let previousActionMask=0;
-  function loop(now){
+  function loop(now,present){
     if(disposed)return;
     // The last composited arena frame is retained while settings are edited.
     // Only the staged preparation frame may draw before the menu closes.
-    if(menuOpen&&!overlay.hidden){processMenuFrame(now);if(!disposed)frame=requestAnimationFrame(loop);return;}
+    if(menuOpen&&!overlay.hidden){processMenuFrame(now);return;}
     const frameSeconds=prev?Math.max(0,(now-prev)/1000):0,dt=Math.min(.05,frameSeconds);prev=now;
     const active=!blocking()&&canUse();
     if(!active&&wasActive){previousActionMask=0;simulation.reset();announcement.hidden=true;motion.stopMovement();presentation.snap(t,motion.gaitView());lastRenderedAt=null;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;}if(active&&!wasActive){previousActionMask=0;simulation.reset();presentation.snap(t,motion.gaitView());lastRenderedAt=lastPresentationAt=null;framePacing.reset();}const elapsed=active&&wasActive?frameSeconds:0;wasActive=active;const simStart=performance.now();
@@ -222,7 +221,7 @@ export function renderSession(ctx){
     }
     if(active){pendingSimulation+=performance.now()-simStart;pendingGap=Math.max(pendingGap,elapsed*1000);}
     const phase=encounter.phase(),victory=phase==='victory',live=!blocking()&&canUse();
-    const renderNeeded=scene&&!failed&&!graphicsLost&&!document.hidden&&framePacing.shouldRender(now,{active:live,cameraOpen,victory})&&(!live&&!cameraOpen&&!victory||gameDisplay.due());
+    const renderNeeded=scene&&!failed&&!graphicsLost&&!document.hidden&&framePacing.shouldRender(now,{active:live,cameraOpen,victory})&&(!live&&!cameraOpen&&!victory||present);
     const hudState=phase+'|'+live+'|'+cameraOpen+'|'+failed+'|'+graphicsLost+'|'+Boolean(latest?.encounter?.paused),hudNeeded=!document.hidden&&(hudState!==lastHudState||(live||victory||phase==='defeat')&&now-lastHud>=1000/10-1);
     const encounterView=renderNeeded||hudNeeded?encounter.view():null;
     if(encounterView){
@@ -241,32 +240,35 @@ export function renderSession(ctx){
         frameWorld.victory=victory?(reducedMotion?.95:Math.min(.95,(t-victoryTime)/.85)):0;
         scene.render(frameWorld,encounterView);
         lastRenderCost=Math.max(0,(performance.now()-start)/1000);
-        if(live){const physicsMs=pendingSimulation,actionMask=frameActionMask(frameWorld);if(interval>0){telemetry.record(interval*1000,lastRenderCost*1000,pendingDiscard,pendingSimulation,pendingHud,pendingGap,pendingDebt,scene.performance(),(previousActionMask|actionMask)&~1||1);}previousActionMask=actionMask;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;lastRenderedAt=now;
-         if(now-lastDiagnostics>=1000){const timing=telemetry.view(),stats=scene.performance();if(timing&&stats){lastDiagnostics=now;reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',rendererKind:scene?.kind,metrics:{fps:Math.min(500,timing.fps),frameIntervalP50Ms:timing.p50,frameIntervalP95Ms:timing.p95,worstFrameIntervalMs:timing.max,longFrameCount:timing.longFrames,physicsMs,animationMs:stats.animationMs,effectsMs:Math.max(0,stats.assemblyMs-stats.animationMs),renderMs:stats.submissionMs,cpuSubmissionMs:stats.submissionMs,canvasWidth:stats.width,canvasHeight:stats.height}});}}
+        if(live){const actionMask=frameActionMask(frameWorld);if(interval>0){telemetry.record(interval*1000,lastRenderCost*1000,pendingDiscard,pendingSimulation,pendingHud,pendingGap,pendingDebt,scene.performance(),(previousActionMask|actionMask)&~1||1);}previousActionMask=actionMask;pendingDiscard=pendingSimulation=pendingHud=pendingGap=pendingDebt=0;lastRenderedAt=now;
+
         }
       }
       catch(e){reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'error',rendererKind:scene?.kind});error('Unable to render arena. Return to StudyVerse and reopen the encounter.');}
     }
     if(hudNeeded){const hudStart=performance.now();lastHudState=hudState;drawHud(encounterView,frameWorld);if(live)pendingHud+=performance.now()-hudStart;}
-    if(!disposed)frame=requestAnimationFrame(loop);
   }
   function keytrap(e){if(e.key!=='Tab')return;const scope=!overlay.hidden?panel:cameraOpen?cameraPanel.root:null;if(!scope)return;const nodes=Array.from(scope.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,a[href],[tabindex="0"]')).filter(n=>!n.closest('[hidden]')&&n.getClientRects().length);if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes[nodes.length-1],focused=document.activeElement;if(e.shiftKey&&(focused===first||focused===scope||!scope.contains(focused))){e.preventDefault();last.focus();}else if(!e.shiftKey&&(focused===last||!scope.contains(focused))){e.preventDefault();first.focus();}}
   lifetime.listen(root,'keydown',keytrap);
   input=createControls(root,stick,thumb,canvas,{attack,skill:activate,buttons:[{button:attackButton,activate:attack},...skillBar.actionButtons.map(({id,button})=>({button,activate:()=>activate(id)}))],canPlay:()=>!blocking()&&canUse(),getSensitivity:()=>controlSettings.view().sensitivity},camera);lifetime.own(()=>input?.dispose());
   const assetAbort=new AbortController();lifetime.own(()=>assetAbort.abort());
   const unsubscribe=ctx.subscribe(stateChanged);lifetime.own(()=>unsubscribe?.());
-  lifetime.own(()=>cancelAnimationFrame(frame));drawHud();
+  drawHud();
   void (async()=>{
+   let stage;
    try{
-    const assets=await loadArenaAssets(assetAbort.signal,(done,total)=>{if(!disposed){loadingMeter.max=total;loadingMeter.value=done;loadingText.textContent=done===total?'Preparing graphics…':'Preparing offline arena · '+done+'/'+total;}});
+    stage=await openArena(canvas,graphicsFailure,graphicsContext,assetAbort.signal);
+    if(disposed){stage.dispose();return;}
+    lifetime.own(()=>stage.dispose());
+    const assets=await loadArenaAssets(stage.app,assetAbort.signal,(done,total)=>{if(!disposed){loadingMeter.max=total;loadingMeter.value=done;loadingText.textContent=done===total?'Preparing graphics…':'Preparing offline arena · '+done+'/'+total;}});
     if(disposed){assets.dispose();return;}lifetime.own(()=>assets.dispose());
     root.style.setProperty('--ba-art','url("'+assets.uiUrl+'")');root.style.setProperty('--ba-hud-art','url("'+assets.hudUrl+'")');
     const art=new Image(),hudArt=new Image();art.src=assets.uiUrl;hudArt.src=assets.hudUrl;await Promise.all([art.decode(),hudArt.decode()]);if(disposed)return;
-    scene=await createScene(canvas,assets,graphicsFailure,graphicsContext,assetAbort.signal);
+    scene=createScene(stage,assets);
     if(disposed){scene.dispose();return;}lifetime.own(()=>scene?.dispose());
     loading=false;loadingNotice.remove();root.classList.remove('ba-loading');simulation.reset();prev=0;drawHud();
-    if(overlay.hidden)canvas.focus({preventScroll:true});if(!disposed)frame=requestAnimationFrame(loop);
-   }catch{if(disposed)return;loading=false;loadingNotice.remove();root.classList.remove('ba-loading');error('The offline arena resources could not be prepared. Re-import the complete game or return to StudyVerse.');}
+    if(overlay.hidden)canvas.focus({preventScroll:true});if(!disposed)stage.clock.start(loop);
+   }catch{if(disposed)return;stage?.dispose();loading=false;loadingNotice.remove();root.classList.remove('ba-loading');error('The offline arena resources could not be prepared. Re-import the complete game or return to StudyVerse.');}
   })();
   }catch(e){dispose();throw e;}
   return dispose;

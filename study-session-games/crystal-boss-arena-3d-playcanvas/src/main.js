@@ -1,6 +1,6 @@
 import './styles/arena.css';
 import './session/study-standard.css';
-import {createFixedStep,createLoop} from 'studyverse/sdk';
+import {createFixedStep,createLoop,prewarmShaders} from 'studyverse/sdk';
 import {createArenaAudio} from './audio/arena-audio.js';
 import {createDuel} from './gameplay/duel.js';
 import {createEncounter} from './session/encounter-state.js';
@@ -17,7 +17,7 @@ export function renderSession(ctx){
   const ui=createHud(),{root,canvas,panel,overlay}=ui;
   const lifetime=new AbortController(),signal=lifetime.signal;
   const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal});
-  const encounter=createEncounter(),audio=createArenaAudio(signal);
+  const encounter=createEncounter(),audio=createArenaAudio(signal,()=>renderer?.app);
   const presentation=createPresentationClock();
   const duel=createDuel(encounter,cue=>audio.play(cue));
   let host=ctx.getState(),ready=false,blocked=false,disposed=false,started=false;
@@ -37,7 +37,7 @@ export function renderSession(ctx){
     live=running;hudTime=0;simulation.reset();presentation.reset();renderer?.resetClock();
     audio.pause(!running);
     if(!running){input?.release();duel.halt();clock?.stop();}
-    else clock?.start();
+    else clock?.start(renderer.app);
   }
   function open(){
     overlay.hidden=false;ui.hud.inert=true;canvas.inert=true;sync();
@@ -122,7 +122,7 @@ export function renderSession(ctx){
   function dispose(){
     if(disposed)return;disposed=true;
     clearTimeout(finishTimer);unsubscribe?.();flow.dispose();input?.release();
-    clock?.dispose();renderer?.dispose();audio.dispose();lifetime.abort();root.remove();
+    clock?.dispose();audio.dispose();renderer?.dispose();lifetime.abort();root.remove();
   }
   listen(document,'visibilitychange',sync);
   listen(window,'blur',()=>{if(enabled())guide();});
@@ -184,8 +184,13 @@ export function renderSession(ctx){
         actions:Object.entries(ui.actions).map(([key,button])=>({button,activate:()=>activate(key)}))});
       clock=createLoop(frame,{maxDt:.05,profile:true});
       stage='render';
-      ready=true;ui.loading.hidden=true;
-      draw();receive(ctx.getState());
+      draw();
+      await prewarmShaders(renderer.app,renderer.app.scene);
+      if(disposed)return;
+      ready=true;
+      if(blocked)return;
+      ui.loading.hidden=true;
+      receive(ctx.getState());
     }catch(error){
       unavailable(error,stage);
     }

@@ -2,14 +2,13 @@
 // Rendering is separate from the simulation and StudyVerse answer contract.
 import {buildTrack,startingCar,stepDriving,parkingStatus,assistedRoute,driveAssisted} from './driving-physics.js';
 import {createTraffic,moveTraffic} from './traffic-obstacles.js';
-import {display} from './platform-display.js';
 import {createScene3D} from './scene-3d.js';
 
 export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onCollision,onGraphics}){
   let graphicsReady=false;
   const scene=createScene3D(canvas,(ready,message)=>{graphicsReady=ready;clearInput();if(!ready)stopFrame();else if(!paused&&!locked){render();startFrame();}if(graphicsReady===ready)onGraphics?.(ready,message);});
   let track=null,vehicle=null,options=[],buttons=[],movingCars=[],locked=true,paused=false,cameraMode='chase',visualDt=0,resetView=true,wheelPhase=0;
-  let waypoints=[],assistedIndex=-1,raf=0,previousFrame=0,previousReport=0,lastGuide='',lastReady=false;
+  let waypoints=[],assistedIndex=-1,previousFrame=0,previousReport=0,lastGuide='',lastReady=false;
   const input={forward:false,reverse:false,left:false,right:false,brake:false};
   const commands=Object.keys(input);
   const clearInput=()=>{for(const key of commands)input[key]=false;};
@@ -43,8 +42,7 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
       onChange({...snapshot(),guide});
     }
   }
-  function frame(now){
-    raf=0;
+  function frame(now,present){
     if(locked||paused||!graphicsReady||!track||!vehicle)return;
     const dt=Math.min((now-(previousFrame||now))/1000,.05);
     previousFrame=now;visualDt=Math.min(.1,visualDt+Math.max(0,dt));
@@ -56,11 +54,10 @@ export function createParkingLot({bays,canvas,scroller,onChange,onAssist,onColli
     if(moveTraffic(movingCars,dt,track,vehicle)){
       vehicle=startingCar(track);resetView=true;wheelPhase=0;clearInput();waypoints=[];assistedIndex=-1;onCollision?.();
     }
-    if(display.due())render(now);
-    startFrame();
+    if(present)render(now);
   }
-  function stopFrame(){if(raf)cancelAnimationFrame(raf);raf=0;previousFrame=0;visualDt=0;}
-  function startFrame(){if(!raf&&!locked&&!paused&&graphicsReady)raf=requestAnimationFrame(frame);}
+  function stopFrame(){scene?.clock()?.stop();previousFrame=0;visualDt=0;}
+  function startFrame(){if(!locked&&!paused&&graphicsReady)scene.clock().start(frame);}
   function mount(offeredOptions){
     lock();options=[...offeredOptions];track=buildTrack(options.length);vehicle=startingCar(track);resetView=true;wheelPhase=0;
     movingCars=createTraffic(track);

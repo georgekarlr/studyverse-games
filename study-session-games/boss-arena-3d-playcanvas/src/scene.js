@@ -20,10 +20,13 @@ import {openStage} from './platform-display.js';
 import {createVisibility} from './arena-visibility.js';
 import {createArenaMeshes,createShields} from './arena-playcanvas-mesh.js';
 
-export async function createScene(canvas,assets,onLost,onContext,signal){
-  const stage=await openStage(canvas,signal,(ok,message,recovering)=>{
+export function openArena(canvas,onLost,onContext,signal){
+  return openStage(canvas,signal,(ok,message,recovering)=>{
     if(!ok&&!recovering)onLost(message);else onContext(!ok);
   });
+}
+
+export function createScene(stage,assets){
   let composite,shieldRenderer,closed=false,report=null,ambient;
   function dispose(){
     if(closed)return;
@@ -41,7 +44,7 @@ export async function createScene(canvas,assets,onLost,onContext,signal){
   const lod=createActorLod(),activeKeys=new Set();let actorLod='base',actorBudget=null;
   let eye=[0,4,9],lastTime=0;const motion=Object.fromEntries(Object.entries(assets.composites||{}).filter(([,a])=>a.motion).map(([k,a])=>[k,a.motion]));
   const animationAssets=Object.keys(motion).length,animationBytes=Object.values(assets.composites).reduce((n,a)=>n+(a.motion?.byteLength||0)+(a.body?.byteLength||0),0);
-  const cameraAnchor=createCameraAnchor(),bodyPlayback=createBodyPlayback(),framing=createCameraFraming();const quality='Medium',budget=getVisualBudget(),lowActorBudget={...budget,detail:0};
+  const cameraAnchor=createCameraAnchor(),bodyPlayback=createBodyPlayback(),framing=createCameraFraming();const quality='Medium',budget=getVisualBudget(),lowActorBudget={...budget,detail:0},displayBudget={...budget,shadow:512};
   function draw(shape,base,color,glow=0,metal=.2,ground=0){const level=actorLod,name=instances.resolve(shape,level);if(!frustum.visibleActor(base,RADII[name]||2)){metrics.cull();return;}instances.add(name,base,color,glow,metal,ground);}
 
   composite=createArenaMeshes(stage.app,assets,budget.detail);
@@ -117,7 +120,7 @@ export async function createScene(canvas,assets,onLost,onContext,signal){
   }
   function render(world,settings){
     if(closed)return;
-    const size=stage.prepare({...budget,shadow:512});
+    const size=stage.prepare(displayBudget);
     if(!size)return;
     const {width:w,height:h}=size;
     animationMs=0;culled=0;
@@ -133,9 +136,9 @@ export async function createScene(canvas,assets,onLost,onContext,signal){
     lastTime=t;
     framing.prepare(visualDt,world.reducedMotion,camera.mode);
     const placement=cameraPlacement(camera,anchor,boss,size.width<size.height,framing,w/h);eye=placement.eye;const target=placement.target;
-    stage.camera.setPosition(...eye);
-    stage.camera.lookAt(target.x,1.55,target.z);
-    frustum.update(stage.camera);
+    stage.cameraEntity.setPosition(...eye);
+    stage.cameraEntity.lookAt(target.x,1.55,target.z);
+    frustum.update(stage.cameraEntity);
     const visibilityStarted=performance.now();
     // Only Guardian focus checks scenery against the guardian directly.
     const sameVisibility=visibilityKey.matches(eye[0],eye[1],eye[2],target.x,target.z,
@@ -193,10 +196,9 @@ export async function createScene(canvas,assets,onLost,onContext,signal){
     shieldRenderer.render(shield.shells);
     const counters=composite.finish();
     assemblyMs=performance.now()-assemblyStarted;
-    const start=performance.now();
-    stage.render(world.t);
+    stage.render();
     report={...counters,kind:stage.kind,width:w,height:h,animationMs,visibilityMs,assemblyMs,
-      submissionMs:performance.now()-start,culled,shieldShells:shield.shells.length,
+      submissionMs:stage.app.stats.cpuRenderTime??0,culled,shieldShells:shield.shells.length,
       animationAssets,animationBytes,matrixGrowth:matrixFrameGrowth()};
     }finally{endMatrixFrame();}
   }

@@ -1,4 +1,4 @@
-import {getPerformanceProfile,reportGraphicsDiagnostic} from 'studyverse/sdk';
+import {getPerformanceProfile} from 'studyverse/sdk';
 const presets={
   Auto:{scale:1,lod:24},Low:{scale:.55,lod:48},Medium:{scale:.75,lod:28},
   High:{scale:1,lod:14},Ultra:{scale:1,lod:6}
@@ -21,9 +21,7 @@ export function createGraphicsControl(root){
     const cpu=Math.max(0,now-start);
     if(report)report.textContent=['PlayCanvas',kind==='webgpu'?'WebGPU':'WebGL 2',
       view.width+' × '+view.height,stats.groups+' batches',stats.triangles+' triangles',
-      cpu.toFixed(1)+' ms CPU submission'].join(' · ');
-    reportGraphicsDiagnostic({code:'unknown_error',stage:'render',severity:'info',
-      rendererKind:kind,canvasWidth:view.width,canvasHeight:view.height,cpuSubmissionMs:cpu});
+      cpu.toFixed(1)+' ms scene preparation'].join(' · ');
   }
   return {frame,publish};
 }

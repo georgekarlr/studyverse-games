@@ -1,12 +1,18 @@
+import { Sound, SoundInstance } from 'playcanvas';
+
 // Short one-shot cues. Generate the buffers once on an explicit audio gesture.
-export function createSound() {
-  let ctx = null,
-    clips = null;
+export function createSound(application) {
+  let manager, clips;
+  const voices = new Set();
+  function release(voice) {
+    voices.delete(voice);
+  }
   function enable() {
-    if (!window.AudioContext) return false;
     try {
-      if (!ctx) {
-        ctx = new AudioContext();
+      manager = application()?.soundManager;
+      const ctx = manager?.context;
+      if (!ctx) return false;
+      if (!clips) {
         clips = {};
         for (const [id, f, seconds] of [
           ['jump', 490, 0.09],
@@ -30,7 +36,7 @@ export function createSound() {
               Math.sin(Math.PI * q) *
               (1 - q);
           }
-          clips[id] = clip;
+          clips[id] = new Sound(clip);
         }
       }
       ctx.resume().catch(() => {});
@@ -42,15 +48,14 @@ export function createSound() {
   return {
     enable,
     play(id) {
-      if (!ctx || !clips?.[id] || ctx.state !== 'running') return;
-      const source = ctx.createBufferSource();
-      source.buffer = clips[id];
-      source.connect(ctx.destination);
-      source.start();
+      if (!clips?.[id] || voices.size >= 6 || manager.context.state !== 'running') return;
+      const voice = new SoundInstance(manager, clips[id], { onStop: release });
+      if (voice.play()) voices.add(voice);
     },
     dispose() {
-      ctx?.close().catch(() => {});
-      ctx = null;
+      for (const voice of voices) voice.stop();
+      voices.clear();
+      manager = null;
       clips = null;
     },
   };

@@ -1,5 +1,5 @@
-import {Entity,Mesh,MeshInstance,StandardMaterial,Texture} from 'playcanvas';
-import {COMPOSITE_FLOATS,MAX_COMPOSITE_PARTS,packCompositePart} from './arena-composite-format.js';
+import {Entity,Mat4,Quat,Vec3,Mesh,MeshInstance,StandardMaterial,Texture} from 'playcanvas';
+import {COMPOSITE_PALETTE,COMPOSITE_FLOATS,MAX_COMPOSITE_PARTS,packCompositePart} from './arena-composite-format.js';
 
 // Each baked variant addresses a subset of the common vertex table. Compact
 // it once so a pose only updates vertices used by that particular costume.
@@ -33,8 +33,8 @@ function attach(app,mesh,mat,cast=false,receive=false){
   node.addComponent('render',{meshInstances:[new MeshInstance(mesh,mat,node)],castShadows:cast,receiveShadows:receive});
   app.root.addChild(node);return node;
 }
-function stream(app,geometry,mat,{actor=false,environment=false,rigid=false}={}){
-  const mesh=new Mesh(app.graphicsDevice),v=geometry.vertices,stride=rigid?6:7;
+function stream(app,geometry,mat,{actor=false,environment=false}={}){
+  const mesh=new Mesh(app.graphicsDevice),v=geometry.vertices,stride=7;
   const count=v.length/stride;
   const pos=new Float32Array(count*3),normal=new Float32Array(count*3),color=new Uint8Array(count*4);
   let node=null;
@@ -42,7 +42,7 @@ function stream(app,geometry,mat,{actor=false,environment=false,rigid=false}={})
   function update(p){
     let last=-1,ix,iy,iz,r,g,b;
     for(let i=0,j=0,k=0;i<v.length;i+=stride,j+=3,k+=4){
-      const a=rigid?0:v[i+6];
+      const a=v[i+6];
       if(a!==last){
         last=a;
         ix=1/Math.max(1e-12,p[a]**2+p[a+1]**2+p[a+2]**2);
@@ -91,11 +91,16 @@ export function createArenaMeshes(app,assets,detail){
     if(!pool){pool={slots:[],used:0};pools.set(tag,pool);}
     let slot=pool.slots[pool.used++];
     if(!slot){
-      const rigid=kind==='rigid',actor=!rigid&&kind!=='effects';
-      const asset=assets.composites[kind],variant=asset?.variants[key];
-      const geometry=rigid?assets.base[key]:compact(asset,variant);
-      const mesh=stream(app,geometry,actor?lit:cue,{actor,rigid});
-      slot={mesh,variant,data:new Float32Array((rigid?1:MAX_COMPOSITE_PARTS)*COMPOSITE_FLOATS)};
+      if(kind==='rigid'){
+        const mat=material(false);
+        mat.diffuseVertexColor=false;mat.update();
+        const node=attach(app,assets.base[key],mat);
+        slot={node,mat,mesh:{hide(){node.enabled=false;}}};
+      }else{
+        const actor=kind!=='effects',asset=assets.composites[kind],variant=asset.variants[key];
+        const mesh=stream(app,compact(asset,variant),actor?lit:cue,{actor});
+        slot={mesh,variant,data:new Float32Array(MAX_COMPOSITE_PARTS*COMPOSITE_FLOATS)};
+      }
       pool.slots.push(slot);
     }
     slot.used=0;
@@ -105,9 +110,18 @@ export function createArenaMeshes(app,assets,detail){
     uploads+=slot.mesh.bytes;draws++;
     return slot.mesh.update(slot.data);
   }
-  function draw(name,m,color,glow,metal,ground){
-    const slot=acquire('rigid',name);
-    packCompositePart(slot.data,0,m,color,glow,metal,ground);submit(slot);
+  // Rigid effects share the native GLB mesh. Only transform and tint change.
+  const matrix=new Mat4(),rotation=new Quat(),scale=new Vec3();
+  function draw(name,m,color,glow=0){
+    const {node,mat}=acquire('rigid',name);
+    matrix.set(m);
+    node.setLocalPosition(m[12],m[13],m[14]);
+    node.setLocalScale(matrix.getScale(scale));
+    node.setLocalRotation(rotation.setFromMat4(matrix));
+    const rgb=COMPOSITE_PALETTE[color]||color,light=1+.55*glow;
+    mat.diffuse.set(Math.min(1,rgb[0]*light),Math.min(1,rgb[1]*light),Math.min(1,rgb[2]*light));
+    mat.update();
+    node.enabled=true;draws++;
   }
   function record(shape,m,color,local,glow,metal,ground){
     if(!active)return false;
@@ -141,18 +155,15 @@ export function createArenaMeshes(app,assets,detail){
     const visible=new Set(groups.map(group=>group.id));
     for(const [id,node] of environment)node.enabled=visible.has(id);
   }
-  return {begin,draw,record,capture,captureBaked,setEnvironment,finish,dispose(){lit.destroy();cue.destroy();}};
+  return {begin,draw,record,capture,captureBaked,setEnvironment,finish,dispose(){
+    for(const pool of pools.values())for(const slot of pool.slots)slot.mat?.destroy();
+    lit.destroy();cue.destroy();
+  }};
 }
 
 // Retain the packaged transparent dome and its mask, with one shared mesh.
 export function createShields(app,asset){
-  const mesh=new Mesh(app.graphicsDevice),v=asset.vertices;
-  const positions=[],normals=[],uv=[];
-  for(let i=0;i<v.length;i+=8){
-    positions.push(v[i],v[i+1],v[i+2]);normals.push(v[i+3],v[i+4],v[i+5]);uv.push(v[i+6],v[i+7]);
-  }
-  mesh.setPositions(positions);mesh.setNormals(normals);mesh.setUvs(0,uv);
-  mesh.setIndices(asset.indices);mesh.update();
+  const mesh=asset.mesh;
   const mask=new Texture(app.graphicsDevice,{width:asset.size,height:asset.size,mipmaps:true});
   const pixels=mask.lock();
   for(let i=0;i<asset.mask.length;i++){

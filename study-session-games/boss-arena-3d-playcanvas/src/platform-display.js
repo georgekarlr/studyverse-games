@@ -1,92 +1,121 @@
-import {Application,Entity,Color,createGraphicsDevice,DEVICETYPE_WEBGPU,DEVICETYPE_WEBGL2,RESOLUTION_FIXED} from 'playcanvas';
-import {createLoop,observeViewport,getPerformanceProfile,registerGraphicsEffects,reportGraphicsDiagnostic} from 'studyverse/sdk';
+import {Application,Entity,Color,createGraphicsDevice,DEVICETYPE_WEBGPU,DEVICETYPE_WEBGL2} from 'playcanvas';
+import {createLoop,attachContextLossHandler,getPerformanceProfile,reportGraphicsDiagnostic} from 'studyverse/sdk';
+import {createSurface} from './surface.js';
 
-// The SDK gates presentation only. Encounter time and input stay on the
-// existing simulation loop, and paused dialogs don't run a second engine tick.
-let clock=null,ready=true,demand=false,running=false;
-export const display={due(){
-  if(!clock)return true;
-  demand=true;
-  if(!running){running=true;clock.start();ready=true;}
-  if(!ready)return false;
-  ready=false;return true;
-}};
+// One application per sandbox. Run input and simulation even on capped ticks.
+// The SDK listener grants presentation for the current PlayCanvas tick only.
+export function createDisplayClock(app){
+  let callback,due=false;
+  const clock=createLoop(()=>{due=true;},{onVisibilityChange:subscribe});
+  function tick(){
+    const present=due;
+    due=false;
+    if(callback&&!document.hidden)callback(performance.now(),present);
+  }
+  function subscribe(){
+    app.off('framerender',tick);
+    if(callback&&!document.hidden)app.on('framerender',tick);
+    due=false;
+  }
+  function stop(){
+    callback=null;
+    app.off('framerender',tick);
+    clock.stop();
+    due=false;
+  }
+  return {app,getStats:clock.getStats,start(fn){
+    if(callback===fn)return;
+    callback=fn;
+    clock.start(app);
+    subscribe();
+  },stop,dispose(){stop();clock.dispose();}};
+}
 
-export async function openStage(canvas,signal,availability){
+export async function openStage(canvas,signal,availability,zUp=false){
   const low=getPerformanceProfile().tier==='low';
   const device=await createGraphicsDevice(canvas,{
     deviceTypes:low?[DEVICETYPE_WEBGL2]:[DEVICETYPE_WEBGPU,DEVICETYPE_WEBGL2],
     antialias:false,alpha:false,stencil:false
   });
   if(signal.aborted||![DEVICETYPE_WEBGPU,DEVICETYPE_WEBGL2].includes(device.deviceType)){
-    device.destroy();throw Error('Arena graphics unavailable.');
+    device.destroy();throw Error('Scene graphics unavailable.');
   }
-  let app,viewport,unsubscribe,paused=false,closed=false,timeout,poll;
-  let aa=null,override=null,currentShadow=-1,size,last=null;
+  let app,surface,recovery,clock,timeout,paused=false,closed=false,override=null;
   function lost(){
     if(paused||closed)return;
-    paused=true;last=null;
-    availability(false,'Restoring the arena…',true);
-    poll=setInterval(restored,150);
+    paused=true;
+    availability(false,'Restoring the scene…',true);
     timeout=setTimeout(()=>{
-      clearInterval(poll);
-      if(!closed&&paused)availability(false,'Graphics could not recover. Reopen the arena.',false);
+      if(!closed&&paused)availability(false,'Graphics could not recover. Reopen the scene.',false);
     },10000);
   }
   function restored(){
-    if(!paused||closed||device.contextLost)return;
-    clearInterval(poll);clearTimeout(timeout);
-    paused=false;availability(true,'Arena ready.',false);
+    if(!paused||closed)return;
+    clearTimeout(timeout);
+    paused=false;
+    availability(true,'Scene ready.',false);
   }
   function dispose(){
     if(closed)return;
-    closed=true;clearInterval(poll);clearTimeout(timeout);
-    device.off('devicelost',lost);device.off('devicerestored',restored);
-    clock?.dispose();clock=null;running=demand=false;ready=true;
-    viewport?.dispose();unsubscribe?.();
+    closed=true;
+    clearTimeout(timeout);
+    recovery?.dispose();
+    clock?.dispose();
+    surface?.dispose();
     if(app)app.destroy();else device.destroy();
   }
   try{
     app=new Application(canvas,{graphicsDevice:device});
     app.autoRender=false;
-    const camera=new Entity('Arena camera',app);
-    camera.addComponent('camera',{reverseZ:device.deviceType===DEVICETYPE_WEBGPU,clearColor:new Color(.06,.095,.15),fov:60,nearClip:.1,farClip:512});
+    const camera=new Entity('Scene camera',app);
+    camera.addComponent('camera',{reverseZ:device.deviceType===DEVICETYPE_WEBGPU,clearColor:new Color(.06,.095,.15),fov:60,nearClip:.1,farClip:zUp?14000:512});
+    // The Z-up scene and HTML labels share a world-to-clip matrix.
+    let matrix=new Float32Array(16),background;
+    if(zUp)camera.camera.calculateProjection=projection=>projection.data.set(matrix);
     app.root.addChild(camera);
-    const sun=new Entity('Arena light',app);
+    const sun=new Entity('Scene light',app);
     sun.addComponent('light',{type:'directional',color:new Color(1,.96,.89),intensity:1.12,
       shadowDistance:48,shadowBias:.12,normalOffsetBias:.035});
-    sun.setLocalEulerAngles(25,0,28);
+    sun.setLocalEulerAngles(zUp?55:25,0,28);
     app.root.addChild(sun);
-    app.scene.ambientLight.set(.57,.62,.71);
-    viewport=observeViewport(canvas,metrics=>{size=metrics;},{maxDpr:low?1:1.6,maxDimension:4096});
-    unsubscribe=registerGraphicsEffects({shadows(level){override=level;},antiAliasing(level){aa=level;}});
-    clock=createLoop(()=>{
-      if(!demand){clock.stop();running=false;}
-      demand=false;ready=true;
-    },{emitTelemetry:false});
-    device.on('devicelost',lost);device.on('devicerestored',restored);
+    if(zUp)app.scene.ambientLight.set(.70,.74,.80);
+    else app.scene.ambientLight.set(.57,.62,.71);
+    const shadows={off:0,low:512,medium:1024,high:1536};
+    let currentShadow=-1;
+    surface=createSurface(app,camera.camera,{maxDpr:low?1:1.6,pixels:low?1050000:2100000,
+      shadows(level){override=level;}});
+    recovery=attachContextLossHandler(app,{onLost:lost,onRestored:restored});
+    app.start();
+    clock=createDisplayClock(app);
     reportGraphicsDiagnostic({code:'unknown_error',stage:'init',severity:'info',rendererKind:device.deviceType,rendererSupport:'supported'});
     function prepare(config){
       if(closed||paused)return null;
-      if(device.contextLost){lost();return null;}
-      const resolution={off:0,low:512,medium:1024,high:1536}[override]??(low?0:config.shadow);
-      if(currentShadow!==resolution){
-        currentShadow=resolution;
-        if(resolution)sun.light.shadowResolution=resolution;
-        sun.light.castShadows=resolution>0;
+      const size=surface.configure(config.scale,config.pixels);
+      if(!size.width||!size.height)return null;
+      if(zUp)size.shadow=override??(low?'off':'medium');
+      else{
+        size.shadow=shadows[override]??(low?0:config.shadow);
+        if(currentShadow!==size.shadow){
+          currentShadow=size.shadow;
+          if(currentShadow)sun.light.shadowResolution=currentShadow;
+          sun.light.castShadows=currentShadow>0;
+        }
+        size.contacts=override!=='off';
       }
-      const {backingWidth:w,backingHeight:h}=size;
-      const scale=Math.min(config.scale*(aa==='high'?1.5:aa==='low'?1.2:1),
-        Math.sqrt(config.pixels/(w*h)),4096/Math.max(w,h));
-      const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
-      if(width!==device.width||height!==device.height)app.setCanvasResolution(RESOLUTION_FIXED,width,height);
-      return {width:device.width,height:device.height,cssWidth:size.width,cssHeight:size.height,
-        contacts:override!=='off',shadow:resolution};
+      return size;
     }
-    function render(elapsed){
-      app.update(last===null?0:Math.min(.05,Math.max(0,elapsed-last)));
-      last=elapsed;app.render();
+    function project(vp,color){
+      matrix=vp;
+      if(color!==background){
+        background=color;
+        camera.camera.clearColor=new Color().fromString(color);
+      }
+      app.renderNextFrame=true;
     }
-    return {app,camera,kind:device.deviceType,prepare,render,dispose};
+    function render(eye,target){
+      if(eye){camera.setPosition(...eye);camera.lookAt(...target);}
+      app.renderNextFrame=true;
+    }
+    return {app,clock,size:surface.size,camera:camera.camera,cameraEntity:camera,kind:device.deviceType,prepare,render:zUp?project:render,dispose};
   }catch(error){dispose();throw error;}
 }

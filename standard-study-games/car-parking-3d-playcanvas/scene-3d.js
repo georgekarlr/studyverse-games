@@ -91,5 +91,5 @@ export function createScene3D(canvas,onAvailability){
 
   if(!gpu.end())return [];return track.bays.map(bay=>anchor(bay.centerX,bay.minY+28,28));
  }
- return {prepare:gpu.prepare,ready:gpu.ready,resize,draw,dispose:gpu.dispose};
+ return {clock:gpu.clock,prepare:gpu.prepare,ready:gpu.ready,resize,draw,dispose:gpu.dispose};
 }

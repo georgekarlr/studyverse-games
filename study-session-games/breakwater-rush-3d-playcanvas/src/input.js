@@ -1,3 +1,4 @@
+import {bindKeyboard} from './game-keyboard.js';
 import { button, el } from './study.js';
 export function controls(root, signal, active, onPause) {
   const zone = el('div', 'touch'),
@@ -70,7 +71,7 @@ export function controls(root, signal, active, onPause) {
   listen(jump, 'click', (e) => {
     if (!e.detail && active()) queued = e.timeStamp || performance.now();
   });
-  listen(window, 'keydown', (e) => {
+  bindKeyboard(signal, (e) => {
     if (
       !active() ||
       e.altKey ||
@@ -100,9 +101,8 @@ export function controls(root, signal, active, onPause) {
       return;
     e.preventDefault();
     if (e.code === 'Space' && !e.repeat) queued = e.timeStamp || performance.now();
-    keys.add(e.code);
-  });
-  listen(window, 'keyup', (e) => keys.delete(e.code));
+    if (!e.repeat) keys.add(e.code);
+  }, (e) => keys.delete(e.code));
   const pressed = (a, b) => Number(keys.has(a) || keys.has(b));
   return {
     zone,

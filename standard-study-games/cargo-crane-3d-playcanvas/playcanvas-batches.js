@@ -21,8 +21,34 @@ function clipVolume(){
   return {set,diameter};
 }
 
+// Keep just the vertex attributes needed for the multi-color scene batches.
+// Read once from the PlayCanvas CPU buffers, then retire the source container.
+export function extractBatches(app,library){
+  const {asset,meshes}=library;
+  const output=Object.create(null);
+  try{
+    for(const [name,mesh] of Object.entries(meshes)){
+      const n=mesh.vertexBuffer.numVertices,count=mesh.primitive[0].count;
+      const points=new Float32Array(n*3),directions=new Float32Array(n*3),indices=new Uint16Array(count);
+      if(mesh.getPositions(points)!==n||mesh.getNormals(directions)!==n||mesh.getIndices(indices)!==count)
+        throw Error('Incomplete scenery mesh.');
+      for(let i=0;i<points.length;i+=3){
+        const x=points[i],y=points[i+1],z=points[i+2],length=Math.hypot(directions[i],directions[i+1],directions[i+2]);
+        if(!(Math.abs(x)<=.501&&Math.abs(y)<=.501&&z>=-.001&&z<=1.001&&Math.abs(length-1)<.002))
+          throw Error('Invalid scenery bounds.');
+      }
+      for(const index of indices)if(index>=n)throw Error('Invalid scenery index.');
+      output[name]={points,directions,indices};
+    }
+    return output;
+  }finally{
+    asset.unload();
+    app.assets.remove(asset);
+  }
+}
+
 function makePage(app,source,surface){
-  const {vertices,indices}=source,n=vertices.length/6;
+  const {points,directions,indices}=source,n=points.length/3;
   const limit=Math.floor(65535/n);
   if(!limit)throw Error('Model exceeds the vertex budget.');
   let positions,normals,colors,uv,faces,capacity=0,dirty=false,count=0,uploaded=0,idle=0;
@@ -47,20 +73,27 @@ function makePage(app,source,surface){
   }
   function append(x,y,z,w,d,h,angle,spin,palette){
     const index=count++,prev=slots[index];
+    let same=prev&&prev.paint.length===palette.length;
+    if(same)for(let i=0;i<palette.length;i++)if(prev.paint[i]!==palette[i]){same=false;break;}
     if(prev&&prev.x===x&&prev.y===y&&prev.z===z&&prev.w===w&&prev.d===d&&prev.h===h&&
-      prev.angle===angle&&prev.spin===spin&&prev.paint.length===palette.length&&
-      palette.every((color,i)=>prev.paint[i]===color))return;
+      prev.angle===angle&&prev.spin===spin&&same)return;
     dirty=true;
     if(index===capacity)grow();
-    const paint=palette.slice();
-    slots[index]={x,y,z,w,d,h,angle,spin,paint};
-    const rgb=paint.map(color=>parseInt(color.slice(1),16));
-    const top=rgb[0],side=rgb[1]??top,end=rgb[2]??side;
-    const swatch=rgb.length>=5?rgb:[top,side,end,side,end];
+    const slot=prev??(slots[index]={paint:[],swatch:new Uint32Array(5)});
+    slot.x=x;slot.y=y;slot.z=z;slot.w=w;slot.d=d;slot.h=h;slot.angle=angle;slot.spin=spin;
+    const swatch=slot.swatch;
+    if(!same){
+      slot.paint.length=palette.length;
+      for(let i=0;i<palette.length;i++)slot.paint[i]=palette[i];
+      for(let i=0;i<5;i++){
+        const color=(palette.length>=5?palette[i]:palette[i===3?1:i===4?2:i])??palette[1]??palette[0];
+        swatch[i]=parseInt(color.slice(1),16);
+      }
+    }
     const c=Math.cos(angle),s=Math.sin(angle),ca=Math.cos(spin),sa=Math.sin(spin);
-    for(let i=0,v=index*n;i<vertices.length;i+=6,v++){
-      const px=vertices[i],py=vertices[i+1],pz=vertices[i+2];
-      const nx=vertices[i+3],ny=vertices[i+4],nz=vertices[i+5];
+    for(let i=0,v=index*n;i<points.length;i+=3,v++){
+      const px=points[i],py=points[i+1],pz=points[i+2];
+      const nx=directions[i],ny=directions[i+1],nz=directions[i+2];
       const dx=w*px,dy=ca*d*py-sa*h*(pz-.5),dz=sa*d*py+ca*h*(pz-.5)+h*.5;
       const wx=x+c*dx-s*dy,wy=y+s*dx+c*dy;
       positions[v*3]=wx;positions[v*3+1]=wy;positions[v*3+2]=z+dz;

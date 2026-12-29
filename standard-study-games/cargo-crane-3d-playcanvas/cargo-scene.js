@@ -42,5 +42,5 @@ export function createCargoScene(canvas,onAvailability){
     view.model(x,y,lower,.48,.42,.07,steel,'spreader',0);
     return view.end();
   }
-  draw.resetMotion=()=>{camera=null;lifts.clear();};draw.prepare=view.prepare;draw.ready=view.ready;draw.dispose=()=>{lifts.clear();view.dispose();};return draw;
+  draw.resetMotion=()=>{camera=null;lifts.clear();};draw.clock=view.clock;draw.prepare=view.prepare;draw.ready=view.ready;draw.dispose=()=>{lifts.clear();view.dispose();};return draw;
 }

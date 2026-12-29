@@ -31,18 +31,19 @@ export function createGpuView(canvas,onAvailability=()=>{}){
     return false;
   }
   async function initialize(){
-    let step='decode';
+    let step='init';
     try{
-      const library=await loadStudyAssets(abort.signal,n=>{
+      const engine=await openStage(canvas,abort.signal,availability,true);
+      if(closed){engine.dispose();return false;}
+      stage=engine;
+      step='decode';
+      const library=await loadStudyAssets(stage.app,abort.signal,n=>{
         if(notice)notice.textContent='Preparing offline graphics · '+n+'/4';
       });
       if(closed){library.dispose?.();return false;}
       assets=library;
       if(assets.url)root.style.setProperty('--operator-art','url("'+assets.url+'")');
       step='init';
-      const engine=await openStage(canvas,abort.signal,availability);
-      if(closed){engine.dispose();return false;}
-      stage=engine;
       batches=createBatches(stage.app,assets);
       availability(true,'Ready');
       return ready;
@@ -72,7 +73,7 @@ export function createGpuView(canvas,onAvailability=()=>{}){
       return true;
     }catch(error){return fail(error,'render');}
   }
-  return {prepare:()=>task??=initialize(),ready:()=>ready,begin,model,end,
+  return {clock:()=>stage?.clock,prepare:()=>task??=initialize(),ready:()=>ready,begin,model,end,
     motion:t=>sampleMotion(assets?.curve,t),dispose};
 }
 

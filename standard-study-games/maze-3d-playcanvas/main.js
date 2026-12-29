@@ -1,4 +1,4 @@
-import {display} from './platform-display.js';
+import {bindKeyboard} from './game-keyboard.js';
 import {createMazeScene} from './maze-scene.js';
 import {gameplayKey,nativeActivation,restoreGameFocus} from './keyboard-controls.js';
 import {setText,setMeter,setPressed,setTone} from './hud-view.js';
@@ -48,7 +48,7 @@ let renderScene=null;
 let graphicsReady=false,item=null,options=[],world=null,page=0,position=null,moves=0;
 let explored=new Set(),phase='loading',overlay='',overlayFocus=null;
 let targetId=null,targetDistances=new Map();
-let held=null,frame=null,frameCount=0;
+let held=null;
 const keyOf=(x,y)=>x+','+y;
 const activeOptions=()=>options.slice(page*pageSize,(page+1)*pageSize);
 const activeCount=()=>Math.max(0,Math.min(pageSize,options.length-page*pageSize));
@@ -157,8 +157,8 @@ function createArrowHazard(){
  };
 }
 const arrows=createArrowHazard();
-let hazardFrame=null,hazardLast=null,hazardFrameCount=0,scopedHazardsFinished=false;
-const nativeHazardTimer=typeof window.setInterval==='function'&&typeof window.clearInterval==='function';
+let hazardLast=null;
+
 function arrowViewport(){
  const cell=boardWidth/cameraCols;
  if(!(cell>0)||lastWidth<=0||lastHeight<=0)return null;
@@ -168,45 +168,33 @@ function arrowViewport(){
 function renderProjectiles(dt=0){
  const v=arrowViewport();
  if(!world||!position||!v)return;
- renderScene({world,position,cell:v.cell,tileView,hazard:arrows.current(),dt:dt/1000,instant:scopedHazardsFinished||Boolean(overlay)||phase!=='playing'});
+ renderScene({world,position,cell:v.cell,tileView,hazard:arrows.current(),dt:dt/1000,instant:Boolean(overlay)||phase!=='playing'});
 }
 function projectileHit(swept=false){
  // Retain the protected START and answer gates from the previous version.
  return world.grid[position.y]?.[position.x]==='.'&&arrows.hit(position,swept);
 }
 let pendingVisualMs=0;
-function tickHazards(dt){
+function tickHazards(dt,present){
  const v=arrowViewport();
  if(!v||!canMove()||document.hidden)return;
  arrows.step(dt,position,v);
  if(projectileHit(true)){resetPlayer('Arrow hit — back to START. Moves reset to 0.');return;}
  pendingVisualMs=Math.min(100,pendingVisualMs+dt);
- if(display.due()){renderProjectiles(pendingVisualMs);pendingVisualMs=0;}
+ if(present){renderProjectiles(pendingVisualMs);pendingVisualMs=0;}
 }
-function hazardAnimation(stamp){
- hazardFrame=null;
+function hazardAnimation(stamp,present){
  if(!canMove()||document.hidden)return;
- if(hazardLast!==null)tickHazards(Math.max(0,Math.min(100,stamp-hazardLast)));
+ if(held)holdFrame(stamp);
+ if(hazardLast!==null)tickHazards(Math.max(0,Math.min(100,stamp-hazardLast)),present);
  hazardLast=stamp;
- scheduleHazards();
 }
-function scheduleHazards(){
- if(hazardFrame!==null||!canMove()||document.hidden||scopedHazardsFinished)return;
- // Keep the isolated online preview inside its existing finite animation budget.
- if(!nativeHazardTimer&&hazardFrameCount>=1800){
-  scopedHazardsFinished=true;arrows.reset();renderProjectiles();
-  announce('Timed hazards paused for this limited preview. Keep exploring.');
-  return;
- }
- if(typeof window.requestAnimationFrame==='function'){
-  if(!nativeHazardTimer)hazardFrameCount++;
-  hazardFrame=window.requestAnimationFrame(hazardAnimation);
- }
+function startHazards(){
+ if(canMove()&&!document.hidden)renderScene.clock().start(hazardAnimation);
 }
-function startHazards(){scheduleHazards();}
 function stopHazards(){
+ renderScene?.clock()?.stop();
  pendingVisualMs=0;
- if(hazardFrame!==null){window.cancelAnimationFrame(hazardFrame);hazardFrame=null;}
  hazardLast=null;
 }
 function makeBoard(cols,rows){
@@ -262,13 +250,8 @@ function scheduleFit(){
  if(!watching||resizeFrame!==null)return;
  const {w,h}=viewportSize();
  if(w===lastWidth&&h===lastHeight&&boardReady)return;
- // rAF defers writes to the next frame; do not mutate observed geometry
- // from a ResizeObserver notification. The scoped runtime also supports rAF.
- if(typeof window.requestAnimationFrame==='function'){
-  resizeFrame=window.requestAnimationFrame(()=>{resizeFrame=null;if(watching)fitBoard();});
- }else if(typeof window.setTimeout==='function'){
-  resizeFrame=window.setTimeout(()=>{resizeFrame=null;if(watching)fitBoard();},16);
- }
+ // Apply layout changes outside the ResizeObserver notification.
+ resizeFrame=renderScene.clock().app.once('update',()=>{resizeFrame=null;if(watching)fitBoard();});
 }
 function watchField(){
  if(watching)return;
@@ -284,8 +267,7 @@ function stopWatching(){
  watching=false;
  if(resizeObserver){resizeObserver.disconnect();resizeObserver=null;}
  if(resizeFrame!==null){
-  if(typeof window.cancelAnimationFrame==='function')window.cancelAnimationFrame(resizeFrame);
-  else if(typeof window.clearTimeout==='function')window.clearTimeout(resizeFrame);
+  resizeFrame.off();
   resizeFrame=null;
  }
  window.removeEventListener('resize',scheduleFit);
@@ -353,7 +335,7 @@ function paintControls(){
 }
 function draw(){paintMaze();paintOptions();paintControls();paintMap();}
 function stopHold(){
- if(frame!==null){window.cancelAnimationFrame(frame);frame=null;}
+
  if(held){updateClass(held.direction.button,'direction');held=null;}
 }
 function resetPlayer(message,clearMap=false){
@@ -390,16 +372,11 @@ function closeOverlay(){
  restoreGameFocus(overlayFocus,ui.field);overlayFocus=null;announce(navigationMessage());startHazards();
 }
 function newMaze(){if(phase==='playing'&&overlay==='map'){nextWorld();closeOverlay();}}
-function scheduleHold(){
- // Keep below the private guest lifetime limit. Ordinary taps remain available.
- if(!held||!canMove()||frameCount>=1200||typeof window.requestAnimationFrame!=='function')return;
- frameCount++;frame=window.requestAnimationFrame(holdFrame);
-}
 function holdFrame(stamp){
- frame=null;if(!held||!canMove())return;
+ if(!held||!canMove())return;
  if(held.last===null)held.last=stamp;
  if(stamp-held.last>=155){const d=held.direction;d.skipClick=true;held.last=stamp;move(d.dx,d.dy);}
- if(held&&canMove())scheduleHold();
+
 }
 function startHold(d,event){
  if(!canMove())return;
@@ -410,7 +387,7 @@ function startHold(d,event){
  d.skipClick=true;held={direction:d,pointerId:event.pointerId,last:null};
  updateClass(d.button,'direction held');
  try{d.button.setPointerCapture(event.pointerId);}catch{}
- move(d.dx,d.dy);if(held)scheduleHold();
+ move(d.dx,d.dy);
 }
 function releaseHold(event){if(held&&event.pointerId===held.pointerId)stopHold();}
 function bindDirection(d){
@@ -453,7 +430,7 @@ function bindControls(){
  ui.reset.addEventListener('click',()=>{if(canMove())resetPlayer('Back to START. Explored map preserved.');});
  ui.previous.addEventListener('click',()=>changePage(-1));ui.next.addEventListener('click',()=>changePage(1));
  for(const d of directions)bindDirection(d);
- mount.listen(document,'keydown',event=>{
+ bindKeyboard(mount.signal,event=>{
   if(overlay){
    if(event.key==='Escape'){event.preventDefault();closeOverlay();return;}
    if(event.key==='Tab'){
@@ -474,9 +451,9 @@ function bindControls(){
   if(key==='m'){event.preventDefault();openOverlay('map');return;}
   if(key==='r'){event.preventDefault();resetPlayer('Back to START. Explored map preserved.');return;}
   if(key==='enter'){event.preventDefault();if(!ui.confirm.disabled)void submit();}
- });
- mount.listen(window,'blur',()=>{stopHold();if(nativeHazardTimer)stopHazards();});
- if(nativeHazardTimer)mount.listen(window,'focus',startHazards);
+ },null,document);
+ mount.listen(window,'blur',()=>{stopHold();stopHazards();});
+ mount.listen(window,'focus',startHazards);
  mount.listen(window,'pagehide',event=>{stopHold();stopHazards();stopWatching();if(!event.persisted){renderScene?.dispose();}});
  mount.listen(window,'pageshow',event=>{if(event.persisted&&world){watchField();draw();startHazards();}});
  mount.listen(document,'visibilitychange',()=>{if(document.hidden){stopHold();stopHazards();}else startHazards();});

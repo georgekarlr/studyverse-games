@@ -1,3 +1,4 @@
+import {bindKeyboard} from './game-keyboard.js';
 import * as startup from './startup-errors.js';
 import {createModuleSession, createSampleSession} from './studyverse-session.js';
 import {createParkingLot} from './parking-lot.js';
@@ -182,17 +183,16 @@ ui.exit.addEventListener('click',async()=>{
     refreshControls();
   }
 });
-mount.listen(window,'keydown',event=>{
+bindKeyboard(mount.signal,event=>{
   if(dialog.isOpen()||document.hidden)return;
   const target=event.target,key=gameplayKey(event);
   if(key===null)return;
   if(key==='i'&&!event.repeat){event.preventDefault();dialog.open();return;}
   if(!item||finished||busy||!lot.canDrive())return;
-  if(controls.keyDown(key,target)){event.preventDefault();return;}
+  if(controls.keyDown(key,target,event.repeat)){event.preventDefault();return;}
   if((key==='p'||key==='enter'&&!nativeActivation(event,key))&&!event.repeat){event.preventDefault();void park();}
   else if(key==='r'&&!event.repeat){event.preventDefault();releaseAll();lot.reset();announce('Car reset to the starting lane.');}
-});
-mount.listen(window,'keyup',event=>{if(typeof event.key==='string')controls.keyUp(event.key.toLowerCase());});
+},event=>{if(typeof event.key==='string')controls.keyUp(event.key.toLowerCase());});
 mount.listen(window,'blur',releaseAll);
 mount.listen(document,'visibilitychange',()=>{
   if(document.hidden){releaseAll();lot.setPaused(true);}

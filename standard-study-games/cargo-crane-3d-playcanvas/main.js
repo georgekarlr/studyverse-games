@@ -1,4 +1,4 @@
-import {display} from './platform-display.js';
+import {bindKeyboard} from './game-keyboard.js';
 import * as startup from './startup-errors.js';
 import {createSession} from './studyverse-session.js';
 import {createCargoScene} from './cargo-scene.js';
@@ -116,7 +116,7 @@ async function start(){
     if(dialog.open){if(e.key==='Escape'){e.preventDefault();close();}return;}
     if(!playable())return;
     const k=gameplayKey(e);if(k===null)return;
-    if(Object.hasOwn(keys,k)){e.preventDefault();heldKeys.add(k);return;}
+    if(Object.hasOwn(keys,k)){e.preventDefault();if(!e.repeat)heldKeys.add(k);return;}
     if(e.repeat||nativeActivation(e,k))return;
     if(k==='i'){e.preventDefault();open('manifest');}
     else if(k==='m'){e.preventDefault();open('map');}
@@ -126,15 +126,15 @@ async function start(){
     else if(k==='enter'){e.preventDefault();if(!send.disabled)void finish();}
   }
   function keyup(e){if(typeof e.key==='string')heldKeys.delete(e.key.toLowerCase());}
-  mount.listen(window,'keydown',keydown);mount.listen(window,'keyup',keyup);
+  const detachKeyboard=bindKeyboard(mount.signal,keydown,keyup);
   function pageHide(event){stopHold();lastTime=null;if(!event.persisted)scene.dispose();}
   mount.listen(window,'blur',stopHold);mount.listen(window,'pagehide',pageHide);mount.listen(document,'visibilitychange',stopHold);
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(fit):null;
   if(observer)observer.observe(field);else mount.listen(window,'resize',fit);
   cleanup=()=>{stopHold();observer?.disconnect();scene.dispose();};
   let pendingVisual=0;
-  function animate(now){
-    if(!root.isConnected){stopHold();scene.dispose();observer?.disconnect();window.removeEventListener('resize',fit);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',stopHold);window.removeEventListener('pagehide',pageHide);for(const type of ['pointerup','pointercancel'])window.removeEventListener(type,releasePointer);document.removeEventListener('visibilitychange',stopHold);return;}
+  function animate(now,present){
+    if(!root.isConnected){stopHold();scene.dispose();observer?.disconnect();window.removeEventListener('resize',fit);detachKeyboard();window.removeEventListener('blur',stopHold);window.removeEventListener('pagehide',pageHide);for(const type of ['pointerup','pointercancel'])window.removeEventListener(type,releasePointer);document.removeEventListener('visibilitychange',stopHold);return;}
     const dt=lastTime===null?0:Math.min(.05,(now-lastTime)/1000);lastTime=now;
     if(playable()){
       let horizontal=0,vertical=0;
@@ -144,14 +144,14 @@ async function start(){
       const msg=brakePointers.size?(brakeCrane(run),null):advanceCrane(run,dx,dy,dt);
       if(msg){stopHold();scene.resetMotion();announce(msg,'Back to START');}if(tickTraffic(run,dt)){stopHold();scene.resetMotion();announce('Forklift crossing! Cargo returned to its pickup point.','Back to START');}
       pendingVisual=Math.min(.1,pendingVisual+dt);
-      if(display.due()){paint(pendingVisual);pendingVisual=0;}
+      if(present){paint(pendingVisual);pendingVisual=0;}
     }else pendingVisual=0;
-    if(!run.submitted&&!failed)requestAnimationFrame(animate);
+    if(run.submitted||failed)scene?.clock()?.stop();
   }
   paint();if(!await scene.prepare())return;
   if(!root.isConnected){scene.dispose();return;}
   started=true;fit();if(failed||!graphicsReady)return;
-  requestAnimationFrame(animate);
+  scene.clock().start(animate);
   announce('Use arrows or WASD to move. Press I for Manifest and keyboard controls.');field.focus({preventScroll:true});
 }
 

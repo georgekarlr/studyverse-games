@@ -1,10 +1,10 @@
 import { heartsPerSection, flightTicks, warningTicks } from './attack.js';
 import './theme.css';
 import { guidance } from './cues.js';
-import { createLoop } from 'studyverse/sdk';
+import { createFixedStep, createLoop } from 'studyverse/sdk';
 import { routeFor, progressOf } from './course.js';
 import { accepted, createBridge, key } from './session.js';
-import { runner, step, dt, names, tips, wind, clamp } from './simulation.js';
+import { runner, step, dt, names, tips, wind } from './simulation.js';
 import { createScene } from './scene.js';
 import { el, button, studyForm } from './study.js';
 import { controls } from './input.js';
@@ -32,7 +32,7 @@ export function renderSession(ctx) {
     count = el('div', 'count');
   const pauseBtn = button('Pause', pause, 'pause'),
     finishBtn = button('Finish & Review', () => issue('finish'), 'finish');
-  const sound = createSound(),
+  const sound = createSound(() => scene?.app),
     timings = createTimings();
   let host,
     screen = 'loading',
@@ -55,7 +55,6 @@ export function renderSession(ctx) {
     dirty = false,
     recoveries = 0;
   let seconds = 0,
-    acc = 0,
     pausedHost = false,
     warning = '',
     beforeResume = '',
@@ -69,6 +68,7 @@ export function renderSession(ctx) {
     warning = 'StudyVerse has not confirmed this action. Check your input and try again.';
     sync();
   });
+  const physics = createFixedStep(advanceRunner, { fixedDt: dt, maxSubSteps: 3, maxFrameDt: 0.05 });
   const loop = createLoop(frame, { profile: true, maxDt: 0.05 });
   const input = controls(root, signal, () => screen === 'run' && !blocked(), pause);
   const header = el('div', 'info');
@@ -102,7 +102,7 @@ export function renderSession(ctx) {
     input.reset();
     timings.resetClock();
     loop.stop();
-    acc = 0;
+    physics.reset();
     screen = next;
     view.x = p.x;
     view.y = p.y;
@@ -399,7 +399,7 @@ export function renderSession(ctx) {
       loop.stop();
       timings.resetClock();
       input.reset();
-      acc = 0;
+      physics.reset();
     } else loop.start(scene.app);
   }
   function invalidate() {
@@ -421,6 +421,7 @@ export function renderSession(ctx) {
     ready = false;
     busy = false;
     failed = true;
+    sound.dispose();
     sceneLife?.abort();
     scene = null;
     if (live()) pause();
@@ -449,6 +450,8 @@ export function renderSession(ctx) {
         const created = await createScene(sceneRoot.firstChild, token, lost, invalidate);
         if (token.aborted) return;
         scene = created;
+        scene.app.on('postrender', timings.submitted);
+        if (!quiet) sound.enable();
         scene.scale(light ? 0.7 : 1);
       }
       await scene.prepare(p);
@@ -461,6 +464,30 @@ export function renderSession(ctx) {
       if (!token.aborted) unavailable();
     }
   }
+  function advanceRunner() {
+    if (p.outcome) return;
+    view.x = p.x;
+    view.s = p.s;
+    view.y = p.y;
+    view.clock = p.clock;
+    const pressed = input.jump();
+    step(p, input.readX(), input.readF(), !!pressed);
+    if (p.strike === p.tick + warningTicks) play('warn');
+    if (p.lastDamage === p.tick) {
+      clean = false;
+      play('hit');
+    }
+    if (pressed && p.event === 'jump') timings.jump(pressed);
+    if (p.event) {
+      play(p.event);
+      if (p.event === 'hit') clean = false;
+      if (p.event === 'checkpoint') {
+        view.s = p.s;
+        lastWind = 0;
+        updateHud();
+      }
+    }
+  }
   function frame(delta, elapsed, mark) {
     if (closed || blocked() || !live()) return;
     if (!root.isConnected) {
@@ -468,7 +495,7 @@ export function renderSession(ctx) {
       return;
     }
     try {
-      const r = clamp(delta, 0, 0.05);
+      const r = delta;
       if (screen === 'count') {
         seconds -= r;
         const label = String(Math.ceil(seconds / 0.75));
@@ -486,43 +513,19 @@ export function renderSession(ctx) {
         }
       } else {
         timings.sample(performance.now());
-        acc += r;
-        while (acc >= dt) {
-          view.x = p.x;
-          view.s = p.s;
-          view.y = p.y;
-          view.clock = p.clock;
-          const pressed = input.jump();
-          step(p, input.readX(), input.readF(), !!pressed);
-          if (p.strike === p.tick + warningTicks) play('warn');
-          if (p.lastDamage === p.tick) {
-            clean = false;
-            play('hit');
-          }
-          if (pressed && p.event === 'jump') timings.jump(pressed);
-          acc -= dt;
-          if (p.event) {
-            play(p.event);
-            if (p.event === 'hit') clean = false;
-            if (p.event === 'checkpoint') {
-              view.s = p.s;
-              lastWind = 0;
-              updateHud();
-            }
-          }
-          if (p.outcome === 'clear') {
-            scene.draw(p, 0);
-            complete();
-            return;
-          }
-          if (p.outcome === 'fall' || p.outcome === 'restart') {
-            clean = false;
-            falls++;
-            if (p.outcome === 'fall') play('fall');
-            seconds = 0;
-            go('splash');
-            return;
-          }
+        physics.update(r);
+        if (p.outcome === 'clear') {
+          scene.draw(p, 0);
+          complete();
+          return;
+        }
+        if (p.outcome === 'fall' || p.outcome === 'restart') {
+          clean = false;
+          falls++;
+          if (p.outcome === 'fall') play('fall');
+          seconds = 0;
+          go('splash');
+          return;
         }
         if (p.tick !== lastProgress && p.tick % 3 === 0) {
           lastProgress = p.tick;
@@ -544,7 +547,7 @@ export function renderSession(ctx) {
       // Interpolate between fixed ticks on fast displays. Show jump and impact immediately.
       let framePose = p;
       if (screen === 'run' && p.tick > 0 && !p.event) {
-        const alpha = acc / dt;
+        const alpha = physics.getAlpha();
         Object.assign(pose, p);
         pose.x = view.x + (p.x - view.x) * alpha;
         pose.y = view.y + (p.y - view.y) * alpha;
@@ -560,8 +563,6 @@ export function renderSession(ctx) {
         false,
         mark,
       );
-      mark('render');
-      timings.submitted();
     } catch {
       unavailable();
     }
@@ -607,8 +608,8 @@ export function renderSession(ctx) {
     life.abort();
     input.reset();
     loop.dispose();
-    sceneLife?.abort();
     sound.dispose();
+    sceneLife?.abort();
     root.remove();
   }
   return dispose;

@@ -77,9 +77,9 @@ export function createDrivingControls({signal,joystick,thumb,brake,wheel,rim,ped
       if(!enabled)releaseAll();
     },
     releaseAll,
-    keyDown(key,target){
+    keyDown(key,target,repeat){
       if(!enabled||!KEY_MAP.has(key)||(key===' '&&nativeActivation({target},key)&&target!==brake))return false;
-      if(!keys.has(key)){keys.add(key);sync();}return true;
+      if(!repeat&&!keys.has(key)){keys.add(key);sync();}return true;
     },
     keyUp(key){if(keys.delete(key))sync();}
   };

@@ -17,6 +17,6 @@ The north, west and east towers take turns firing. Move as the crystals light up
 
 ## Graphics and offline play
 
-Use automatic graphics first. On slower devices try 30 FPS with **Shadows** and **Anti-aliasing** off. Attack markers stay visible. Anti-aliasing draws extra pixels within a device-specific limit. Lighting and floor details can look different from the WASM edition.
+Use automatic graphics first. On slower devices try 30 FPS with **Shadows** and **Anti-aliasing** off. Attack markers stay visible. Anti-aliasing uses multisampling when supported. Turning it off frees the extra render targets. Lighting and floor details can look different from the WASM edition.
 
 The game requests WebGPU on eligible devices and supports WebGL 2. If graphics are interrupted, the duel pauses during recovery. If the arena cannot start, check graphics acceleration and confirm the entire game and the PlayCanvas package are available locally.

@@ -102,17 +102,24 @@ test('open arena retains floor design and tower at every supported radius withou
 test('fixed graphics remain identical under sustained slow and fast samples and pauses',async()=>{
  const {createGraphicsQuality,FIXED_GRAPHICS}=await import('../study-session-games/crystal-arena-3d-playcanvas/src/rendering/graphics-quality.js');
  const q=createGraphicsQuality();assert(Object.isFrozen(FIXED_GRAPHICS));assert.deepEqual(q.config(),{name:'Medium',scale:.75,pixels:1200000,shadow:512,shadowEvery:2,lod:30,staticLow:true});
- assert.equal(q.set,undefined);let now=0;
- for(let i=0;i<600;i++){now+=50;q.sample(now,true,{gpuMs:45});assert.equal(q.config(),FIXED_GRAPHICS);}
- assert(q.view().stats.frameMs>40);q.sample(now+10000,false,{gpuMs:null});q.resetClock();now+=10000;
- for(let i=0;i<600;i++){now+=10;q.sample(now,true,{gpuMs:5});assert.equal(q.config(),FIXED_GRAPHICS);}
- assert(q.view().stats.frameMs<11);assert.equal(q.view().stats.p95,10);
+ assert.equal(q.set,undefined);
+ let reads=0,fps=20;
+ q.connect(()=>{reads++;return {fps,gpuElapsedMs:null,frameIntervalP95Ms:1000/fps,worstFrameIntervalMs:1000/fps+5};});
+ assert.equal(q.view().stats,null);
+ for(const rate of [20,100]){
+   fps=rate;
+   const before=reads;
+   for(let i=0;i<600;i++){
+     q.record({width:600,height:450,shadow:512},'webgpu',3,{backlogMs:2,discardedMs:0});
+     assert.equal(q.config(),FIXED_GRAPHICS);
+   }
+   assert.equal(reads,before);
+   const stats=q.view().stats;
+   assert.equal(stats.fps,rate);
+   assert.equal(stats.p95,1000/rate);
+   assert.equal(stats.worst,1000/rate+5);
+   assert.equal(stats.gpuMs,null);
+   assert.equal(reads,before+1);
+ }
  const ui=readFileSync(new URL('../study-session-games/crystal-arena-3d-playcanvas/src/ui/dialogs.js',import.meta.url),'utf8');assert(!ui.includes("choice('Graphics quality'"));assert(ui.includes('Refresh performance data'));
-});
-
-test('Crystal viewport invalidates layout and ring telemetry computes exact rolling quantiles',async()=>{
- const {createCrystalViewport}=await import('../study-session-games/crystal-arena-3d-playcanvas/src/rendering/viewport.js');let reads=0,cb,disposed=false;
- const canvas={get clientWidth(){reads++;return 390},get clientHeight(){reads++;return 844}},win={devicePixelRatio:2,addEventListener(){},removeEventListener(){}};class Observer{constructor(fn){cb=fn}observe(){}disconnect(){disposed=true}}
- const v=createCrystalViewport(canvas,{Observer,win});v.read();for(let i=0;i<300;i++)v.read();assert.equal(reads,2);cb();v.read();assert.equal(reads,4);v.dispose();assert(disposed);
- const {createGraphicsQuality}=await import('../study-session-games/crystal-arena-3d-playcanvas/src/rendering/graphics-quality.js');const q=createGraphicsQuality();let now=0;q.sample(now,true,{});const values=[];for(let i=0;i<600;i++){const dt=10+i%63;now+=dt;values.push(dt);q.sample(now,true,{});}const sorted=values.slice(-240).sort((a,b)=>a-b),s=q.view().stats;assert.equal(s.p50,sorted[119]);assert.equal(s.p95,sorted[227]);assert.equal(s.worst,sorted[239]);assert.equal(s.longFrames,sorted.filter(x=>x>=50).length);
 });

@@ -1,3 +1,4 @@
+import {bindKeyboard} from './game-keyboard.js';
 import {createArenaCamera,cameraRelativeMovement} from './arena-camera.js';
 import {joystickResponse} from './arena-input-response.js';
 export function createControls(root,stick,thumb,canvas,actions,viewCamera=createArenaCamera()){
@@ -42,7 +43,7 @@ export function createControls(root,stick,thumb,canvas,actions,viewCamera=create
     if(!e.relatedTarget&&(pointer.id!==null||camera.id!==null||actionPointers.size)){keys.clear();return;}
     release();
   });
-  on(window,'keydown',e=>{
+  listeners.push(bindKeyboard(null,e=>{
     if(!canPlay()){release();return;}
     if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||editable(e.target))return;
     if(e.target instanceof HTMLElement&&e.target!==document.body&&!root.contains(e.target))return;
@@ -58,8 +59,7 @@ export function createControls(root,stick,thumb,canvas,actions,viewCamera=create
       if(k===' '&&e.target instanceof HTMLElement&&e.target.closest('button,[role="button"],a[href]'))return;
       e.preventDefault();if(!e.repeat)actions.attack();
     }
-  });
-  on(window,'keyup',e=>keys.delete(keyFor(e)));
+  },e=>keys.delete(keyFor(e))));
   function readMovement(dt){
     if(!canPlay()){release();movement.x=movement.z=0;return movement;}
     if(keys.has('q'))viewCamera.rotate(dt*92);if(keys.has('e'))viewCamera.rotate(-dt*92);

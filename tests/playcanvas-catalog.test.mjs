@@ -24,7 +24,14 @@ for (const [folder, type] of Object.entries(categories)) {
         .map(path => readFileSync(join(game, path), 'utf8')).join('\n');
       assert.match(scripts, /\bfrom\s*['"]playcanvas['"]/, game);
       assert.match(scripts, /\bnew\s+(?:pc\.)?Application\s*\(/, game);
-      assert.match(scripts, /\bapp\.(?:render|start)\s*\(/, game);
+      assert.equal(scripts.match(/\bapp\.start\s*\(/g)?.length,1,game);
+      assert.match(scripts,/\.start\(\s*(?:\w+\.)?app\s*\)/,game);
+      assert.match(scripts,/observeViewport\(app,/,game);
+      assert.match(scripts,/attachContextLossHandler\(app,/,game);
+      assert.match(scripts,/app\.renderNextFrame\s*=\s*true/,game);
+      assert.doesNotMatch(scripts,/\bapp\.(?:render|update|setCanvasResolution)\s*\(/,game);
+      assert.doesNotMatch(scripts,/\b(?:requestAnimationFrame|cancelAnimationFrame|AudioContext|webkitAudioContext|createBufferSource)\b/,game);
+      if(files.some(path=>path.endsWith('.glb')))assert.match(scripts,/\.loadModel\(app,/,game);
       assert.doesNotMatch(scripts, /\.getContext\s*\(\s*['"](?:2d|webgl2?|experimental-webgl|webgpu)['"]/, game);
       assert.doesNotMatch(scripts, /\.(?:drawArrays|drawElements)(?:Instanced)?\s*\(/, game);
     }

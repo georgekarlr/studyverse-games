@@ -25,6 +25,6 @@ Use the touch controls, arrow keys or WASD to move. Press **I** to review the cu
 
 ## Graphics
 
-Start with **Auto**. Open graphics settings in the question or manifest panel to select **Low** for simpler models and a smaller render buffer. Resume play to apply changes. The report shows the graphics backend, render dimensions, batches, triangles and CPU submission time.
+Start with **Auto**. Open graphics settings in the question or manifest panel to select **Low** for simpler models and a smaller render buffer. Resume play to apply changes. The report shows the graphics backend, render dimensions, batches, triangles and CPU time spent preparing the scene. Use the StudyVerse graphics menu for frame limits, resolution and anti-aliasing.
 
-These editions need hardware-accelerated WebGL 2 or a compatible WebGPU device. The PlayCanvas edition of Maze Quest has no software renderer. If graphics cannot recover, reopen the game with acceleration enabled.
+These editions need hardware-accelerated WebGL 2 or a compatible WebGPU device. In Maze Quest, holding a direction and moving arrows continue throughout a long Live Test. Opening the map or question pauses the arrows. If graphics cannot recover, reopen the game with acceleration enabled.

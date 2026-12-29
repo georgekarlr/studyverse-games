@@ -17,7 +17,8 @@ import {createArenaMotion} from '../study-session-games/boss-arena-3d-playcanvas
 import {ANIMATION_DATA} from '../study-session-games/boss-arena-3d-playcanvas/src/arena-animation-data.js';
 import {createPoseClip} from '../study-session-games/boss-arena-3d-playcanvas/src/arena-pose-clip.js';
 import {playerCastPose,PLAYER_COMBO} from '../study-session-games/boss-arena-3d-playcanvas/src/arena-combo.js';
-import {BASE_NAMES,DETAIL_NAMES,decodeMeshLibrary} from '../study-session-games/boss-arena-3d-playcanvas/src/arena-mesh-library.js';
+import {decodeMeshLibrary} from '../tools/validate-boss-models.mjs';
+import {BASE_NAMES,DETAIL_NAMES} from '../study-session-games/boss-arena-3d-playcanvas/src/arena-mesh-library.js';
 import {consolidateMeshes,generatedAnimation,hudSvg,generatedRigidLocal} from '../tools/boss-arena-presentation-authoring.mjs';
 const game=new URL('../study-session-games/boss-arena-3d-playcanvas/',import.meta.url);
 const near=(a,b,eps=1e-7)=>assert.ok(Math.abs(a-b)<eps,`${a} != ${b}`);
@@ -114,7 +115,7 @@ test('rolling renderer stage metrics retain worst separate costs',()=>{const t=c
 test('fixed diagonal affine path matches the original matrix product',async()=>{const {multiplyFixed}=await import('../study-session-games/boss-arena-3d-playcanvas/src/math3d.js'),{RIGID_LOCAL_ROWS}=await import('../study-session-games/boss-arena-3d-playcanvas/src/arena-rigid-local-data.js');const parent=transform(1,2,3,1.2,.8,1.1,.45,-.2,.1);for(const row of RIGID_LOCAL_ROWS){const local=new Float32Array(row),diag=local[1]===0&&local[2]===0&&local[4]===0&&local[6]===0&&local[8]===0&&local[9]===0;const actual=multiplyFixed(parent,local,diag),expected=multiply(parent,local);for(let i=0;i<16;i++)near(actual[i],expected[i],1e-6);}});
 
 test('transparent shield uses a texture-free GLB and separate validated R8 mask',async()=>{
- const {buildShieldGlb,buildShieldMask}=await import('../tools/boss-arena-shield-authoring.mjs'),{decodeShieldAsset}=await import('../study-session-games/boss-arena-3d-playcanvas/src/arena-shield-asset.js');
+ const {buildShieldGlb,buildShieldMask}=await import('../tools/boss-arena-shield-authoring.mjs'),{decodeShieldAsset}=await import('../tools/validate-boss-shield.mjs');
  const buffer=await bytes('assets/celestial-shield.glb'),mask=await bytes('assets/celestial-shield-mask.bin'),shell=decodeShieldAsset(buffer,mask);
  assert.deepEqual(new Uint8Array(buffer),buildShieldGlb());assert.deepEqual(new Uint8Array(mask),buildShieldMask());assert.equal(shell.indices.length/3,240);assert.equal(shell.vertices.length/8,152);assert.equal(shell.mask.length,256*256);
  const h=new DataView(buffer),j=h.getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,j)));

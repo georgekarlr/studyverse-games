@@ -32,5 +32,5 @@ export function createArenaCamera(app){
     const dy=(clientY-rect.top-center.y)/Math.max(23,radius*1.28);
     return dx*dx+dy*dy<=1;
   }
-  return {frame,hitsWarden,resetClock(){last=null;}};
+  return {component:node.camera,frame,hitsWarden,resetClock(){last=null;}};
 }

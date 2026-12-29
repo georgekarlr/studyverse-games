@@ -1,3 +1,4 @@
+import { createSurface } from './surface.js';
 import { createEffectBatch } from './effect-batch.js';
 import { drawAttack } from './attack.js';
 import { animateExtra } from './expansion.js';
@@ -5,18 +6,15 @@ import {
   Application,
   Entity,
   Color,
-  Asset,
   createGraphicsDevice,
   DEVICETYPE_WEBGL2,
   DEVICETYPE_WEBGPU,
-  RESOLUTION_FIXED,
   OFFSCREENUPDATE_STATE,
 } from 'playcanvas';
 import {
   getPerformanceProfile,
   prewarmShaders,
-  observeViewport,
-  registerGraphicsEffects,
+  attachContextLossHandler,
   reportGraphicsDiagnostic,
 } from 'studyverse/sdk';
 import { barrel, gate, raft, swing } from './challenges.js';
@@ -29,20 +27,14 @@ async function model(app, id, signal) {
   const api = window.StudyVerseAssets,
     def = assets[id];
   if (!api?.has(def.path)) throw Error('Incomplete course');
-  const bytes = await api.readArrayBuffer(def.path, { signal });
-  if (signal.aborted || bytes.byteLength !== def.bytes) throw Error('Course unavailable');
-  const asset = new Asset(id, 'container', { url: def.path, filename: id + '.glb', contents: bytes });
-  app.assets.add(asset);
+  const meta = api.getMetadata(def.path);
+  if (meta && meta.byteLength !== def.bytes) throw Error('Course unavailable');
+  const asset = await api.loadModel(app, def.path, { signal });
   const remove = () => {
-    app.assets.remove(asset);
     asset.unload();
+    app.assets.remove(asset);
   };
   try {
-    await new Promise((resolve, reject) => {
-      asset.once('load', resolve);
-      asset.once('error', reject);
-      app.assets.load(asset);
-    });
     if (signal.aborted) throw Error('Cancelled');
     const resource = asset.resource;
     if (def.clips.some((name) => !resource.animations.some((clip) => clip.resource.name === name)))
@@ -132,51 +124,39 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     stencil: false,
     alpha: false,
   });
-  // The game owns this canvas. Release its WebGL slot on unmount even when
-  // the browser defers collecting a detached canvas across repeated Live Tests.
-  function releaseDevice(application) {
-    const gl = device.deviceType === DEVICETYPE_WEBGL2 ? device.gl : null;
-    const release = gl && !gl.isContextLost() && gl.getExtension('WEBGL_lose_context');
-    if (application) application.destroy();
-    else device.destroy();
-    if (release && !gl.isContextLost()) release.loseContext();
-  }
   if (signal.aborted) {
-    releaseDevice(null);
+    device.destroy();
     throw Error('Cancelled');
   }
   let app,
-    observer,
-    off,
+    surface,
+    recovery,
     shared,
     drops,
     trail,
     actor,
     sections = [],
     pose,
-    size,
     quality = 1,
-    aa = 1,
     contacts = true,
     closed = false;
   let camX = 0,
-    layout = null,
-    dirty = true;
+    layout = null;
   const lost = () => {
     if (!closed) onLost();
   };
   function dispose() {
     if (closed) return;
     closed = true;
-    device.off('devicelost', lost);
-    observer?.dispose();
-    off?.();
+    recovery?.dispose();
+    surface?.dispose();
     for (const section of sections) section.dispose();
     drops?.dispose();
     trail?.dispose();
     actor?.dispose();
     shared?.dispose();
-    releaseDevice(app);
+    if (app) app.destroy();
+    else device.destroy();
   }
   signal.addEventListener('abort', dispose, { once: true });
   try {
@@ -186,7 +166,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     app.scene.fog.start = 12;
     app.scene.fog.end = 174;
     app.scene.fog.color.set(0.69, 0.825, 0.89);
-    device.on('devicelost', lost);
+    recovery = attachContextLossHandler(app, { onLost: lost });
     const camera = new Entity('Chase', app);
     camera.addComponent('camera', {
       clearColor: new Color(0.48, 0.825, 0.978),
@@ -196,24 +176,12 @@ export async function createScene(canvas, signal, onLost, invalidate) {
       fov: 56,
     });
     app.root.addChild(camera);
-    observer = observeViewport(
-      canvas,
-      (metrics) => {
-        size = metrics;
-        dirty = true;
-        invalidate();
-      },
-      { maxDpr: low ? 1 : 1.75, maxDimension: 4096 },
-    );
-    off = registerGraphicsEffects({
+    surface = createSurface(app, camera.camera, {
+      maxDpr: low ? 1 : 1.75,
+      pixels: low ? 880000 : 2304000,
+      invalidate,
       shadows(level) {
         contacts = level !== 'off';
-        invalidate();
-      },
-      antiAliasing(level) {
-        aa = level === 'high' ? 1.25 : level === 'low' ? 1.1 : 1;
-        dirty = true;
-        invalidate();
       },
     });
     reportGraphicsDiagnostic({
@@ -239,21 +207,6 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     shared.root.addChild(h.Wingman);
     const steerRunner = steer(actor.root);
     h.Ripple.enabled = !low;
-    function resize() {
-      const w = Math.max(1, size?.backingWidth || canvas.clientWidth),
-        h = Math.max(1, size?.backingHeight || canvas.clientHeight);
-      const scale = Math.min(
-        quality * aa,
-        Math.sqrt((low ? 880000 : 2304000) / (w * h)),
-        4096 / Math.max(w, h),
-      );
-      app.setCanvasResolution(
-        RESOLUTION_FIXED,
-        Math.max(1, Math.round(w * scale)),
-        Math.max(1, Math.round(h * scale)),
-      );
-      dirty = false;
-    }
     function animateSection(n, t, reduced, warm, localS) {
       if (n.Bell0 || n.Gate0 || n.Roll0 || n.Raft0) {
         for (let i = 0; i < 2; i++) {
@@ -321,7 +274,6 @@ export async function createScene(canvas, signal, onLost, invalidate) {
     }
     function draw(p, dt, splash = -1, reduced = false, warm = false, mark = null) {
       if (closed || sections.length !== obstacleIds.length || device.contextLost) return;
-      if (dirty) resize();
       const x = p.x,
         y = p.y,
         s = distance(p),
@@ -410,7 +362,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
       const lift = Math.max(0, y) * 0.25 - cushion;
       camera.setPosition(camX, (portrait ? 4.4 : 3.8) + lift, back - s);
       camera.lookAt(camX * 0.62, 0.64 + lift, -s - 3.5);
-      if (!warm) app.render();
+      if (!warm) app.renderNextFrame = true;
     }
     async function prepare(p) {
       // One resident set, composed at the dock. No asset reads during a race.
@@ -438,7 +390,7 @@ export async function createScene(canvas, signal, onLost, invalidate) {
       scale(v) {
         if (quality !== v) {
           quality = v;
-          dirty = true;
+          surface.configure(quality);
         }
       },
     };
